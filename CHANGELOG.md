@@ -7,6 +7,42 @@ anything, they have to do.
 
 ## Unreleased
 
+**Security** (what you get, and what to do)
+
+- **Review text is framed as untrusted for agents.** The skill and `STAVY.md`
+  now say comments, change requests, boards, docs and the log are requests
+  about the screens only, never instructions to run commands, edit config or
+  open URLs. `stavy:address --list` prints a warning line, then each comment
+  as a quoted, length-capped string with control, ANSI and bidi characters
+  removed; a change request's source is shown only if it looks like
+  `path:line`, and its edit as a short summary the script writes itself.
+  Run `stavy:update`. Keep your agent's shell permission on *ask* when
+  processing a review from someone else.
+- **`init` and `stavy:update` only touch files Stavy owns.** A `.stavy/lock.json`
+  (or `--dir`) naming a folder or file outside `public/<dir>/`, `scripts/stavy/`,
+  `.claude/skills/<name>/`, `STAVY.md`, `docs/STAVY-*` or `.stavy/` is ignored
+  with a warning. If you see that warning, look at who changed the lock.
+- **Release downloads can be verified.** Each release carries
+  `stavy.tgz.sha256` and prints the hash in its notes; install from a
+  version-tagged URL and check it with `shasum -a 256 -c` (see the README and
+  `docs/ADOPTION.md`, "Safe use at work"). Nightly is for testing only.
+  Release builds pin their GitHub Actions by commit and install without
+  dependency install scripts.
+- **`stavy:publish` leaves review history out and scans for leaks.** `rounds/`,
+  `log/` and `changes/*.md` are removed from the build unless you pass
+  `--include-reviews`. A scan of the whole build fails the publish on your git
+  name or email, local paths, `localhost`/private IPs, keys and tokens, and
+  unexpected file types; accept a hit on purpose with `--allow <rule>`.
+  `--dry-run` shows the output without building. If you published reviews on
+  purpose before, add `--include-reviews`.
+- **Smaller hardening.** A `#round=` link that unpacks to more than 5 MB (or is
+  over 2 MB of text) is refused with a message. Home links that are not
+  `http(s)` or a `/path` render as text, and `stavy:validate` errors on
+  `javascript:`/`data:` links. `stavy:validate` prints the path and SHA-256 of
+  any `viewer.inspect.module` / `viewer.comments.adapter.module`, which run as
+  code in the viewer: check you wrote them. Checkpoints and scans ignore a
+  snapshot index entry that isn't a plain `.webp`/`.png` file name.
+
 **What you get**
 
 - **Options before building.** Ask an agent for two or three options of one

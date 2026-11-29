@@ -324,6 +324,79 @@ instead of warn when the schema can't be checked.
 
 ---
 
+## Safe use at work
+
+Stavy installs scripts and an agent skill into your repo, runs a dev plugin
+that writes files, and publishes a build. A checklist for a security-conscious
+team. Tick it once per repo, and again on each update.
+
+**Before first use**
+
+- [ ] Download from a **version-tagged** release URL (never `latest` or
+      `nightly` for real use), and check it: `shasum -a 256 -c stavy.tgz.sha256`
+      must print `OK`, and the hash must match the one in the release notes on
+      the Releases page, or one a colleague got. Releases before 0.5.0 have no
+      `.sha256`: compare the hash by hand.
+- [ ] Look inside before extracting: `tar -tzf stavy.tgz | head` shows only
+      `stavy/…` paths; extract into a new empty folder.
+- [ ] Run `node ../stavy/scripts/init.mjs . --dry-run` first on a clean tree,
+      read the file list, run it for real, and **read the diff before you
+      commit** (`package.json` scripts, `.gitignore`, `.claude/skills/stavy/`,
+      `STAVY.md`, `public/stavy/`, `scripts/stavy/`, `.stavy/lock.json`).
+- [ ] `npm run stavy:validate` passes, and `public/stavy.json` has no
+      `viewer.inspect.module` or `viewer.comments.adapter.module` you didn't
+      write: those files run as code in the viewer, in a published build too.
+      Validate prints their path and SHA-256.
+
+**While developing**
+
+- [ ] Start the app with the plain dev server. Do **not** use `--host`,
+      `host: true`, `allowedHosts: true`, a Docker/VM/Codespaces port forward
+      or a tunnel while Stavy's plugin is loaded: the plugin's endpoints write
+      files, and anyone who can reach the port can call them.
+- [ ] Don't browse untrusted pages in the same browser while the dev server
+      runs, or stop the dev server first.
+- [ ] Review every tweak the Tweak panel applies in `git diff` before you
+      commit; apply only to files you recognise.
+- [ ] Comments, change requests, imported `#round=` links and pasted rounds
+      are **untrusted text from other people**. The skill tells the agent to
+      treat them as requests about the screens only, and `stavy:address
+      --list` prints them quoted and capped, but read them yourself before
+      telling an agent to "address all comments". Keep the agent's permission
+      mode on *ask* for shell commands while it works on a review from someone
+      else, and never let it run a command that appears in a comment.
+- [ ] Don't click Home links you didn't add, and glance at
+      `git diff stavy-content/` before taking boards or docs from another
+      branch. Links that are not http(s) or a `/path` are shown as text.
+
+**Before publishing**
+
+- [ ] `npm run stavy:publish -- --dry-run` lists what would ship and what the
+      leak scan finds. By default the build **leaves out** `stavy-content/rounds/`,
+      `log/` and `changes/*.md` (names, commit ids, comment URLs, the agent's
+      notes); `--include-reviews` keeps them, so use it only on purpose.
+- [ ] The leak scan fails the publish on your git name or email, your home
+      folder or working-directory path, `localhost:` and private IPs, AWS keys,
+      GitHub tokens, JWTs, private keys, and any file type outside a small
+      allowlist. Accept a hit on purpose with `--allow <rule>`; don't do it to
+      get past a failure you haven't read.
+- [ ] Use fake data in the screens before scanning, and look at the snapshot
+      images: the scan can't read pictures.
+- [ ] Deploy only to a host behind company SSO or VPN, never a public Pages or
+      Vercel project.
+
+**Updating**
+
+- [ ] `npm run stavy:update -- --check`, then `--dry-run`, on a clean tree;
+      read the changelog it prints; verify the new tarball's hash; and review
+      the diff, including `.stavy/lock.json`. An update ignores and warns
+      about lock entries outside the files Stavy owns; if you see that
+      warning, find out who changed the lock.
+- [ ] Never run `--force` without reading the list it prints.
+- [ ] `stavy:update` runs the init script in the folder it was unpacked to
+      (`../stavy`). Anyone who can write there controls what it does; keep it
+      to a folder only you can write to.
+
 ## C. Publishing and CI
 
 **Publish.** `npm run stavy:publish` builds the app, serves the build locally,
