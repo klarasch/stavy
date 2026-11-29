@@ -99,9 +99,10 @@ describe("encodeRounds / decodeRounds: round trip", () => {
   })
 
   it("survives a round large enough to need chunked base64", async () => {
-    const many = Array.from({ length: 3000 }, (_, i) => makeComment({ id: `c${i}`, body: Math.random().toString(36).repeat(8) }))
+    // A round holds at most 200 comments of 10 KB (scripts/lib/rounds.mjs LIMITS): large in bytes, not in count.
+    const many = Array.from({ length: 200 }, (_, i) => makeComment({ id: `c${i}`, body: Math.random().toString(36).slice(2, 8).repeat(1500) }))
     const decoded = await decodeRounds(await encodeRounds([round(many)]))
-    expect(decoded[0].comments).toHaveLength(3000)
+    expect(decoded[0].comments).toHaveLength(200)
   })
 })
 

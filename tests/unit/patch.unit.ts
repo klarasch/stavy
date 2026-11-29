@@ -89,3 +89,11 @@ describe("status", () => {
     expect(x.pages[0].ready.at).toMatch(/^\d{4}-\d\d-\d\d$/)
   })
 })
+
+describe("manifest patch: value size", () => {
+  it("refuses a value over 4 KB and takes one of exactly 4 KB", () => {
+    const m = () => ({ pages: [{ id: "a", label: "A" }] })
+    expect(() => applyPatch(m(), ["pages", "a", "label"], "x".repeat(4097))).toThrow(/too long/)
+    expect(applyPatch(m(), ["pages", "a", "label"], "x".repeat(4096)).pages[0].label).toHaveLength(4096)
+  })
+})

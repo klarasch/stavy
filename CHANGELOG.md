@@ -187,6 +187,39 @@ anything, they have to do.
   instead. They now always open `changelog.md` / `decisions.md`, and a
   missing doc says so instead of showing the app's HTML.
 
+**Security** (the dev server's editing endpoints)
+
+- **Only the viewer can write.** Every `/__stavy/*` request that changes
+  something must come from a page of your own dev server: it needs a matching
+  `Origin` (or `Sec-Fetch-Site: same-origin`), `application/json` for JSON, and a
+  `Host` the dev server allows. A web page open in another tab, `curl`, or a
+  script on your network is refused with a 403. Bodies are capped (1 MB for
+  JSON, 2 MB for text files, 15 MB for images).
+- **`stavy({ writes: false })`** makes the plugin read-only: every request that
+  is not a GET is refused. A one-line warning is logged at startup when the dev
+  server is reachable beyond this computer (`--host`, `server.host: true`) or
+  `allowedHosts` is `true`: don't do that with Stavy's plugin loaded.
+- **Review rounds can't write outside `rounds/`.** A `date` that isn't a plain
+  `YYYY-MM-DD` is replaced by today's, and every round file name is checked.
+- **The tweak panel can only write what it shows.** Class names and prop values
+  are checked (no quotes, braces, `${…}`, URLs, event handlers, `href`, `src`,
+  `style`, `ref`…), and the rewritten tag is read again and must differ only in
+  the one value. Anything else is refused.
+- **The content writer refuses** `.html .htm .js .mjs .cjs .xml .xhtml .svg`
+  files and anything behind a symbolic link; served files get
+  `X-Content-Type-Options: nosniff`.
+- **Imported and posted review text is cleaned.** A comment keeps only the
+  fields the viewer writes, as plain text (no control, ANSI, zero-width or bidi
+  characters), within limits: 10 KB per body, 200 comments and 1000 events per
+  round, 60 characters for a name. A change request keeps only an edit the tweak
+  panel could apply, and a `source` that looks like `src/App.tsx:12`.
+  Editing the title or note of a screen in the viewer is limited to 4 KB.
+
+**What you do:** restart the dev server after updating. If your own tooling
+POSTs to `/__stavy/*` (not the viewer), send `Origin: http://localhost:<port>`
+and `Content-Type: application/json`. See "Running the dev server safely" in
+`docs/ADOPTION.md`.
+
 **Fixes**
 
 - **No comment is lost on import.** A round whose id was `index`, started with

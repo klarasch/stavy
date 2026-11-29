@@ -15,6 +15,8 @@
 // one operation (a comment, an event, an imported round) applied to the rounds
 // as they are, so a comment can only leave through its own "remove" event.
 
+import { checkEdit } from "./tweak.mjs"
+
 export const ROUNDS_DIR = "rounds"
 export const ROUNDS_INDEX = "index.json"
 export const LEGACY_FILE = "comments.json"
@@ -45,7 +47,7 @@ const ms = (t) => (typeof t === "number" ? t : Date.parse(String(t)) || 0)
 const DERIVED = ["resolved", "replies", "status", "addressedIn", "addressedBy", "round"]
 function storedComment(c, author) {
   const out = {}
-  for (const [k, v] of Object.entries(c)) if (!DERIVED.includes(k) && v !== undefined) out[k] = v
+  for (const [k, v] of Object.entries(cleanComment(c) ?? {})) if (!DERIVED.includes(k) && v !== undefined) out[k] = v
   out.createdAt = iso(c.createdAt)
   if (out.author == null || out.author === "") out.author = author
   return out
@@ -69,18 +71,106 @@ export const reservedRoundId = (id) => id === ROUNDS_INDEX.replace(/\.json$/, ""
 export const EDITABLE = ["body", "x", "y", "target", "nth", "path", "snippet", "box", "heading", "quote", "block", "item"]
 const editPatch = (patch) => {
   const out = {}
-  if (patch && typeof patch === "object" && !Array.isArray(patch)) for (const k of EDITABLE) if (patch[k] !== undefined) out[k] = k === "body" ? String(patch[k]) : patch[k]
+  if (patch && typeof patch === "object" && !Array.isArray(patch)) {
+    const c = cleanComment({ id: "x", ...Object.fromEntries(EDITABLE.filter((k) => patch[k] !== undefined).map((k) => [k, patch[k]])) }) ?? {}
+    for (const k of EDITABLE) if (patch[k] !== undefined && c[k] !== undefined) out[k] = c[k]
+  }
   return out
 }
 
-/** A comment or event as it is kept: text is text, and a thread's state or author can not be set by an edit. */
-const cleanComment = (c) => (typeof c.body === "string" || c.body === undefined ? c : { ...c, body: c.body == null ? "" : String(c.body) })
+/* ---------------------------------------------------------------- what a round may carry
+ * Rounds arrive from other people (an import link, a pasted file, a POST) and
+ * are read later by a person and by an agent. So a comment keeps only the
+ * fields the viewer writes, with a length limit each, as plain text: no
+ * control or terminal-escape characters, no zero-width or bidi marks. */
+
+export const LIMITS = { body: 10_000, comments: 200, events: 1000, author: 60, line: 300, dims: 30 }
+// Terminal escapes first (a bare ESC is dropped with what follows it), then control characters, then marks that hide or reorder text.
+const ANSI = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)?|[@-Z\\-_]|.)?/g
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g
+const HIDDEN = /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\u{e0000}-\u{e007f}]/gu
+
+/** Text with the characters that can hide or fake something taken out, cut to `max`. `multiline` keeps line breaks and tabs. */
+export function cleanText(v, max, multiline = false) {
+  if (v == null) return ""
+  let t = String(v).normalize("NFC").replace(ANSI, "").replace(HIDDEN, "")
+  t = multiline ? t.replace(/\r\n?/g, "\n").replace(CONTROL, "") : t.replace(/[\r\n\t]+/g, " ").replace(CONTROL, "")
+  return t.length > max ? t.slice(0, max) : t
+}
+const line = (v, max = LIMITS.line) => {
+  const t = cleanText(v, max)
+  return t === "" ? undefined : t
+}
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : undefined)
+const SOURCE = /^[\w./＠-]+(:\d+)?$/
+const REF = /^[\w./@+-]{1,100}$/
+
+/** Dims: a small map of short strings. */
+const cleanDims = (d) => {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return undefined
+  const out = {}
+  for (const [k, v] of Object.entries(d).slice(0, LIMITS.dims)) {
+    if (k === "__proto__" || typeof v !== "string") continue
+    const key = cleanText(k, 60)
+    if (key) out[key] = cleanText(v, 120)
+  }
+  return out
+}
+const cleanBox = (b) => {
+  if (!b || typeof b !== "object") return undefined
+  const out = {}
+  for (const k of ["x", "y", "w", "h"]) {
+    const n = num(b[k])
+    if (n === undefined) return undefined
+    out[k] = n
+  }
+  return out
+}
+const cleanChange = (c) => {
+  if (!c || typeof c !== "object" || Array.isArray(c)) return undefined
+  // The edit must be exactly a shape the tweak endpoint would accept; anything else is not an edit.
+  if (checkEdit(c.edit)) return undefined
+  const e = c.edit
+  const edit = e.type === "class" ? { type: "class", remove: [...e.remove], add: [...e.add], ...(e.expect != null ? { expect: cleanText(e.expect, 2000) } : {}) } : { type: "prop", name: e.name, from: e.from == null ? null : cleanText(e.from, 2000), to: e.to }
+  const out = { edit, element: cleanText(c.element, 200) }
+  if (typeof c.source === "string" && SOURCE.test(c.source) && c.source.length <= 200) out.source = c.source
+  return out
+}
+
+/** A comment as it is kept: only the fields the viewer writes, as clean text; null when it has no id. */
+export function cleanComment(c) {
+  if (!c || typeof c !== "object" || typeof c.id !== "string") return null
+  const id = line(c.id, 100)
+  if (!id) return null
+  const out = { id, body: cleanText(c.body, LIMITS.body, true) }
+  const text = { createdAt: typeof c.createdAt === "number" && Number.isFinite(c.createdAt) ? c.createdAt : line(c.createdAt, 40), author: line(c.author, LIMITS.author), page: line(c.page, 200), url: line(c.url, 1000), target: line(c.target, 200), snippet: line(c.snippet, 200), doc: line(c.doc, 200), heading: line(c.heading, 200), quote: line(c.quote, 500), board: line(c.board, 200), item: line(c.item, 200), commit: REF.test(c.commit ?? "") ? c.commit : undefined, branch: line(c.branch, 100) }
+  for (const [k, v] of Object.entries(text)) if (v !== undefined) out[k] = v
+  const dims = cleanDims(c.dims)
+  if (dims) out.dims = dims
+  for (const k of ["x", "y", "nth", "block"]) if (num(c[k]) !== undefined) out[k] = c[k]
+  if (Array.isArray(c.path) && c.path.length <= 100 && c.path.every((n) => Number.isInteger(n) && n >= 0)) out.path = c.path
+  const box = cleanBox(c.box)
+  if (box) out.box = box
+  if (c.changeRequest === true) {
+    out.changeRequest = true
+    const change = cleanChange(c.change)
+    if (change) out.change = change
+  }
+  return out
+}
 const cleanEvent = (e) => {
-  const out = { ...e }
-  if (out.body != null && typeof out.body !== "string") out.body = String(out.body)
-  if (out.type === "edit") out.patch = editPatch(out.patch)
-  else delete out.patch
-  for (const k of ["replies", "resolved", "addressedIn", "addressedBy", "round"]) delete out[k]
+  const id = line(e.id, 100)
+  const thread = line(e.thread, 100)
+  if (!id || !thread) return null
+  if (!["reply", "status", "edit", "remove"].includes(e.type)) return null
+  const out = { id, thread, type: e.type }
+  if (e.at !== undefined) out.at = e.at
+  const author = line(e.author, LIMITS.author)
+  if (author) out.author = author
+  if (e.body != null) out.body = cleanText(e.body, LIMITS.body, true)
+  if (out.type === "status" && typeof e.status === "string") out.status = line(e.status, 20)
+  if (typeof e.commit === "string" && REF.test(e.commit)) out.commit = e.commit
+  if (out.type === "edit") out.patch = editPatch(e.patch)
   return out
 }
 
@@ -93,20 +183,19 @@ export function asRound(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
   if (typeof raw.id !== "string" || !/^[A-Za-z0-9._-]+$/.test(raw.id)) return null
   if (!Array.isArray(raw.comments) && !Array.isArray(raw.events)) return null
-  const author = String(raw.author ?? "")
+  const author = cleanText(raw.author, LIMITS.author)
   let date = typeof raw.date === "string" ? raw.date : raw.id.slice(0, 10)
-  let id = raw.id
-  if (reservedRoundId(id)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = localDate()
-    id = roundId(author, date)
-  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = /^\d{4}-\d{2}-\d{2}$/.test(raw.id.slice(0, 10)) ? raw.id.slice(0, 10) : localDate()
+  let id = raw.id.slice(0, 200)
+  if (reservedRoundId(id)) id = roundId(author, date)
   return tidyRound({
-    ...raw,
     id,
     author,
     date,
-    comments: (raw.comments ?? []).filter((c) => c && typeof c === "object" && typeof c.id === "string").map(cleanComment),
-    events: (raw.events ?? []).filter((e) => e && typeof e === "object" && typeof e.id === "string" && typeof e.thread === "string").map(cleanEvent),
+    ...(typeof raw.commit === "string" && REF.test(raw.commit) ? { commit: raw.commit } : {}),
+    ...(line(raw.branch, 100) ? { branch: line(raw.branch, 100) } : {}),
+    comments: (Array.isArray(raw.comments) ? raw.comments : []).slice(0, LIMITS.comments).map(cleanComment).filter(Boolean),
+    events: (Array.isArray(raw.events) ? raw.events : []).slice(0, LIMITS.events).map((e) => (e && typeof e === "object" ? cleanEvent(e) : null)).filter(Boolean),
   })
 }
 
@@ -198,11 +287,13 @@ export function applyOp(rounds, ctx, op) {
 
   if (op?.op === "comment" && op.comment && typeof op.comment.id === "string") {
     if (hasComment(op.comment.id)) return { rounds, changed }
+    if (!cleanComment(op.comment)) return { rounds, changed }
     const r = edit(targetRound(next, ctx))
+    if (r.comments.length >= LIMITS.comments) return { rounds, changed: new Set() }
     r.comments.push(storedComment(op.comment, r.author))
   } else if (op?.op === "event" && op.event && typeof op.event.thread === "string") {
-    const e = { ...op.event, id: op.event.id ?? newId(), at: iso(op.event.at) }
-    if (hasEvent(e.id)) return { rounds, changed }
+    const e = cleanEvent({ ...op.event, id: op.event.id ?? newId(), at: iso(op.event.at) })
+    if (!e || hasEvent(e.id)) return { rounds, changed }
     const author = ctx.author || "anonymous"
     const own = next.findIndex((r) => r.author === author && (r.comments ?? []).some((c) => c.id === e.thread) && !(ctx.avoid ?? []).includes(r.id))
     const others = next.some((r, i) => i !== own && r.author !== author && (r.events ?? []).some((x) => x.thread === e.thread))
@@ -217,6 +308,7 @@ export function applyOp(rounds, ctx, op) {
       }
     } else {
       const r = edit(targetRound(next, ctx))
+      if (r.events.length >= LIMITS.events) return { rounds, changed: new Set() }
       r.events.push(e)
     }
   } else if (op?.op === "import") {
@@ -234,8 +326,8 @@ export function applyOp(rounds, ctx, op) {
       i = next.length - 1
     } else if (!comments.length && !events.length) return { rounds, changed }
     const r = edit(i)
-    r.comments.push(...comments.map((c) => storedComment(c, r.author)))
-    r.events.push(...events)
+    r.comments.push(...comments.slice(0, Math.max(0, LIMITS.comments - r.comments.length)).map((c) => storedComment(c, r.author)))
+    r.events.push(...events.slice(0, Math.max(0, LIMITS.events - r.events.length)))
   } else return { rounds, changed }
   return { rounds: next, changed }
 }

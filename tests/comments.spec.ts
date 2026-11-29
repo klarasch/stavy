@@ -1,4 +1,5 @@
-import { test, expect, type APIRequestContext, type Page } from "@playwright/test"
+import { type APIRequestContext, type Page } from "@playwright/test"
+import { test, expect } from "./same-origin"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 // @ts-expect-error plain ES module shipped to adopters as-is

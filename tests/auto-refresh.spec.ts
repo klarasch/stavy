@@ -1,7 +1,7 @@
 // A change to the app's source re-captures the cards on screen first, and the
 // card shows the new capture without a reload. Edits a demo source file, so it
 // runs in the `writes` project (playwright.config.ts matches *writes.spec.ts).
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./same-origin"
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 

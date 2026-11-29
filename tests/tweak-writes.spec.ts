@@ -1,4 +1,5 @@
-import { test, expect, type Page } from "@playwright/test"
+import { type Page } from "@playwright/test"
+import { test, expect } from "./same-origin"
 import { readFileSync, rmSync, writeFileSync } from "node:fs"
 // @ts-expect-error plain ES module shipped to adopters as-is
 import { mergeRounds } from "../scripts/lib/rounds.mjs"
