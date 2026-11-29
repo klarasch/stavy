@@ -199,6 +199,12 @@ async function loadBuildStamp() {
   return buildStamp
 }
 
+/** After this many failed saves in a row, the change the endpoint refuses is dropped (with a visible message) instead of retried for ever. */
+export const MAX_SAVE_TRIES = 5
+const dropRoundHash = () => {
+  if (/[#&](?:round|c)=/.test(window.location.hash)) history.replaceState(null, "", window.location.pathname + window.location.search)
+}
+
 /** A stored comment from an adapter or an old file, as the viewer's shape. */
 const threadsOf = (rounds: Round[]) => mergeRounds(rounds) as Comment[]
 
@@ -266,10 +272,14 @@ export function CommentsProvider({ children }: { children: ReactNode }) {
   // screen is replaced by what is on disk only when the queue is empty.
   const queue = useRef<Array<{ author: string; date: string; op: RoundOp }>>([])
   const flushing = useRef(false)
+  const [unreadable, setUnreadable] = useState<string[]>([])
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const failures = useRef(0)
   const reload = useCallback(async () => {
-    const list = await fetchRounds()
-    if (!list || queue.current.length) return
-    const next = asRounds(list)
+    const got = await fetchRounds()
+    if (!got || queue.current.length) return
+    setUnreadable(got.bad)
+    const next = asRounds(got.rounds)
     known.current = new Set(next.map((r) => r.id))
     setRounds(next)
   }, [setRounds])
@@ -281,11 +291,32 @@ export function CommentsProvider({ children }: { children: ReactNode }) {
         const batch = queue.current.slice()
         await postRoundOps(batch)
         queue.current.splice(0, batch.length)
+        failures.current = 0
       }
       await reload()
     } catch (e) {
-      console.warn("stavy: could not save comments yet, trying again", e)
-      setTimeout(() => void flush(), 2000)
+      failures.current++
+      if (failures.current < MAX_SAVE_TRIES) {
+        console.warn("stavy: could not save comments yet, trying again", e)
+        setTimeout(() => void flush(), 2000)
+      } else {
+        // The endpoint keeps refusing: find what it refuses one change at a time, drop that, keep the rest.
+        failures.current = 0
+        const dropped: string[] = []
+        for (const item of queue.current.slice()) {
+          try {
+            await postRoundOps([item])
+          } catch (err) {
+            dropped.push(String((err as Error)?.message ?? err))
+          }
+          queue.current.splice(queue.current.indexOf(item), 1)
+        }
+        if (dropped.length) {
+          console.error("stavy: dropped comment changes the dev server refused", dropped)
+          setSaveError(`${dropped.length} comment change${dropped.length === 1 ? "" : "s"} could not be saved and ${dropped.length === 1 ? "was" : "were"} dropped (${dropped[0].slice(0, 120)}). Reload to see what is on disk.`)
+        }
+        setTimeout(() => void flush(), 0)
+      }
     } finally {
       flushing.current = false
     }
@@ -383,8 +414,9 @@ export function CommentsProvider({ children }: { children: ReactNode }) {
     if (!m) return
     decodeRounds(m[1])
       .then((list) => {
-        history.replaceState(null, "", window.location.pathname + window.location.search)
+        // The link stays in the address bar until Import or Dismiss: a refresh must not lose it.
         if (list.length) setIncoming(list)
+        else dropRoundHash()
       })
       .catch((e) => console.warn("stavy: could not unpack the feedback link", e))
   }, [])
@@ -425,9 +457,13 @@ export function CommentsProvider({ children }: { children: ReactNode }) {
       acceptIncoming: () => {
         const n = incoming ? importRounds(incoming) : 0
         setIncoming(null)
+        dropRoundHash()
         return n
       },
-      dismissIncoming: () => setIncoming(null),
+      dismissIncoming: () => {
+        setIncoming(null)
+        dropRoundHash()
+      },
       countFor: (page, dims) => comments.filter((c) => !c.resolved && placeOf(c) === "page" && c.page === page && dimsEqual(c.dims, dims)).length,
       forInstance: (page, dims) => comments.filter((c) => placeOf(c) === "page" && c.page === page && dimsEqual(c.dims, dims)),
     }),
@@ -436,6 +472,16 @@ export function CommentsProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
+      {(unreadable.length > 0 || saveError) && (
+        <div role="alert" className="ps ps-glass-strong fixed left-1/2 bottom-16 -translate-x-1/2 rounded-xl px-3 py-2 text-[12px] leading-snug max-w-[min(90vw,560px)]" style={{ zIndex: "var(--ps-z-chrome)" }} data-ps-ui data-ps-comments-warning>
+          {unreadable.length > 0 && (
+            <div>
+              {unreadable.length} round file{unreadable.length === 1 ? "" : "s"} in stavy-content/rounds/ could not be read, so their comments are not shown: {unreadable.map((b) => `${b}.json`).join(", ")}. Look for merge-conflict markers or broken JSON.
+            </div>
+          )}
+          {saveError && <div>{saveError}</div>}
+        </div>
+      )}
       {incoming && <IncomingRound rounds={incoming} writable={mode === "file"} onImport={value.acceptIncoming} onDismiss={value.dismissIncoming} />}
     </Ctx.Provider>
   )
@@ -446,7 +492,7 @@ function IncomingRound({ rounds, writable, onImport, onDismiss }: { rounds: Roun
   const d = describeRounds(rounds)
   const what = [d.comments ? `${d.comments} comment${d.comments === 1 ? "" : "s"}` : "", d.events ? `${d.events} repl${d.events === 1 ? "y or status change" : "ies and status changes"}` : ""].filter(Boolean).join(", ")
   return (
-    <div className="ps ps-glass-strong fixed left-1/2 top-4 -translate-x-1/2 rounded-2xl px-4 py-3 flex items-center gap-3" style={{ zIndex: "var(--ps-z-chrome)" }} data-ps-ui data-ps-incoming>
+    <div className="ps ps-glass-strong fixed left-1/2 top-4 -translate-x-1/2 rounded-2xl px-4 py-3 flex items-center gap-3" style={{ zIndex: "var(--ps-z-chrome)" }} data-ps-ui data-ps-incoming role="status">
       <div className="text-[12.5px] leading-snug">
         <div className="font-semibold">
           Import round: {what} from {d.authors.join(", ")}
@@ -487,9 +533,29 @@ async function gzip(text: string): Promise<Uint8Array | null> {
   const stream = new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
+/** The most a link may unpack to: a gzip bomb in a #round= link must not fill the tab's memory. */
+export const MAX_PAYLOAD_BYTES = 2 * 1024 * 1024
 async function gunzip(bytes: Uint8Array): Promise<string> {
-  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"))
-  return new Response(stream).text()
+  const reader = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip")).getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.byteLength
+    if (size > MAX_PAYLOAD_BYTES) {
+      void reader.cancel()
+      throw new Error("That feedback link is too large to open")
+    }
+    chunks.push(value)
+  }
+  const all = new Uint8Array(size)
+  let at = 0
+  for (const c of chunks) {
+    all.set(c, at)
+    at += c.byteLength
+  }
+  return new TextDecoder().decode(all)
 }
 
 /** Rounds as one string for a link: "r1." + gzip, or "r0." where the browser cannot compress. */
@@ -511,7 +577,11 @@ export async function decodeRounds(input: string): Promise<Round[]> {
   let raw: any
   if (s.startsWith("[") || s.startsWith("{")) raw = JSON.parse(s)
   else if (/^[rc]1\./.test(s)) raw = JSON.parse(await gunzip(b64u.dec(s.slice(3))))
-  else if (/^[rc]0\./.test(s)) raw = JSON.parse(new TextDecoder().decode(b64u.dec(s.slice(3))))
+  else if (/^[rc]0\./.test(s)) {
+    const bytes = b64u.dec(s.slice(3))
+    if (bytes.byteLength > MAX_PAYLOAD_BYTES) throw new Error("That feedback link is too large to open")
+    raw = JSON.parse(new TextDecoder().decode(bytes))
+  }
   else throw new Error("Not a Stavy feedback payload")
   if (Array.isArray(raw)) return raw.every((x) => asRound(x)) && raw.length ? asRounds(raw) : legacyToRounds(raw)
   if (Array.isArray(raw?.rounds)) return asRounds(raw.rounds)
@@ -519,6 +589,16 @@ export async function decodeRounds(input: string): Promise<Round[]> {
   const one = asRound(raw)
   if (!one) throw new Error("Not a Stavy feedback payload")
   return [one]
+}
+
+/** A link longer than this is also saved as a .json file: chat tools and ticket fields cut long links. */
+export const LINK_SOFT_LIMIT = 8000
+/** Longer than this, it is not offered as a link at all. */
+export const LINK_HARD_LIMIT = 60000
+
+/** What Send feedback does with a link of this length. */
+export function linkPlan(length: number): { copy: boolean; download: boolean } {
+  return { copy: length <= LINK_HARD_LIMIT, download: length > LINK_SOFT_LIMIT }
 }
 
 /** The one link a reviewer sends: opening it offers to import the rounds. */

@@ -2,7 +2,7 @@ import { useMemo, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { X, MessageCircle, Link as LinkIcon, FileText, Upload, Check } from "../icons"
 import { PsButton, Kbd } from "../chrome"
-import { useComments, shareUrl, toMarkdown, decodeRounds, describeAnchor, timeAgo, downloadText, commentHref, initials, type Comment } from "./store"
+import { useComments, shareUrl, linkPlan, toMarkdown, decodeRounds, describeAnchor, timeAgo, downloadText, commentHref, initials, type Comment } from "./store"
 import { manifest } from "../manifest"
 
 export interface CommentsHere {
@@ -145,13 +145,12 @@ export function CommentsPanel({ onClose, onAdd, wireframe, here }: { onClose: ()
             tip="Copy a link with your comments"
             onClick={async () => {
               const url = await shareUrl(outgoing)
-              // Chat apps and Safari are comfortable below ~60k characters.
-              if (url.length > 60000) {
+              const plan = linkPlan(url.length)
+              // Chat tools and ticket fields cut long links: a long one also comes as a file.
+              if (plan.download)
                 downloadText(`${manifest.product.name.toLowerCase()}-feedback-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ v: 1, rounds: outgoing }, null, 2), "application/json")
-                say("Too much for one link: downloaded a file to send instead (paste it into Import)")
-              } else {
-                await copy(url, "Link copied")
-              }
+              if (!plan.copy) say("Too much for one link: downloaded a file to send instead (paste it into Import)")
+              else await copy(url, plan.download ? "Link copied. It is long, so a .json file was downloaded too: send that if the link gets cut off" : "Link copied")
             }}
             disabled={outgoing.length === 0}
           >

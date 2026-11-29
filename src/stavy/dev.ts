@@ -115,13 +115,13 @@ export async function deleteContent(rel: string): Promise<void> {
   if (!r.ok) throw new Error(`delete ${rel} → ${r.status}`)
 }
 
-/** Every review round on disk (stavy-content/rounds/), or null when the endpoint did not answer. */
-export async function fetchRounds(): Promise<unknown[] | null> {
+/** Every review round on disk (stavy-content/rounds/) and the files that could not be read, or null when the endpoint did not answer. */
+export async function fetchRounds(): Promise<{ rounds: unknown[]; bad: string[] } | null> {
   try {
     const r = await fetch(api("rounds"), { cache: "no-store" })
     if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) return null
     const body = await r.json()
-    return Array.isArray(body?.rounds) ? body.rounds : null
+    return Array.isArray(body?.rounds) ? { rounds: body.rounds, bad: Array.isArray(body.bad) ? body.bad.filter((b: unknown) => typeof b === "string") : [] } : null
   } catch {
     return null
   }

@@ -18,7 +18,7 @@
 //   PATCH  /__stavy/manifest        { path, value } → set ONE text field of stavy.json (titles, labels, notes;
 //                                   see scripts/lib/patch.mjs for the allowed paths). Read fresh, set, write
 //                                   back only the bytes of that value, so the diff is one line.
-//   GET    /__stavy/rounds          { rounds } every review round (stavy-content/rounds/*.json); an old
+//   GET    /__stavy/rounds          { rounds, bad } every review round (bad: files that could not be read) (stavy-content/rounds/*.json); an old
 //                                   comments.json is moved into rounds first
 //   POST   /__stavy/rounds          { ops: [{ author, date, op }] } → apply comment / event / import operations
 //                                   to the rounds on disk (scripts/lib/rounds.mjs). The only way comments are
@@ -437,7 +437,8 @@ export default function stavy(opts = {}) {
             }
             if (req.method !== "GET") return json(res, 405, { ok: false })
             migrateComments()
-            return json(res, 200, { ok: true, rounds: readRounds(contentDir).rounds, ...gitNow() })
+            const read = readRounds(contentDir)
+            return json(res, 200, { ok: true, rounds: read.rounds, bad: read.bad, ...gitNow() })
           }
           if (route === "git-log") {
             if (req.method !== "GET") return json(res, 405, { ok: false })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { encodeRounds, decodeRounds, dimsEqual, uid, pathBetween, followPath, resolveAnchor, type Comment, type Round } from "../../src/stavy/comments/store"
+import { encodeRounds, decodeRounds, linkPlan, LINK_SOFT_LIMIT, LINK_HARD_LIMIT, MAX_PAYLOAD_BYTES, dimsEqual, uid, pathBetween, followPath, resolveAnchor, type Comment, type Round } from "../../src/stavy/comments/store"
 
 /* ------------------------------------------------------------------ */
 /* Fixtures                                                            */
@@ -222,5 +222,21 @@ describe("resolveAnchor", () => {
     const wrapper = fakeEl([root])
     const c = makeComment({ target: undefined, path: [0, 1] })
     expect(resolveAnchor(c, wrapper as unknown as HTMLElement, root as unknown as Element)).toBe(grandchild)
+  })
+})
+
+describe("feedback links: size", () => {
+  it("refuses a link that unpacks to more than the cap", async () => {
+    const big = JSON.stringify({ v: 1, rounds: [round([makeComment({ body: "x".repeat(MAX_PAYLOAD_BYTES + 10) })])] })
+    const gz = await new Response(new Blob([big]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()
+    expect(gz.byteLength).toBeLessThan(100_000) // a few KB of link for 2 MB of text
+    const link = "r1." + btoa(String.fromCharCode(...new Uint8Array(gz))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "")
+    await expect(decodeRounds(link)).rejects.toThrow("too large")
+  })
+
+  it("plans what Send feedback does with a link of a given length", () => {
+    expect(linkPlan(LINK_SOFT_LIMIT)).toEqual({ copy: true, download: false })
+    expect(linkPlan(LINK_SOFT_LIMIT + 1)).toEqual({ copy: true, download: true })
+    expect(linkPlan(LINK_HARD_LIMIT + 1)).toEqual({ copy: false, download: true })
   })
 })
