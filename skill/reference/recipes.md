@@ -56,8 +56,9 @@ the whole file with a script.
 
 A scene is a named patch over the app's base fixture data, read from the URL.
 
-1. Find where the app reads `scene` (search for `scene` in the fixtures or
-   data layer) and add one named entry there. Don't add a second mechanism.
+1. Open the "Fixtures and scenes" line of "Where things live" in `STAVY.md`
+   and add one named entry where the app reads `scene`. Search for `scene`
+   only if that section is missing. Don't add a second mechanism.
 2. The entry changes data only: clear a list, set a status, open a panel.
 3. Keep it deterministic: fixed clock, seeded ids (`STAVY.md` rule 6).
 
@@ -74,8 +75,8 @@ A scene is a named patch over the app's base fixture data, read from the URL.
 
 Make it a state: a scene that renders the screen with the dialog already
 open, such as `/settings/keys?scene=keys-revoke-confirm`. Initialise the
-dialog's `open` from the scene. Its buttons do nothing until a flow needs
-them. One state per dialog moment (empty form, filled, error, confirm) is
+dialog's `open` from the scene. Its controls show the scene's value (a
+chosen role, a typed name) but don't change state until a flow needs them. One state per dialog moment (empty form, filled, error, confirm) is
 normal.
 
 ## Capture an open menu, hover or focus
@@ -124,7 +125,7 @@ npm run stavy:scan -- --keys <screen>,<screen>/<state>
 
 Read the text output: `✗` means the state didn't load, `missing target`
 names an id the page doesn't have, and `console:` shows errors. Fix those,
-scan the same keys again, then stop. A person reviews the pictures on the
+scan the same keys again (at most twice), then stop. A person reviews the pictures on the
 canvas. Don't open screenshots or write browser scripts.
 
 `stavy:validate` also prints a `fidelity:` line, such as `11 static ·
@@ -133,6 +134,6 @@ or review needed it.
 
 ## Don't write these unless asked
 
-Docs, boards, `decisions.md`, the changelog, handover notes and local rules.
-They belong to a checkpoint or handover, not to iterating. When someone asks
+Docs, boards, `decisions.md`, the changelog and handover notes, and local
+rules other than "Where things live" (first recipe). They belong to a checkpoint or handover, not to iterating. When someone asks
 for one of them, load the matching file from the skill's table first.

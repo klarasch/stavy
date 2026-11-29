@@ -31,8 +31,7 @@ anything, they have to do.
   `stavy-content/log/<date>.md`. `npm run stavy:address -- <id> "<sentence>"`
   marks a comment addressed with the reply and commit (`--list` shows the
   open ones, `--as "<name>"` signs as someone else).
-- **A much shorter skill.** The part loaded while iterating is about 550
-  words (was 3,200). Boards, docs, handover and field names are reference
+- **A much shorter skill.** The skill file is about 720 words (was 3,200). Boards, docs, handover and field names are reference
   files next to it, loaded only when asked for.
 - **New screens start static.** `STAVY.md` rule 2 is now two rules: don't
   remove or simplify existing logic, and don't build logic Stavy doesn't
@@ -64,7 +63,8 @@ anything, they have to do.
   behaviour show up.
 - **Removed: PRD requirement checks.** `requirements[]`, `validate --refs`
   and the requirement coverage board are gone. Scenario `refs` stay as plain
-  citations.
+  citations. `validate --coverage` stays, as a summary of pinned instances
+  against each screen's variant space.
 
 - **The map is an overview.** One card per screen with "N states"; open a
   screen (double-click its title, or the control) or press A for all states.
@@ -116,6 +116,35 @@ anything, they have to do.
   all), Docs looked in `docs/` and rendered the dev server's fallback page
   instead. They now always open `changelog.md` / `decisions.md`, and a
   missing doc says so instead of showing the app's HTML.
+
+**Fixes**
+
+- **No comment is lost on import.** A round whose id was `index`, started with
+  a dot or held `..` was written to a file the viewer then ignored. Such ids
+  are replaced by `<date>-<author>`, and what arrives is kept.
+- **`stavy:address` no longer reopens a comment.** It skips (and says why)
+  comments already closed, or already addressed at the same commit. A close
+  wins over an address with the same timestamp. Under Claude Code it signs as
+  `Claude` by default (`STAVY_AUTHOR` or `--as` override) and prints
+  `addressed <id> as <name>`.
+- **Unreadable round files are reported.** A merge-conflicted or broken file in
+  `rounds/` shows a banner in the viewer and a warning from `stavy:address`
+  and `--list`, instead of its comments silently missing.
+- **Feedback links are checked.** An `edit` can only change a comment's text and
+  position, not its author or state; imported text is coerced to text; a
+  link that unpacks to more than 2 MB is refused; a Send-feedback link over
+  about 8 KB also downloads the `.json` file, and the toast says so.
+- **Import links survive a refresh,** and a comment change the dev server keeps
+  refusing is dropped after 5 tries with a visible message, not retried for ever.
+- **Push mode can no longer leave the loading veil up.**
+- **Accessibility.** Icon-only buttons are named by their tooltip, the hidden
+  second frame is out of the accessibility tree, and the incoming-round banner
+  is announced.
+- **Skill wording.** Writing "Where things live" is no longer contradicted by
+  "don't write local rules"; checks are "scan, fix, scan at most twice"; the
+  scene recipe starts from "Where things live"; dialog controls show the
+  scene's value without changing state; and an agent stops when a brief needs
+  a kit component that doesn't exist.
 
 **What you do:**
 - Commit, then start the dev viewer once (or run

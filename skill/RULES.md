@@ -20,7 +20,9 @@ registers, or register a new one.
    kit components. No handlers, no stores, no side effects on other pages.
    It becomes `navigable` (links between registered states) only when a flow
    step clicks through it, and `interactive` only when a reviewer has to
-   operate it. Set the page's `fidelity` to match.
+   operate it. Set the page's `fidelity` to match. When changing an existing
+   screen, keep what works (rule 2) and apply this static-first rule to the
+   new part only.
 4. **A state is a URL with a name.** Route + dataset + minimal UI params,
    ideally one `scene` param naming a bundle of them. No page-per-state, no
    branch that only exists for Stavy.
