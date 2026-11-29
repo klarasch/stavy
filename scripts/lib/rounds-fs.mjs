@@ -2,9 +2,9 @@
 // plugin, stavy:address and migrate. Every write here is: read the rounds as
 // they are now, apply operations, write only the round files that changed.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { join, resolve, sep } from "node:path"
 import { execFileSync } from "node:child_process"
-import { ROUNDS_DIR, ROUNDS_INDEX, LEGACY_FILE, applyOp, asRound, legacyToRounds, localDate, mergeRounds, serializeRound } from "./rounds.mjs"
+import { ROUNDS_DIR, ROUNDS_INDEX, LEGACY_FILE, applyOp, asRound, legacyToRounds, localDate, mergeRounds, reservedRoundId, serializeRound } from "./rounds.mjs"
 
 const roundFiles = (dir) =>
   existsSync(dir)
@@ -30,6 +30,16 @@ export function readRounds(contentDir) {
     else bad.push(f.slice(0, -5))
   }
   return { rounds, bad }
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** The file of a round, only ever inside `dir`: the id is checked, and so is where the path ends up. */
+export function roundFile(dir, id) {
+  if (typeof id !== "string" || !/^[A-Za-z0-9._-]+$/.test(id) || reservedRoundId(id)) throw new Error(`refusing round id ${JSON.stringify(id)}`)
+  const file = resolve(dir, `${id}.json`)
+  if (!file.startsWith(resolve(dir) + sep)) throw new Error(`refusing to write outside ${ROUNDS_DIR}/: ${id}`)
+  return file
 }
 
 function writeAtomic(file, text) {
@@ -58,13 +68,15 @@ export function applyOps(contentDir, items, ctx = {}) {
   const written = new Set()
   for (const it of items) {
     const c = { ...ctx, ...(it.author != null ? { author: it.author } : {}), ...(it.date ? { date: it.date } : {}) }
-    const r = applyOp(rounds, { ...c, date: c.date ?? localDate(), avoid: bad }, it.op)
+    // The date ends up in a file name: only a plain calendar date is taken, anything else is today.
+    const date = typeof c.date === "string" && DATE.test(c.date) ? c.date : localDate()
+    const r = applyOp(rounds, { ...c, date, avoid: bad }, it.op)
     rounds = r.rounds
     r.changed.forEach((id) => written.add(id))
   }
   if (written.size) {
     mkdirSync(dir, { recursive: true })
-    for (const r of rounds) if (written.has(r.id)) writeAtomic(join(dir, `${r.id}.json`), serializeRound(r))
+    for (const r of rounds) if (written.has(r.id)) writeAtomic(roundFile(dir, r.id), serializeRound(r))
     writeIndex(contentDir)
   }
   return { rounds, written: [...written] }
