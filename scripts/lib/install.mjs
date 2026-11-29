@@ -151,6 +151,7 @@ export function copiedFiles() {
     "scripts/stavy/lib/jsonEdit.mjs": "scripts/lib/jsonEdit.mjs",
     "scripts/stavy/checkpoint.mjs": "scripts/checkpoint.mjs",
     "scripts/stavy/lib/checkpoint.mjs": "scripts/lib/checkpoint.mjs", // checkpoint and ls import it
+    "scripts/stavy/lib/publish-check.mjs": "scripts/lib/publish-check.mjs", // publish imports it
     "scripts/stavy/vite-plugin.mjs": "scripts/vite-plugin.mjs",
     "scripts/stavy/migrate.mjs": "scripts/migrate.mjs",
     "scripts/stavy/publish.mjs": "scripts/publish.mjs",
