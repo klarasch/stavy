@@ -320,6 +320,17 @@ export interface InspectSettings {
   internals?: InspectInternals
   /** What the inspect panel shows, in which order, and which links and copy buttons it offers. */
   panel?: InspectPanelSettings
+  /** The tweak panel: spacing scale, variants, shared folders. Default: Tailwind's spacing and alignment classes. */
+  tweak?: InspectTweakSettings
+}
+
+export interface InspectTweakSettings {
+  /** Sets of mutually exclusive class names (a gap scale, a justify set). `[]` turns class tweaks off. */
+  groups?: Array<{ id: string; label: string; classes: string[] }>
+  /** Components with a variant-like prop and the values it takes. */
+  variants?: Array<{ component: string; prop: string; options: string[] }>
+  /** Folders of shared kit components: nothing inside is written, only suggested. */
+  sharedPaths?: string[]
 }
 
 export interface InspectInternals {
@@ -332,7 +343,7 @@ export interface InspectInternals {
 }
 
 /** Built-in panel sections, plus any section id a `viewer.inspect.module` exports under `panel`. */
-export type InspectSectionId = "component" | "props" | "tokens" | "type" | "spacing" | "classes" | "accessibility" | "source" | "url" | (string & {})
+export type InspectSectionId = "component" | "tweak" | "props" | "tokens" | "type" | "spacing" | "classes" | "accessibility" | "source" | "url" | (string & {})
 
 export interface InspectPanelSettings {
   /** Sections in display order; a section left out is hidden. Default: every built-in section, then the module's. */

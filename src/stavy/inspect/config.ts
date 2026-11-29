@@ -14,7 +14,7 @@ import { DEFAULT_EXCLUDE, DEFAULT_PRIMITIVES, type InternalsPatterns } from "./r
 export type { InspectSettings }
 
 /** The built-in panel sections, in their default order. */
-export const BUILTIN_SECTIONS = ["component", "props", "tokens", "type", "spacing", "classes", "accessibility", "source", "url"] as const
+export const BUILTIN_SECTIONS = ["component", "tweak", "props", "tokens", "type", "spacing", "classes", "accessibility", "source", "url"] as const
 
 export type CopyFormat = "jsx" | "token" | "class"
 

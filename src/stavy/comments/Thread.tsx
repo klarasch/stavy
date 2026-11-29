@@ -200,6 +200,13 @@ export function Thread({
         </blockquote>
       )}
       <p className="text-[12.5px] leading-relaxed whitespace-pre-wrap">{c.body}</p>
+      {c.changeRequest && (
+        <div className="mt-1">
+          <span className="ps-chip ps-chip-sm" data-ps-change-request title="A change someone asked for; a batch applies these in one run.">
+            Change request{c.change?.source ? ` · ${c.change.source}` : ""}
+          </span>
+        </div>
+      )}
       {c.status === "addressed" && (
         <div className="mt-1.5">
           <span className="ps-chip ps-chip-sm" data-ps-status="addressed" title="Whoever made the change marked this as addressed. Its author closes it.">

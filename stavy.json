@@ -5,7 +5,14 @@
     "name": "Orbit",
     "description": "Demo product: team expense tracking & approvals. Employees submit expenses, managers approve, finance reimburses."
   },
-  "viewer": {},
+  "viewer": {
+    "inspect": {
+      "tweak": {
+        "variants": [{ "component": "Button", "prop": "variant", "options": ["default", "secondary", "outline", "ghost", "destructive", "link"] }],
+        "sharedPaths": ["src/ui/"]
+      }
+    }
+  },
   "strings": "/src/demo/strings.json",
   "dimensions": [
     {

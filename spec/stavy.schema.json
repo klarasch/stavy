@@ -203,6 +203,46 @@
                 }
               }
             },
+            "tweak": {
+              "type": "object",
+              "description": "The tweak panel: the spacing scale and the component variants it offers, from your own design system. Without `groups` the panel offers Tailwind's spacing and alignment classes; `groups: []` turns class tweaks off.",
+              "properties": {
+                "groups": {
+                  "type": "array",
+                  "description": "Sets of mutually exclusive class names: one of each set at a time (a gap scale, a justify set). Matching is on the exact class.",
+                  "items": {
+                    "type": "object",
+                    "required": ["id", "label", "classes"],
+                    "properties": {
+                      "id": { "type": "string" },
+                      "label": { "type": "string", "description": "Shown in the panel, e.g. \"Gap\"." },
+                      "classes": { "type": "array", "items": { "type": "string" }, "minItems": 2, "description": "In order, smallest first." }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "variants": {
+                  "type": "array",
+                  "description": "Components with a prop that picks a variant, and the values it takes.",
+                  "items": {
+                    "type": "object",
+                    "required": ["component", "prop", "options"],
+                    "properties": {
+                      "component": { "type": "string", "description": "The component's name as the inspector shows it." },
+                      "prop": { "type": "string" },
+                      "options": { "type": "array", "items": { "type": "string" }, "minItems": 2 }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "sharedPaths": {
+                  "type": "array",
+                  "items": { "type": "string" },
+                  "description": "Folders (relative to the project) holding shared kit components. A change that would land inside one is never written; it becomes a change request."
+                }
+              },
+              "additionalProperties": false
+            },
             "panel": {
               "type": "object",
               "description": "What the inspect panel shows, in which order, and which links and copy buttons it offers.",
@@ -211,7 +251,7 @@
                   "type": "array",
                   "items": {
                     "anyOf": [
-                      { "enum": ["component", "props", "tokens", "type", "spacing", "classes", "accessibility", "source", "url"] },
+                      { "enum": ["component", "tweak", "props", "tokens", "type", "spacing", "classes", "accessibility", "source", "url"] },
                       { "type": "string", "description": "A section id exported by viewer.inspect.module under `panel`." }
                     ]
                   },

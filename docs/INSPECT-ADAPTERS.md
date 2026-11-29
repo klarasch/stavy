@@ -394,3 +394,66 @@ Before rolling a new Stavy release out to your team, run through this with your 
 6. **Pinning.** Pin a table cell and an item inside an open dialog or menu; scroll the prototype and resize the window — the outline stays on the element; `Esc` unpins. With a pin, hover a neighbour and check one redline against a value you know.
 7. **Your tests.** Run your copies of the unit tests (§8) and any Playwright checks you keep against the new release.
 8. **Bump `apiVersion`** in your module only after the release notes' adapter-interface changes are worked through. Older modules without the field keep loading as version 1.
+
+---
+
+## 10. Tweaking without an agent
+
+The panel's **Tweak** section changes spacing, alignment or a component's
+variant on the pinned element and shows it live. A model round trip costs the
+same for a one-class change as for a feature, so the cheap path is no round
+trip: **Apply** edits the source file directly, when the value is written
+literally there. Everything else becomes a **change request**: a comment
+flagged `changeRequest`, applied later in one batch with the rest of the
+round (`npm run stavy:address -- --list` marks them).
+
+### What you tell it
+
+All of it is data in `viewer.inspect.tweak`, none of it is required:
+
+```jsonc
+"tweak": {
+  "groups": [
+    { "id": "gap",     "label": "Gap",     "classes": ["gap-1", "gap-2", "gap-3", "gap-4"] },
+    { "id": "justify", "label": "Justify", "classes": ["justify-start", "justify-center", "justify-end"] }
+  ],
+  "variants": [{ "component": "AcButton", "prop": "variant", "options": ["primary", "secondary", "ghost"] }],
+  "sharedPaths": ["src/kit/"]
+}
+```
+
+- **`groups`**: sets of class names of which an element has one at a time.
+  Use your own scale (utility classes in a Tailwind-like setup, or whatever
+  class your code writes for spacing). Left out, the panel offers Tailwind's
+  own spacing and alignment classes; `[]` turns class tweaks off.
+- **`variants`**: the component's name as the inspector shows it, the prop,
+  and its values. Without an entry there is no variant row.
+- **`sharedPaths`**: folders holding shared kit components. Nothing inside is
+  ever written (that would change every screen); the change is suggested.
+
+### What Apply does, and refuses
+
+The dev build records, for every JSX element, the file and line where it was
+written. That's a dev-only Vite plugin shipped with `scripts/vite-plugin.mjs`;
+it wraps the app's own `react/jsx-dev-runtime` import and keeps the place in
+a `WeakMap`, so nothing is added to your DOM or props, and no convention is
+imposed on your code. It does not rely on React 19's debug info: it reads the
+`source` argument React's dev JSX call has always been given, in React 18 as
+in 19. **React 18 is expected to work but has not been run yet: verify it
+once on your app** (select an element, the Tweak section shows
+`file:line`; if it doesn't, tell us).
+
+Apply rewrites only an **exact literal** on that element's opening tag:
+`className="a b"`, `className={"a b"}`, `variant="outline"`. It refuses, and
+offers "Suggest change" instead, when the value is computed (`cn(…)`, a
+variable, a template with `${}`), the class appears twice, a `{...spread}`
+could also set the prop, the file is outside the project or under
+`node_modules`, in `sharedPaths`, or not `.tsx`/`.jsx`, the position no
+longer points at that tag, or the code says something other than what the
+page rendered. A component's own call site is a target too: `<AcCard
+className="mt-2">` is written where the app uses it, not inside the kit.
+
+The change is the smallest possible (one value on one line), the last twenty
+writes can be undone from the panel while the file is untouched since, and a
+published build has no endpoint: reviewers there only get "Suggest change".
+Rendered many times (a list)? One source line is one change for all of them.

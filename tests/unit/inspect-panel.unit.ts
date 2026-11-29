@@ -20,7 +20,7 @@ describe("viewer.inspect.panel", () => {
     expect([...p.copy].sort()).toEqual(["class", "jsx", "token"])
     expect(p.hideProp("onClick")).toBe(false)
     expect(p.links).toEqual([])
-    expect(BUILTIN_SECTIONS).toEqual(["component", "props", "tokens", "type", "spacing", "classes", "accessibility", "source", "url"])
+    expect(BUILTIN_SECTIONS).toEqual(["component", "tweak", "props", "tokens", "type", "spacing", "classes", "accessibility", "source", "url"])
   })
 
   it("keeps the declared section order and the copy formats it knows", () => {

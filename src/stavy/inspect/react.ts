@@ -65,6 +65,12 @@ function fiberOf(el: Element): any {
   return key ? (el as any)[key] : null
 }
 
+/** The props object React rendered this DOM element from (the same object the dev build recorded a source place for). */
+export function propsOfElement(el: Element): Record<string, unknown> | null {
+  const p = fiberOf(el)?.memoizedProps
+  return p && typeof p === "object" ? p : null
+}
+
 export function componentName(type: any): string | null {
   if (!type) return null
   if (typeof type === "function") return type.displayName || type.name || null

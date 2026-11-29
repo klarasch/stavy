@@ -31,6 +31,18 @@ anything, they have to do.
   `-- --print [--since <name>]` prints the comparison and writes nothing;
   `stavy:ls` shows "ready since <name>" for screens marked `--ready`.
   New script: run `npm run stavy:update` to get `stavy:checkpoint`.
+- **Tweak panel, no agent.** In the player, pin an element and change its
+  spacing, alignment or a component's variant: classes show live, **Apply**
+  writes the one literal to the source file (a class string, a prop), with
+  undo. Anything computed, ambiguous, inside a shared kit folder or on a
+  published build becomes a *change request* comment for the next batch
+  (`stavy:address --list` marks them). Needs the dev server; the scale and
+  the variants come from your own `viewer.inspect.tweak` (without `groups`
+  it offers Tailwind's spacing classes). Elements' file and line come from a
+  small dev-only plugin inside `scripts/vite-plugin.mjs`; it works through
+  React's dev JSX call, not React 19 internals. See `docs/INSPECT-ADAPTERS.md`
+  §10.
+
 - **Optional instant state switching.** `viewer.stateSwitch: "push"` switches states inside the live frame (history push + popstate) instead of reloading it. Opt in only if your app's router re-reads every dimension from the URL on popstate; default `"reload"` is unchanged.
 - **Review rounds replace `comments.json`.** Comments are kept in
   `stavy-content/rounds/<date>-<author>.json`, one file per author per day,
@@ -173,6 +185,10 @@ anything, they have to do.
   `npm run stavy:migrate -- --write`): `stavy-content/comments.json` is moved
   into `stavy-content/rounds/` and removed only after every comment and reply
   is found there. Commit the new folder.
+- To use the tweak panel: restart the dev server after updating (the plugin
+  gained a source-position helper). Optionally add `viewer.inspect.tweak`
+  with your spacing classes, variants and shared kit folders. On React 18,
+  check once that the Tweak section shows `file:line` for an element.
 - Remove `requirements` from `stavy.json` and `--refs …` from your validate
   script if you used them (validate warns once, it does not fail).
 - A comments adapter module keeps working unchanged; comments now also carry

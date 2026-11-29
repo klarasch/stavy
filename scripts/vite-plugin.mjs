@@ -23,6 +23,9 @@
 //   POST   /__stavy/rounds          { ops: [{ author, date, op }] } → apply comment / event / import operations
 //                                   to the rounds on disk (scripts/lib/rounds.mjs). The only way comments are
 //                                   written: content PUT/DELETE refuses rounds/ and comments.json.
+//   POST   /__stavy/tweak          { op: "plan" | "apply" | "undo", file, line, col, tag?, edit } → rewrite ONE literal
+//                                   (a class string, a prop) in the app's own .tsx/.jsx file, where the element was
+//                                   written (scripts/lib/tweak.mjs); refuses anything computed or ambiguous
 //   GET    /__stavy/git-log         ?limit=20[&path=…] → [{ hash, date, author, subject }], [] outside a repo
 // and, when stavy.json is not inside public/, serves /stavy.json and
 // /stavy-content/** from where they are.
@@ -48,6 +51,8 @@ import { createRefresher } from "./lib/refresh.mjs"
 import { normalizeManifest, instanceKey, resolveDims, STATE_DIM } from "./lib/model.mjs"
 import { FRAME_HOOK } from "./lib/gate.mjs"
 import { ROUNDS_DIR, LEGACY_FILE } from "./lib/rounds.mjs"
+import { createTweaker } from "./lib/tweak-fs.mjs"
+import { sourceMapPlugin } from "./lib/source-map.mjs"
 import { applyOps, gitInfo, migrateLegacy, readRounds } from "./lib/rounds-fs.mjs"
 
 const MAX_BODY = 15 * 1024 * 1024
@@ -86,6 +91,8 @@ export default function stavy(opts = {}) {
   const scanScript = resolve(opts.scanScript ?? (existsSync(join(cwd, "scripts/stavy/scan.mjs")) ? "scripts/stavy/scan.mjs" : "scripts/scan.mjs"))
   const workerScript = join(dirname(scanScript), "capture-worker.mjs")
   const servedByPublic = dirname(manifestPath).startsWith(resolve(cwd, "public"))
+
+  const tweaker = createTweaker(cwd)
 
   let rev = Date.now()
   const bump = () => (rev = Date.now())
@@ -298,7 +305,7 @@ export default function stavy(opts = {}) {
     server.watcher.on("unlink", changed)
   }
 
-  return {
+  const main = {
     name: "stavy",
     apply: "serve",
     // A one-line hook at the top of the app's <head>: inside a Stavy frame it
@@ -440,6 +447,19 @@ export default function stavy(opts = {}) {
             const read = readRounds(contentDir)
             return json(res, 200, { ok: true, rounds: read.rounds, bad: read.bad, ...gitNow() })
           }
+          if (route === "tweak") {
+            if (req.method !== "POST") return json(res, 405, { ok: false })
+            // A write to source: same-origin pages only (a cross-site form post must not reach it).
+            const origin = req.headers.origin
+            if (origin && new URL(origin).host !== req.headers.host) return json(res, 403, { ok: false, code: "origin", reason: "cross-origin request" })
+            if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { ok: false, code: "type", reason: "JSON only" })
+            const body = JSON.parse((await readBody(req)).toString() || "{}")
+            if (body.op === "undo") return json(res, 200, tweaker.undo())
+            if (body.op !== "plan" && body.op !== "apply") return json(res, 400, { ok: false, code: "op", reason: "unknown op" })
+            const done = tweaker.run(body, body.op === "plan")
+            if (done.ok && body.op === "apply") bump()
+            return json(res, 200, { ...done, canUndo: done.ok ? tweaker.canUndo() : undefined })
+          }
           if (route === "git-log") {
             if (req.method !== "GET") return json(res, 405, { ok: false })
             const limit = Math.min(100, Math.max(1, Number(url.searchParams.get("limit")) || 20))
@@ -485,4 +505,5 @@ export default function stavy(opts = {}) {
       })
     },
   }
+  return [main, sourceMapPlugin()]
 }

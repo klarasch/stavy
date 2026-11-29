@@ -70,7 +70,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     migrateLegacy(dir)
     const note = badNote(readRounds(dir).bad)
     if (note) console.error(note)
-    for (const c of readThreads(dir).filter((c) => c.status === "open")) console.log(`${c.id}  ${whereOf(c)}  ${c.author}: ${String(c.body).replace(/\s+/g, " ")}`)
+    for (const c of readThreads(dir).filter((c) => c.status === "open")) console.log(`${c.id}  ${whereOf(c)}  ${c.changeRequest ? "[change request" + (c.change?.source ? " " + c.change.source : "") + "] " : ""}${c.author}: ${String(c.body).replace(/\s+/g, " ")}`)
     process.exit(0)
   }
   if (!argv.length || argv.length % 2) {
