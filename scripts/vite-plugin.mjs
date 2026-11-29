@@ -53,9 +53,9 @@ import { FRAME_HOOK } from "./lib/gate.mjs"
 import { ROUNDS_DIR, LEGACY_FILE } from "./lib/rounds.mjs"
 import { createTweaker } from "./lib/tweak-fs.mjs"
 import { sourceMapPlugin } from "./lib/source-map.mjs"
+import { guardWrite, exposureWarning, hostAllowed, IMAGE_EXT, LIMITS } from "./lib/guard.mjs"
 import { applyOps, gitInfo, migrateLegacy, readRounds } from "./lib/rounds-fs.mjs"
 
-const MAX_BODY = 15 * 1024 * 1024
 const TYPES = {
   ".json": "application/json",
   ".md": "text/markdown; charset=utf-8",
@@ -69,6 +69,7 @@ const TYPES = {
 
 /**
  * @param {{ root?: string, manifest?: string, snapshots?: string, scanScript?: string, url?: string,
+ *           writes?: boolean,
  *           autoRefresh?: boolean | { scope?: "visible" | "all", debounceMs?: number, ignore?: (string | RegExp)[] } }} [opts]
  *   root       folder holding stavy.json (default: public/ if public/stavy.json exists, else the project root)
  *   manifest   path to stavy.json (default: <root>/stavy.json)
@@ -76,6 +77,7 @@ const TYPES = {
  *   scanScript path to scan.mjs (default: scripts/stavy/scan.mjs, else scripts/scan.mjs); the
  *              capture worker is capture-worker.mjs beside it
  *   url        the dev server's own URL for scans (default: derived from the server)
+ *   writes     false: read-only. Every request that is not a GET is refused (default true)
  *   autoRefresh re-capture after the app's source changes (default: on, cards on screen only).
  *              `scope: "all"` also re-captures every other captured state; `debounceMs` (default 2000)
  *              is the quiet time after the last change; `ignore`: more paths (relative to the project,
@@ -107,13 +109,14 @@ export default function stavy(opts = {}) {
     res.setHeader("cache-control", "no-store")
     res.end(JSON.stringify(body))
   }
-  const readBody = (req) =>
+  const readBody = (req, max = LIMITS.json) =>
     new Promise((ok, fail) => {
+      if (Number(req.headers["content-length"]) > max) return fail(new Error("payload too large"))
       const chunks = []
       let size = 0
       req.on("data", (c) => {
         size += c.length
-        if (size > MAX_BODY) {
+        if (size > max) {
           fail(new Error("payload too large"))
           req.destroy()
         } else chunks.push(c)
@@ -330,6 +333,8 @@ export default function stavy(opts = {}) {
         }
       }
       server.httpServer?.once("listening", () => {
+        const warning = opts.writes === false ? null : exposureWarning(server.config.server, server.httpServer.address())
+        if (warning) logger.warn(`\n  ${warning}\n`)
         if (serverUrl) return
         const a = server.httpServer.address()
         const base = (server.config.base ?? "/").replace(/\/$/, "")
@@ -388,12 +393,21 @@ export default function stavy(opts = {}) {
           return next()
         }
         const route = path.slice(at + "/__stavy/".length)
+        // This middleware runs before Vite's own Host check, so it makes it here.
+        if (!hostAllowed(req.headers.host, server.config.server))
+          return json(res, 403, { ok: false, code: "host", error: `host "${String(req.headers.host).slice(0, 80)}" is not allowed (server.allowedHosts)` })
+        // Anything that is not a read: refused when the plugin is read-only, and otherwise only from the viewer itself.
+        if (req.method !== "GET" && req.method !== "HEAD") {
+          if (opts.writes === false) return json(res, 403, { ok: false, code: "read-only", error: "this Stavy dev server is read-only (writes: false)" })
+          const denied = guardWrite(req, route.startsWith("content/") ? "content" : "json")
+          if (denied) return json(res, denied.status, { ok: false, code: denied.code, reason: denied.error, error: denied.error })
+        }
         try {
           if (route === "health") {
             const r = refresher.status()
             return json(res, 200, {
               ok: true,
-              writable: true,
+              writable: opts.writes !== false,
               rev,
               user: gitUser(),
               ...gitNow(),
@@ -449,10 +463,6 @@ export default function stavy(opts = {}) {
           }
           if (route === "tweak") {
             if (req.method !== "POST") return json(res, 405, { ok: false })
-            // A write to source: same-origin pages only (a cross-site form post must not reach it).
-            const origin = req.headers.origin
-            if (origin && new URL(origin).host !== req.headers.host) return json(res, 403, { ok: false, code: "origin", reason: "cross-origin request" })
-            if (!String(req.headers["content-type"] ?? "").startsWith("application/json")) return json(res, 415, { ok: false, code: "type", reason: "JSON only" })
             const body = JSON.parse((await readBody(req)).toString() || "{}")
             if (body.op === "undo") return json(res, 200, tweaker.undo())
             if (body.op !== "plan" && body.op !== "apply") return json(res, 400, { ok: false, code: "op", reason: "unknown op" })
@@ -491,7 +501,7 @@ export default function stavy(opts = {}) {
               return json(res, 200, { ok: true })
             }
             if (req.method !== "PUT" && req.method !== "POST") return json(res, 405, { ok: false })
-            const body = await readBody(req)
+            const body = await readBody(req, IMAGE_EXT.has(extname(file).toLowerCase()) ? LIMITS.image : LIMITS.text)
             if (extname(file) === ".json") JSON.parse(body.toString()) // refuse malformed JSON
             mkdirSync(dirname(file), { recursive: true })
             writeFileSync(file, body)

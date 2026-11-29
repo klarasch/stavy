@@ -1,7 +1,7 @@
 // Tests that write workspace files (stavy.json, stavy-content/). They run in the
 // `writes` project, after every other spec, so the manifest reloads they cause
 // never land in the middle of an unrelated test (playwright.config.ts).
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./same-origin"
 import { readFileSync, writeFileSync } from "node:fs"
 import { resolve } from "node:path"
 
