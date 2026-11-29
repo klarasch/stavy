@@ -184,3 +184,25 @@ describe("helpers", () => {
 function readdirNames(d: string) {
   return execFileSync("ls", [d], { encoding: "utf8" }).split("\n").filter(Boolean)
 }
+
+describe("snapshot file names from an index", () => {
+  it("only plain .webp/.png names are read; a path in the index is treated as a missing picture", () => {
+    const dir = mkdtempSync(join(tmpdir(), "stavy-snapidx-"))
+    try {
+      const secret = join(dir, "secret.png")
+      writeFileSync(secret, "outside")
+      mkdirSync(join(dir, "snaps"))
+      writeFileSync(join(dir, "snaps/ok.webp"), "pic")
+      writeFileSync(join(dir, "snaps/note.txt"), "text")
+      writeFileSync(
+        join(dir, "snaps/index.json"),
+        JSON.stringify({ "a/ok": { file: "ok.webp" }, "b/up": { file: "../secret.png" }, "c/abs": { file: secret }, "d/txt": { file: "note.txt" }, "e/odd": { file: "x y.png" } })
+      )
+      const { states, missing } = readSnapshots(join(dir, "snaps"))
+      expect(Object.keys(states)).toEqual(["a/ok"])
+      expect(missing.sort()).toEqual(["b/up", "c/abs", "d/txt", "e/odd"])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})

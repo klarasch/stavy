@@ -41,6 +41,7 @@ import {
   LOCK,
   plan,
   readLock,
+  safeDir,
   readRelease,
   RULES_LOCAL,
   SKILL_LOCAL,
@@ -78,6 +79,13 @@ if (!existsSync(join(target, "package.json"))) die(`no package.json in ${target}
 
 const lock = readLock(target)
 const dir = (opt("--dir") ?? lock?.dir ?? "stavy").replace(/^\/+|\/+$/g, "")
+if (!safeDir(dir)) die(`the viewer folder name ${JSON.stringify(dir)} is not allowed: use letters, digits, "." "_" "-" only (no slashes).`)
+if (lock?.rejected?.length) {
+  console.error(`\nwarning: ${LOCK} lists ${lock.rejected.length} entr${lock.rejected.length === 1 ? "y" : "ies"} Stavy does not own; they are ignored and will be dropped from the lock:`)
+  for (const r of lock.rejected.slice(0, 10)) console.error(`  ${r}`)
+  if (lock.rejected.length > 10) console.error(`  … and ${lock.rejected.length - 10} more`)
+  console.error("  A real lock only lists files under public/<dir>/, scripts/stavy/, .claude/skills/<name>/, STAVY.md, docs/STAVY-* and .stavy/. Check the file's history in git.\n")
+}
 const legacy = !lock && existsSync(join(target, `public/${dir}/VERSION`))
 
 // ---- which Stavy is this ---------------------------------------------------
@@ -89,7 +97,7 @@ const commit = release ? release.commit : git(src, "rev-parse", "HEAD")
 const upDirty = !release && commit ? !!git(src, "status", "--porcelain", "--untracked-files=no") : false
 if (!release && !commit && !check) {
   die(`${src} is neither a Stavy release (no RELEASE.json) nor a git checkout. Download a release:
-https://github.com/klarasch/stavy/releases/latest/download/stavy.tgz`)
+https://github.com/klarasch/stavy/releases (use a version tag, and check stavy.tgz.sha256)`)
 }
 if (upDirty && !flag("--allow-dirty") && !check) {
   die(`the Stavy checkout at ${src} has uncommitted changes. There is no commit to record,

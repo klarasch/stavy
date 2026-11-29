@@ -81,7 +81,7 @@ them when it ships in one.
    it into a scratch repo, updates it again, and packs `release/stavy.tgz`.
 4. Commit, then `git tag v<version> && git push origin main v<version>`. The
    `release` workflow repeats step 3 and publishes the GitHub Release with
-   `stavy.tgz` attached. That file name is fixed, so
+   `stavy.tgz` and `stavy.tgz.sha256` attached. Those file names are fixed, so
    `releases/latest/download/stavy.tgz` always serves the newest release.
 
 

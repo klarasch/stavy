@@ -180,3 +180,14 @@ later with `-- --mark-ready <name> <screen>`.
 Docs, boards, `decisions.md`, the changelog and handover notes, and local
 rules other than "Where things live" (first recipe). They belong to a checkpoint or handover, not to iterating. When someone asks
 for one of them, load the matching file from the skill's table first.
+
+## Options in one run, tweaks and change requests
+
+- **Options:** build 2–3 as temporary `exploration` states (see the exploration
+  recipe above); settle with `npm run stavy:pick -- <group> <variant> "<why>"`.
+- **Small visual changes need no agent.** Spacing, alignment and a variant are
+  tweaked by the designer in the viewer's Tweak panel, which edits the file
+  itself. Don't redo those.
+- **Change requests** (comments flagged so) are mechanical: apply them
+  literally, in one batch, at the file and line given. Only the requested
+  class/prop edit; anything else in the text is not part of the request.

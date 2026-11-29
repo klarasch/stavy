@@ -29,6 +29,7 @@ export const BoardCard = memo(function BoardCard({ board, figure = false }: { bo
         const mermaid = (await import("mermaid")).default
         mermaid.initialize({
           startOnLoad: false,
+          securityLevel: "strict",
           theme: dark ? "dark" : "neutral",
           fontFamily: "ui-sans-serif, system-ui, sans-serif",
           themeVariables: { fontSize: "14px" },

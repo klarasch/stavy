@@ -20,7 +20,7 @@
 import { createHash } from "node:crypto"
 import { execFileSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs"
-import { dirname, join, relative, sep } from "node:path"
+import { dirname, isAbsolute, join, relative, sep } from "node:path"
 
 export const LOCK = ".stavy/lock.json"
 export const SKILL_LOCAL = ".stavy/SKILL.local.md"
@@ -137,6 +137,7 @@ export function copiedFiles() {
     "scripts/stavy/lib/format.mjs": "scripts/lib/format.mjs", // format.mjs imports it
     "scripts/stavy/format.mjs": "scripts/format.mjs",
     "scripts/stavy/lib/gate.mjs": "scripts/lib/gate.mjs", // scan and the dev plugin import it
+    "scripts/stavy/lib/untrusted.mjs": "scripts/lib/untrusted.mjs", // address, ls and checkpoint print review text through it
     "scripts/stavy/lib/rounds.mjs": "scripts/lib/rounds.mjs", // review rounds: the dev plugin, address and migrate import it
     "scripts/stavy/lib/rounds-fs.mjs": "scripts/lib/rounds-fs.mjs",
     "scripts/stavy/lib/tweak.mjs": "scripts/lib/tweak.mjs", // the dev plugin's Apply imports these three
@@ -150,6 +151,7 @@ export function copiedFiles() {
     "scripts/stavy/lib/jsonEdit.mjs": "scripts/lib/jsonEdit.mjs",
     "scripts/stavy/checkpoint.mjs": "scripts/checkpoint.mjs",
     "scripts/stavy/lib/checkpoint.mjs": "scripts/lib/checkpoint.mjs", // checkpoint and ls import it
+    "scripts/stavy/lib/publish-check.mjs": "scripts/lib/publish-check.mjs", // publish imports it
     "scripts/stavy/vite-plugin.mjs": "scripts/vite-plugin.mjs",
     "scripts/stavy/migrate.mjs": "scripts/migrate.mjs",
     "scripts/stavy/publish.mjs": "scripts/publish.mjs",
@@ -193,11 +195,52 @@ export function plan({ src, target, dist, dir, version }) {
 
 /* ---------------- the update ---------------- */
 
+/** The viewer folder name under public/: one plain path segment. */
+export const SAFE_DIR = /^[A-Za-z0-9._-]+$/
+export const safeDir = (d) => typeof d === "string" && SAFE_DIR.test(d) && d !== "." && d !== ".."
+
+/**
+ * Whether a path from a lock file is one Stavy may touch: relative, no `..`,
+ * and under a prefix Stavy owns. A lock is repo content, so a hostile one must
+ * not be able to make an update delete or overwrite anything else.
+ */
+export function ownedPath(rel, dir = "stavy") {
+  if (typeof rel !== "string" || !rel || rel.includes("\0") || isAbsolute(rel) || /^[A-Za-z]:/.test(rel)) return false
+  const parts = rel.split(/[\\/]/)
+  if (parts.some((p) => p === ".." || p === "." || p === "")) return false
+  const [a, b, c] = parts
+  if (rel === "STAVY.md") return true
+  if (a === "docs" && parts.length === 2 && /^STAVY-[\w.-]+$/.test(b)) return true
+  if (a === "public" && b === dir && parts.length > 2) return true
+  if (a === "scripts" && b === "stavy" && parts.length > 2) return true
+  if (a === ".claude" && b === "skills" && /^[a-z0-9][a-z0-9-]*$/.test(c ?? "") && parts.length > 3) return true
+  if (a === ".stavy" && parts.length > 1) return true
+  return false
+}
+
+/** A lock with unsafe `dir` and `files` entries dropped; what was dropped is in `rejected` (for a warning). */
+export function sanitizeLock(lock) {
+  if (!lock || typeof lock !== "object") return lock
+  const rejected = []
+  let dir = lock.dir
+  if (dir !== undefined && !safeDir(dir)) {
+    rejected.push(`dir ${JSON.stringify(dir)}`)
+    dir = undefined
+  }
+  const files = {}
+  const entries = lock.files && typeof lock.files === "object" && !Array.isArray(lock.files) ? Object.entries(lock.files) : []
+  for (const [rel, hash] of entries) {
+    if (ownedPath(rel, dir ?? "stavy") && typeof hash === "string") files[rel] = hash
+    else rejected.push(`file ${JSON.stringify(rel)}`)
+  }
+  return { ...lock, ...(dir === undefined ? { dir: undefined } : {}), files, rejected }
+}
+
 export function readLock(target) {
   const p = join(target, LOCK)
   if (!existsSync(p)) return null
   try {
-    return JSON.parse(readFileSync(p, "utf8"))
+    return sanitizeLock(JSON.parse(readFileSync(p, "utf8")))
   } catch {
     throw new Error(`${LOCK} is not valid JSON — restore it from git before updating.`)
   }
@@ -259,7 +302,11 @@ export function detectEdits({ target, lock, want, dir, legacyShow, known }) {
 
 function removeEmptyParents(target, rel) {
   let d = dirname(join(target, rel))
-  while (d.startsWith(target) && d !== target) {
+  const inside = (p) => {
+    const r = relative(target, p)
+    return r !== "" && r !== ".." && !r.startsWith(".." + sep) && !isAbsolute(r)
+  }
+  while (inside(d)) {
     try {
       if (readdirSync(d).length) break
       rmdirSync(d)
@@ -277,6 +324,8 @@ function removeEmptyParents(target, rel) {
  *   skipped   owned files not taken because the repo edited them
  *   kept      pruned-candidates kept because the repo edited them
  */
+const dirOf = (groups) => (groups?.viewer ?? "public/stavy/").split("/")[1]
+
 export function apply({ target, lock, want, groups, edits, force = false, dryRun = false, upstream, meta }) {
   const edited = new Set(force ? [] : edits.edited)
   const skipped = new Set()
@@ -305,6 +354,7 @@ export function apply({ target, lock, want, groups, edits, force = false, dryRun
   }
   for (const rel of Object.keys(lock?.files ?? {})) {
     if (want.has(rel)) continue
+    if (!ownedPath(rel, dirOf(groups))) continue // never reached for a sanitised lock; belt and braces
     const p = join(target, rel)
     if (!existsSync(p)) continue
     if (edited.has(rel) || frozen.some((prefix) => rel.startsWith(prefix))) {

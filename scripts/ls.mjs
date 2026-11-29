@@ -14,6 +14,7 @@ import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { explorationGroups } from "./lib/exploration.mjs"
 import { findSnapshotsDir, readCheckpoints, readSnapshots, readyStatus } from "./lib/checkpoint.mjs"
+import { clean } from "./lib/untrusted.mjs"
 import { STATE_DIM, instanceKey, normalizeManifest, resolveDims, statePath } from "./lib/model.mjs"
 
 /** The instances a screen shows: its pinned ones, or its default state when none are pinned. */
@@ -99,13 +100,13 @@ export function formatList(rows) {
 
 /** Text for `ls <screen>`. */
 export function formatPage(d) {
-  const out = [`${d.id}${d.label ? ` — ${d.label}` : ""}${d.group ? `  (${d.group})` : ""}`, `fidelity: ${d.fidelity ?? "not set"}`]
+  const out = [`${d.id}${d.label ? ` — ${clean(d.label).slice(0, 200)}` : ""}${d.group ? `  (${d.group})` : ""}`, `fidelity: ${d.fidelity ?? "not set"}`]
   if (d.url) out.push(`url: ${d.url}`)
   if (d.dimensions && Object.keys(d.dimensions).length) out.push(`dimensions: ${Object.entries(d.dimensions).map(([k, v]) => `${k} = ${v.join(" | ")}`).join("; ")}`)
   out.push("", `states (${d.states.length}):`)
   for (const s of d.states) {
     const name = s.id ?? (Object.entries(s.dims ?? {}).map(([k, v]) => `${k}=${v}`).join(" ") || "default")
-    out.push(`  ${name}  ${s.url ?? "(no url)"}${s.note ? `  — ${s.note}` : ""}`)
+    out.push(`  ${name}  ${s.url ?? "(no url)"}${s.note ? `  — ${clean(s.note).slice(0, 300)}` : ""}`)
     out.push(`    scan key: ${s.key}`)
   }
   for (const g of d.explorations ?? []) {

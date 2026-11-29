@@ -425,7 +425,11 @@ export function CommentsProvider({ children }: { children: ReactNode }) {
         if (list.length) setIncoming(list)
         else dropRoundHash()
       })
-      .catch((e) => console.warn("stavy: could not unpack the feedback link", e))
+      .catch((e) => {
+        console.warn("stavy: could not unpack the feedback link", e)
+        setSaveError(e instanceof Error && /too large/.test(e.message) ? "That feedback link is too large to open, so it was ignored." : "That feedback link could not be read, so it was ignored.")
+        dropRoundHash()
+      })
   }, [])
 
   const value = useMemo<CommentsState>(
@@ -541,7 +545,10 @@ async function gzip(text: string): Promise<Uint8Array | null> {
   return new Uint8Array(await new Response(stream).arrayBuffer())
 }
 /** The most a link may unpack to: a gzip bomb in a #round= link must not fill the tab's memory. */
-export const MAX_PAYLOAD_BYTES = 2 * 1024 * 1024
+export const MAX_PAYLOAD_BYTES = 5 * 1024 * 1024
+/** The longest link text read at all, checked before it is base64-decoded. */
+export const MAX_LINK_CHARS = 2 * 1024 * 1024
+const tooLarge = () => new Error("That feedback link is too large to open")
 async function gunzip(bytes: Uint8Array): Promise<string> {
   const reader = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip")).getReader()
   const chunks: Uint8Array[] = []
@@ -552,7 +559,7 @@ async function gunzip(bytes: Uint8Array): Promise<string> {
     size += value.byteLength
     if (size > MAX_PAYLOAD_BYTES) {
       void reader.cancel()
-      throw new Error("That feedback link is too large to open")
+      throw tooLarge()
     }
     chunks.push(value)
   }
@@ -583,10 +590,11 @@ export async function decodeRounds(input: string): Promise<Round[]> {
   if (m) s = m[1]
   let raw: any
   if (s.startsWith("[") || s.startsWith("{")) raw = JSON.parse(s)
+  else if (/^[rc][01]\./.test(s) && s.length > MAX_LINK_CHARS) throw tooLarge()
   else if (/^[rc]1\./.test(s)) raw = JSON.parse(await gunzip(b64u.dec(s.slice(3))))
   else if (/^[rc]0\./.test(s)) {
     const bytes = b64u.dec(s.slice(3))
-    if (bytes.byteLength > MAX_PAYLOAD_BYTES) throw new Error("That feedback link is too large to open")
+    if (bytes.byteLength > MAX_PAYLOAD_BYTES) throw tooLarge()
     raw = JSON.parse(new TextDecoder().decode(bytes))
   }
   else throw new Error("Not a Stavy feedback payload")

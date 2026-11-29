@@ -7,10 +7,10 @@
 //   STAVY_CHANNEL=nightly node scripts/release.mjs   → the same, versioned as a nightly
 //   node scripts/release.mjs --no-build (reuse dist-viewer/ as it is)
 //
-// CI runs this on a v* tag and attaches release/stavy.tgz to the GitHub
-// Release under that fixed name, so
-//   https://github.com/klarasch/stavy/releases/latest/download/stavy.tgz
-// is always the newest one. The version lives inside, in RELEASE.json.
+// CI runs this on a v* tag and attaches release/stavy.tgz and
+// release/stavy.tgz.sha256 to the GitHub Release under those fixed names, so
+//   https://github.com/klarasch/stavy/releases/download/v<version>/stavy.tgz
+// is that release (and .../latest/download/stavy.tgz the newest one). The version lives inside, in RELEASE.json.
 //
 // Before packing, the staged release installs itself into a scratch repo and
 // updates it again — a release that can't install is never written.
@@ -19,6 +19,7 @@ import { execFileSync } from "node:child_process"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { checksumLine, findSymlinks, verifyBlock } from "./lib/release-check.mjs"
 import { changelogSection, copiedFiles, knownHashes, referenceFiles, unreleasedSection } from "./lib/install.mjs"
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..")
@@ -141,6 +142,12 @@ The same command installs and updates. See \`docs/UPDATING.md\` and \`docs/ADOPT
 `,
 )
 
+// A release carries no symlinks: one could point out of the extracted folder.
+{
+  const links = findSymlinks(stage)
+  if (links.length) die(`the staged release contains symlinks (${links.slice(0, 5).join(", ")}). Replace them with real files.`)
+}
+
 // ---- self-test: install, then update, into a scratch repo --------------------
 const scratch = mkdtempSync(join(tmpdir(), "stavy-release-"))
 try {
@@ -162,6 +169,9 @@ try {
 
 // ---- pack --------------------------------------------------------------------
 run("tar", ["-czf", "stavy.tgz", "stavy"], { cwd: out })
-writeFileSync(join(out, "NOTES.md"), notes.trim() + "\n")
+const sum = checksumLine(join(out, "stavy.tgz"), "stavy.tgz")
+writeFileSync(join(out, "stavy.tgz.sha256"), sum)
+writeFileSync(join(out, "NOTES.md"), notes.trim() + "\n" + verifyBlock({ version, hash: sum.split(" ")[0], nightly }))
 const size = (readFileSync(join(out, "stavy.tgz")).length / 1024 / 1024).toFixed(1)
 console.log(`release/stavy.tgz  Stavy ${version} @ ${commit.slice(0, 12)}  (${size} MB, self-test passed)`)
+console.log(`release/stavy.tgz.sha256  ${sum.split(" ")[0]}`)
