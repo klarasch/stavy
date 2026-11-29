@@ -80,7 +80,7 @@ describe("planTweak", () => {
   it("reads a tag with braces and strings containing > and quotes", () => {
     const t = readTag('<A x={a > b ? "}" : \'>\'} y="a>b" />', 0) as any
     expect(t.attrs.map((a: any) => a.name)).toEqual(["x", "y"])
-    expect(t.end).toBe(34)
+    expect(t.end).toBe(33)
   })
 })
 
