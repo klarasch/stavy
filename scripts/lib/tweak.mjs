@@ -132,7 +132,49 @@ export function offsetOf(text, line, col) {
 }
 
 const refuse = (code, reason) => ({ ok: false, code, reason })
-const quote = (s) => (s.includes('"') ? null : `"${s}"`)
+
+/* ------------------------------------------------ what a request may carry
+ * Everything the viewer sends ends up as source code, so nothing is taken on
+ * trust: names and tokens have a fixed shape, and after the rewrite the one tag
+ * is read again and must differ only where the edit says. */
+
+const MAX_TOKENS = 20
+const MAX_TOKEN = 100
+/** A class token or a prop value: no whitespace, quotes, backtick, `$`, backslash, braces or angle brackets (Tailwind's `:[]/%#.!()_,` are fine). */
+export const TOKEN = /^[^\s"'`$\\{}<>]+$/
+const ATTR_NAME = /^[A-Za-z][\w:-]*$/
+/** Attributes that are code or load things: never written by a tweak. */
+const FORBIDDEN_ATTR = /^(on.*|ref|key|dangerouslySetInnerHTML|style|href|src|srcDoc|action|formAction)$/i
+const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i
+
+export const validToken = (t) => typeof t === "string" && t.length > 0 && t.length <= MAX_TOKEN && TOKEN.test(t)
+/** A prop value a tweak may write: one token, and not a URL with a scheme. */
+export const validPropValue = (t) => validToken(t) && !URL_SCHEME.test(t)
+export const validAttrName = (n) => typeof n === "string" && n.length <= 60 && ATTR_NAME.test(n) && !FORBIDDEN_ATTR.test(n)
+
+/** The shape of an edit, nothing about the source. Returns a refusal or null. */
+export function checkEdit(edit) {
+  if (!edit || typeof edit !== "object" || Array.isArray(edit)) return refuse("unsupported", "no edit given")
+  if (edit.type === "class") {
+    for (const k of ["remove", "add"]) {
+      const list = edit[k]
+      if (!Array.isArray(list) || list.length > MAX_TOKENS) return refuse("unsupported", `${k} must be a list of at most ${MAX_TOKENS} class names`)
+      if (!list.every(validToken)) return refuse("unsupported", `a class name in ${k} has a character that is not allowed`)
+    }
+    if (edit.expect != null && (typeof edit.expect !== "string" || edit.expect.length > 2000)) return refuse("unsupported", "expect must be a string")
+    return null
+  }
+  if (edit.type === "prop") {
+    if (!validAttrName(edit.name)) return refuse("unsupported", "this property can not be changed from here")
+    if (!validPropValue(edit.to)) return refuse("unsupported", "the value has a character that is not allowed")
+    if (edit.from != null && (typeof edit.from !== "string" || edit.from.length > 2000)) return refuse("unsupported", "from must be a string")
+    return null
+  }
+  return refuse("unsupported", "unknown edit")
+}
+
+/** A value that is safe inside any of the quotings an attribute can have (", ', `, {"…"}). */
+const quote = (s) => (typeof s === "string" && !/["'`\n\r\\{}<>]|\$\{/.test(s) ? `"${s}"` : null)
 
 /** Apply a class edit to a literal string; returns the new string, or a refusal. */
 export function editClasses(value, remove, add) {
@@ -171,6 +213,8 @@ export function editClasses(value, remove, add) {
  * @param {{ type: "class", remove: string[], add: string[] } | { type: "prop", name: string, from: string | null, to: string }} edit
  */
 export function planTweak(text, at, edit) {
+  const bad = checkEdit(edit)
+  if (bad) return bad
   const off = offsetOf(text, at.line, at.col)
   if (off < 0 || text[off] !== "<") return refuse("position", "the source moved since this page loaded — reload and select again")
   const tag = readTag(text, off)
@@ -223,7 +267,40 @@ export function planTweak(text, at, edit) {
   } else return refuse("unsupported", "unknown edit")
 
   if (!result.ok) return result
+  const verdict = verifyRewrite(text, result.text, off, tag, attr, attrName, edit)
+  if (verdict) return verdict
   const lineOf = (t, o) => t.slice(t.lastIndexOf("\n", o - 1) + 1, (t.indexOf("\n", o) + 1 || t.length + 1) - 1)
   const where = attr ? attr.valueFrom ?? attr.from : tag.nameEnd
-  return { ok: true, text: result.text, before: lineOf(text, where).trim(), after: lineOf(result.text, where).trim(), line: text.slice(0, where).split("\n").length }
+  const clip = (l) => (l.length > 200 ? l.slice(0, 200) + "…" : l)
+  return { ok: true, text: result.text, before: clip(lineOf(text, where).trim()), after: clip(lineOf(result.text, where).trim()), line: text.slice(0, where).split("\n").length }
+}
+
+/**
+ * Read the one tag again in the new text and check the rewrite did only what
+ * was asked: same tag, same attributes byte for byte except the target (one more
+ * only for an insert), nothing changed after the tag, and no `{` in the new
+ * attribute unless the old one had one. Returns a refusal, or null.
+ */
+function verifyRewrite(oldText, newText, off, oldTag, oldAttr, attrName, edit) {
+  const fail = (why) => refuse("unsafe", `the rewrite did not pass its own check (${why}); nothing written`)
+  if (newText.slice(0, off) !== oldText.slice(0, off)) return fail("text before the tag changed")
+  const tag = readTag(newText, off)
+  if ("error" in tag) return fail("the tag no longer reads")
+  if (tag.name !== oldTag.name || tag.spread !== oldTag.spread) return fail("tag name or spread changed")
+  if (newText.slice(tag.end) !== oldText.slice(oldTag.end)) return fail("text after the tag changed")
+  const insert = !oldAttr
+  if (tag.attrs.length !== oldTag.attrs.length + (insert ? 1 : 0)) return fail("attribute count changed")
+  const same = (a, b, ta, tb) => ta.slice(a.from, a.to) === tb.slice(b.from, b.to)
+  const target = tag.attrs.filter((a) => a.name === attrName)
+  if (target.length !== 1 || target[0].kind !== "string") return fail("target attribute is not a plain string")
+  const rest = tag.attrs.filter((a) => a !== target[0])
+  const oldRest = oldTag.attrs.filter((a) => a !== oldAttr)
+  if (rest.length !== oldRest.length || !rest.every((a, i) => a.name === oldRest[i].name && same(a, oldRest[i], newText, oldText))) return fail("another attribute changed")
+  const span = newText.slice(target[0].from, target[0].to)
+  const had = oldAttr ? oldText.slice(oldAttr.from, oldAttr.to).includes("{") : false
+  if (span.includes("{") && !had) return fail("code appeared in the value")
+  if (/\$\{/.test(span) && !oldText.slice(oldAttr?.from ?? 0, oldAttr?.to ?? 0).includes("${")) return fail("code appeared in the value")
+  const value = newText.slice(target[0].valueFrom, target[0].valueTo)
+  if (edit.type === "prop" && value !== edit.to) return fail("value is not what was asked")
+  return null
 }
