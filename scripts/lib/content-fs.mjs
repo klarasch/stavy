@@ -1,0 +1,74 @@
+// Writing and deleting files under stavy-content/ for the dev plugin's
+// /__stavy/content/* route. The path was already checked as text; here it is
+// checked against the disk right before it is used: no extension a browser
+// would run (a file written here is served from the app's own origin), and no
+// symlink in the way (a committed link must not turn a write into a write
+// somewhere else).
+import { existsSync, lstatSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs"
+import { dirname, extname, relative, resolve, isAbsolute } from "node:path"
+
+/** Files a browser would run or render as a document when it is opened from the dev server. */
+export const BLOCKED_EXT = new Set([".html", ".htm", ".js", ".mjs", ".cjs", ".xml", ".xhtml", ".svg"])
+
+export const blockedExt = (file) => BLOCKED_EXT.has(extname(file).toLowerCase())
+
+const inside = (root, p) => {
+  const rel = relative(root, p)
+  return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel)
+}
+
+/** The nearest existing ancestor of `p` (p itself when it exists), as a real path. */
+function realAncestor(p) {
+  let cur = p
+  while (!existsSync(cur) && dirname(cur) !== cur) cur = dirname(cur)
+  return realpathSync(cur)
+}
+
+/**
+ * Is `file` (already known to be lexically inside `contentDir`) safe to write or delete?
+ * Returns an error message, or null.
+ */
+export function contentRefusal(contentDir, file) {
+  if (blockedExt(file)) return `files of type ${extname(file).toLowerCase()} can not be written here`
+  const base = resolve(contentDir)
+  if (!inside(base, resolve(file))) return "path must be inside stavy-content/"
+  const realBase = existsSync(base) ? realpathSync(base) : null
+  // The folder it lands in (the nearest one that exists) must really be inside the content folder.
+  if (realBase) {
+    const parent = realAncestor(dirname(file))
+    if (parent !== realBase && !inside(realBase, parent)) return "a folder on this path is a link to somewhere outside stavy-content/"
+  }
+  if (existsSync(file) || isLink(file)) {
+    if (isLink(file)) return "refusing to write through a symbolic link"
+    if (realBase && !inside(realBase, realpathSync(file))) return "refusing to write outside stavy-content/"
+  }
+  return null
+}
+
+const isLink = (p) => {
+  try {
+    return lstatSync(p).isSymbolicLink()
+  } catch {
+    return false
+  }
+}
+
+/** Write `body` to `file`, creating folders; throws with a reason when the target is not safe. */
+export function writeContentFile(contentDir, file, body) {
+  const bad = contentRefusal(contentDir, file)
+  if (bad) throw new Error(bad)
+  mkdirSync(dirname(file), { recursive: true })
+  // mkdir may have followed a link that appeared a moment ago: look again right before the write.
+  const again = contentRefusal(contentDir, file)
+  if (again) throw new Error(again)
+  writeFileSync(file, body)
+}
+
+/** Remove one file (not a folder); a missing file is fine. */
+export function deleteContentFile(contentDir, file) {
+  if (!existsSync(file) && !isLink(file)) return
+  const bad = contentRefusal(contentDir, file)
+  if (bad) throw new Error(bad)
+  rmSync(file)
+}
+

@@ -43,7 +43,7 @@
 // It never rewrites stavy.json wholesale or touches app code: the only change
 // it makes to the screen registry is the single text field PATCH names, read
 // fresh from disk, so hand edits and agent edits can't collide.
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, watch, writeFileSync, createReadStream } from "node:fs"
+import { existsSync, readdirSync, readFileSync, statSync, watch, writeFileSync, createReadStream } from "node:fs"
 import { dirname, extname, join, relative, resolve, sep } from "node:path"
 import { execFile, execFileSync, spawn } from "node:child_process"
 import { patchManifestText } from "./lib/patch.mjs"
@@ -53,6 +53,7 @@ import { FRAME_HOOK } from "./lib/gate.mjs"
 import { ROUNDS_DIR, LEGACY_FILE } from "./lib/rounds.mjs"
 import { createTweaker } from "./lib/tweak-fs.mjs"
 import { sourceMapPlugin } from "./lib/source-map.mjs"
+import { deleteContentFile, writeContentFile } from "./lib/content-fs.mjs"
 import { guardWrite, exposureWarning, hostAllowed, IMAGE_EXT, LIMITS } from "./lib/guard.mjs"
 import { applyOps, gitInfo, migrateLegacy, readRounds } from "./lib/rounds-fs.mjs"
 
@@ -373,6 +374,7 @@ export default function stavy(opts = {}) {
             if (file && file.startsWith(snapshotsDir + sep) && existsSync(file) && statSync(file).isFile()) {
               res.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream")
               res.setHeader("cache-control", "no-store")
+              res.setHeader("x-content-type-options", "nosniff")
               return createReadStream(file).pipe(res)
             }
           }
@@ -380,6 +382,7 @@ export default function stavy(opts = {}) {
             if (path.endsWith("/stavy.json") && existsSync(manifestPath)) {
               res.setHeader("content-type", "application/json")
               res.setHeader("cache-control", "no-store")
+              res.setHeader("x-content-type-options", "nosniff")
               return res.end(readFileSync(manifestPath))
             }
             const ci = path.indexOf("/stavy-content/")
@@ -387,6 +390,7 @@ export default function stavy(opts = {}) {
             if (file && file.startsWith(contentDir) && existsSync(file) && statSync(file).isFile()) {
               res.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream")
               res.setHeader("cache-control", "no-store")
+              res.setHeader("x-content-type-options", "nosniff")
               return createReadStream(file).pipe(res)
             }
           }
@@ -496,15 +500,14 @@ export default function stavy(opts = {}) {
             if (relPath === LEGACY_FILE || relPath === ROUNDS_DIR || relPath.startsWith(ROUNDS_DIR + "/"))
               return json(res, 400, { ok: false, error: "review rounds are written through /__stavy/rounds" })
             if (req.method === "DELETE") {
-              if (existsSync(file)) rmSync(file)
+              deleteContentFile(contentDir, file)
               bump()
               return json(res, 200, { ok: true })
             }
             if (req.method !== "PUT" && req.method !== "POST") return json(res, 405, { ok: false })
             const body = await readBody(req, IMAGE_EXT.has(extname(file).toLowerCase()) ? LIMITS.image : LIMITS.text)
             if (extname(file) === ".json") JSON.parse(body.toString()) // refuse malformed JSON
-            mkdirSync(dirname(file), { recursive: true })
-            writeFileSync(file, body)
+            writeContentFile(contentDir, file, body)
             bump()
             return json(res, 200, { ok: true, path: relative(dirname(manifestPath), file) })
           }
