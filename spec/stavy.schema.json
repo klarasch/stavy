@@ -513,6 +513,18 @@
                   "type": "boolean",
                   "description": "Registered (linkable, scannable) but not shown on the map by default."
                 },
+                "exploration": {
+                  "type": "object",
+                  "required": ["group"],
+                  "additionalProperties": false,
+                  "description": "This state is one temporary option of an exploration. The map shows the group side by side, cropped to the component; stavy:pick keeps one and removes the rest.",
+                  "properties": {
+                    "group": { "type": "string", "minLength": 1, "description": "Id the options share, e.g. submit-cta." },
+                    "label": { "type": "string", "description": "A, B, C. Default: by order within the group." },
+                    "crop": { "type": "string", "description": "Target id the option is cropped to on the map." },
+                    "source": { "type": "string", "description": "Where the option lives in app source (file:lines): a hint for the cleanup after the pick." }
+                  }
+                },
                 "status": {
                   "type": "string",
                   "description": "Handover status of this state: draft | review | ready (ready for development)."

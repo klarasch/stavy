@@ -11,6 +11,7 @@
 import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { pathToFileURL } from "node:url"
+import { explorationGroups } from "./lib/exploration.mjs"
 import { STATE_DIM, instanceKey, normalizeManifest, resolveDims, statePath } from "./lib/model.mjs"
 
 /** The instances a screen shows: its pinned ones, or its default state when none are pinned. */
@@ -26,6 +27,7 @@ export function listPages(raw) {
     fidelity: p.fidelity ?? null,
     states: instancesOf(p).length,
     url: p.url ?? p.states?.[0]?.url ?? null,
+    ...(p.states?.some((s) => s.exploration) ? { explorations: [...new Set(p.states.filter((s) => s.exploration).map((s) => s.exploration.group))] } : {}),
   }))
 }
 
@@ -47,6 +49,7 @@ export function showPage(raw, id) {
       ...(i.note ? { note: i.note } : {}),
     }
   })
+  const explorations = explorationGroups(raw).filter((g) => g.page === id)
   const hidden = named ? p.states.filter((s) => s.hidden).map((s) => s.id) : []
   const flows = m.scenarios.filter((s) => (s.steps ?? []).some((st) => st.page === p.id)).map((s) => s.id)
   return {
@@ -57,6 +60,7 @@ export function showPage(raw, id) {
     url: p.url ?? null,
     ...(named ? {} : { dimensions: p.dimensions, defaults: p.defaults ?? {} }),
     states,
+    ...(explorations.length ? { explorations: explorations.map((g) => ({ group: g.group, options: g.members.map((x) => ({ label: x.label, id: x.id, ...(x.crop ? { crop: x.crop } : {}), key: `${p.id}/${x.id}` })) })) } : {}),
     ...(hidden.length ? { hidden } : {}),
     flows,
   }
@@ -67,7 +71,7 @@ export function formatList(rows) {
   if (!rows.length) return "No screens registered."
   const w = Math.max(...rows.map((r) => r.id.length), 6)
   const lines = rows.map((r) =>
-    [r.id.padEnd(w), (r.fidelity ?? "-").padEnd(11), `${r.states} state${r.states === 1 ? "" : "s"}`.padEnd(10), (r.group ?? "").padEnd(14), r.url ?? ""]
+    [r.id.padEnd(w), (r.fidelity ?? "-").padEnd(11), `${r.states} state${r.states === 1 ? "" : "s"}`.padEnd(10), (r.group ?? "").padEnd(14), r.url ?? "", r.explorations ? `[exploring: ${r.explorations.join(", ")}]` : ""]
       .join("  ")
       .trimEnd()
   )
@@ -84,6 +88,10 @@ export function formatPage(d) {
     const name = s.id ?? (Object.entries(s.dims ?? {}).map(([k, v]) => `${k}=${v}`).join(" ") || "default")
     out.push(`  ${name}  ${s.url ?? "(no url)"}${s.note ? `  — ${s.note}` : ""}`)
     out.push(`    scan key: ${s.key}`)
+  }
+  for (const g of d.explorations ?? []) {
+    out.push(`exploration "${g.group}" (temporary, pick one: npm run stavy:pick -- ${g.group} <variant> "<why>"):`)
+    for (const o of g.options) out.push(`  ${o.label}  ${o.id}${o.crop ? `  crop ${o.crop}` : ""}`)
   }
   if (d.hidden) out.push(`hidden states: ${d.hidden.join(", ")}`)
   out.push(`flows: ${d.flows.length ? d.flows.join(", ") : "none"}`)

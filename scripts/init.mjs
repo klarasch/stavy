@@ -292,6 +292,7 @@ const want = {
   "stavy:log": "node scripts/stavy/log.mjs",
   "stavy:address": "node scripts/stavy/address.mjs",
   "stavy:ls": "node scripts/stavy/ls.mjs --manifest public/stavy.json",
+  "stavy:pick": "node scripts/stavy/pick.mjs --manifest public/stavy.json",
   "stavy:tests": "node scripts/stavy/gen-tests.mjs public/stavy.json --out tests/stavy",
   "stavy:update": `node ${initPath} .`,
 }

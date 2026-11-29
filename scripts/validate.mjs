@@ -18,6 +18,7 @@ import { resolve, dirname, relative } from "node:path"
 import { pathToFileURL } from "node:url"
 import { CONTENT_DIR, STATE_DIM, instanceKey, normalizeManifest, resolveDims } from "./lib/model.mjs"
 import { loadBoards, walkItems, defaultSnapshotsDir } from "./lib/collect.mjs"
+import { explorationWarnings } from "./lib/exploration.mjs"
 
 // Core checking logic, importable so it can be unit tested without spawning a
 // process: takes the parsed manifest object and the directory it lives in
@@ -247,6 +248,7 @@ export async function validate(m, root, flags = { coverage: false }) {
   }
 
   // ---- pages
+  for (const msg of explorationWarnings(m)) warn(msg)
   for (const page of m.pages) {
     const w = `page "${page.id}"`
     if (page.template && !templateIndex.has(page.template)) err(`${w}: template "${page.template}" is not registered`)

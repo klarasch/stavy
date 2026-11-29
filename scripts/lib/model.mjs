@@ -32,7 +32,7 @@ export function normalizeManifest(m) {
     p.defaults = { [STATE_DIM]: p.states[0].id }
     if (!p.instances?.length) {
       p.instances = p.states
-        .filter((s) => !s.hidden)
+        .filter((s) => !s.hidden && !s.exploration) // explorations get their own strip on the map
         .map((s) => ({ dims: { [STATE_DIM]: s.id }, ...(s.note ? { note: s.note } : {}) }))
     } else {
       // Instances may name a state by id: { "state": "loading" } is shorthand.
