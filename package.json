@@ -14,6 +14,7 @@
     "stavy:log": "node scripts/log.mjs",
     "stavy:address": "node scripts/address.mjs",
     "stavy:ls": "node scripts/ls.mjs",
+    "stavy:checkpoint": "node scripts/checkpoint.mjs",
     "check": "node scripts/validate.mjs --coverage --require-schema",
     "init": "node scripts/init.mjs",
     "migrate": "node scripts/migrate.mjs",

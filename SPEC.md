@@ -389,7 +389,47 @@ stavy-content/
   assets/             images and SVGs
   rounds/             review comments, one file per author per day (docs/COMMENTS.md)
   log/<date>.md       one line per change (npm run stavy:log)
+  changes/            checkpoints: a note, its facts and new pictures per version (§1.7b)
 ```
+
+### 1.7b Checkpoints in `stavy-content/changes/`
+
+`npm run stavy:checkpoint -- <name>` names a version. It tags the commit
+`stavy/<name>` and writes, once, three things (it refuses to overwrite any):
+
+```
+changes/<date>-<name>.md      a draft note: states changed / new / removed / unchanged, the log
+                              lines since the last checkpoint, what was faked, open questions.
+                              The designer edits it; the script never touches it again.
+changes/<date>-<name>.json    the facts, for the viewer (below)
+changes/<date>-<name>/        the pictures of states that are new or changed in this version
+```
+
+Snapshots are compared by the SHA-256 of their bytes; no model is involved.
+Only a picture that first appears in a version is copied, so a version costs
+one hash per state plus its changed pictures, and the baseline is the first
+checkpoint's. A state's `image` points at the folder that first kept those
+bytes, so "before" and "after" of a changed state are both on disk. A renamed
+state is reported as removed plus new: the manifest has no aliases.
+
+```json
+{
+  "version": 1, "name": "v2", "date": "2026-11-29", "createdAt": "<ISO time>",
+  "commit": "<full sha>", "tag": "stavy/v2", "since": "v1" | null, "note": "2026-11-29-v2.md",
+  "ready": ["roles"],
+  "changed": ["roles?_state=default"], "new": [], "removed": [], "same": [],
+  "states": { "<snapshot key>": { "hash": "<16 hex>", "file": "x.webp", "width": 1440, "height": 900, "image": "2026-11-29-v2/x.webp" } },
+  "logSeen": { "2026-11-29": 8 }
+}
+```
+
+Keys are the snapshot keys of `stavy:scan` (`roles?_state=default`; the
+shorthand is `roles/default`). `ready` is the screens marked ready for dev in
+this version (`--ready`, or later `--mark-ready <name> <screen>`); it lives
+only in this file, never in an earlier note. `logSeen` is how many log lines
+each day's file had, so the next checkpoint lists only later lines.
+`npm run stavy:checkpoint -- --print [--since <name>]` prints the same
+comparison as text and writes nothing.
 
 A board answers one question for one audience. Its file is
 `{ "title", "description"?, "status"?, "items": [...] }`. Every item has an
