@@ -62,8 +62,12 @@ export const STATUSES = ["draft", "review", "ready"]
  * (`opts.ready`: when, who, and the snapshot hashes at that moment, so the
  * viewer can tell when a ready screen changed); any other status drops it.
  */
+/** The longest value one edit may set (bytes of text, not a paragraph store). */
+export const MAX_VALUE = 4096
+
 export function applyPatch(manifest, path, value, opts = {}) {
   if (typeof value !== "string") throw new Error("value must be a string")
+  if (value.length > MAX_VALUE) throw new Error(`value is too long (at most ${MAX_VALUE} characters)`)
   const { parent, key } = resolvePatchPath(manifest, path)
   const v = value.trim()
   if (key === "status") {
