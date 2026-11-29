@@ -147,3 +147,29 @@ describe("validate: stavy-content", () => {
     expect(warnings.filter((w) => w.includes("board"))).toEqual([])
   })
 })
+
+describe("validate: what runs or opens from the manifest", () => {
+  it("errors on javascript:, data: and vbscript: links, accepts web links", async () => {
+    put("stavy-content/index.json", JSON.stringify({ links: [
+      { title: "bad1", url: "javascript:alert(1)" },
+      { title: "bad2", url: " JaVa\tScRiPt:alert(1)" },
+      { title: "bad3", url: "data:text/html,<script>1</script>" },
+      { title: "ok1", url: "https://example.com/x" },
+      { title: "ok2", url: "/docs/a.html" },
+    ] }))
+    const { errors } = await run()
+    expect(errors.filter((e) => e.includes("links["))).toHaveLength(3)
+    expect(errors.some((e) => e.includes("links[3]") || e.includes("links[4]"))).toBe(false)
+  })
+
+  it("prints the path and SHA-256 of an inspect or comments adapter module, and warns", async () => {
+    put("stavy-inspect.js", "export const x = 1\n")
+    const m = manifest()
+    m.viewer = { inspect: { module: "/stavy-inspect.js" }, comments: { adapter: { module: "/missing.js" } } }
+    const { warnings } = await run(m)
+    const hit = warnings.find((w) => w.includes("viewer.inspect.module"))!
+    expect(hit).toContain("stavy-inspect.js sha256 ")
+    expect(hit).toMatch(/[0-9a-f]{64}/)
+    expect(warnings.find((w) => w.includes("viewer.comments.adapter.module"))).toContain("not found")
+  })
+})

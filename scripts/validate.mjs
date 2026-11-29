@@ -13,6 +13,7 @@
 // naming, boards and content is a warning. --strict promotes scan misses to errors. Schema checking (spec/stavy.schema.json)
 // needs ajv + ajv-formats — when either is missing it is skipped with a loud warning instead of
 // silently passing; --require-schema (use this in CI) turns that into an error.
+import { createHash } from "node:crypto"
 import { readFileSync, existsSync, statSync } from "node:fs"
 import { resolve, dirname, relative } from "node:path"
 import { pathToFileURL } from "node:url"
@@ -85,7 +86,8 @@ function validateContent(m, root, { err, warn, validateBoard }) {
       }
     }
     for (const [i, l] of (Array.isArray(index.links) ? index.links : []).entries()) {
-      if (!l?.url || !/^(https?:\/\/|\/)/.test(l.url)) warn(`${rel(indexFile)} links[${i}]: expected a url (https://… or /path)`)
+      if (typeof l?.url === "string" && /^(javascript|data|vbscript):/i.test(l.url.replace(/[\u0000-\u0020\u007f-\u009f]/g, ""))) err(`${rel(indexFile)} links[${i}]: "${l.url.slice(0, 40)}" is not a web link (javascript:, data: and vbscript: are refused; the viewer shows it as text)`)
+      else if (!l?.url || !/^(https?:\/\/|\/)/.test(l.url)) warn(`${rel(indexFile)} links[${i}]: expected a url (https://… or /path)`)
       if (!l?.title) warn(`${rel(indexFile)} links[${i}]: no title`)
     }
   }
@@ -217,6 +219,15 @@ export async function validate(m, root, flags = { coverage: false }) {
   // states become the hidden `_state` axis, defaults filled in). The schema check
   // above saw the file as written. Work on a copy, so the caller's object is untouched.
   m = normalizeManifest(structuredClone(m))
+
+  // ---- viewer.*.module: code that runs in the viewer's origin, in published builds too
+  for (const [key, spec] of [["viewer.inspect.module", m.viewer?.inspect?.module], ["viewer.comments.adapter.module", m.viewer?.comments?.adapter?.module]]) {
+    if (!spec) continue
+    const path = String(spec).split(/[?#]/)[0]
+    const file = resolve(root, "." + (path.startsWith("/") ? path : "/" + path))
+    const hash = existsSync(file) && statSync(file).isFile() ? createHash("sha256").update(readFileSync(file)).digest("hex") : null
+    warn(`${key} = ${spec}: this file runs as code in the viewer, on every page that opens it, in a published build too. ${hash ? `${relative(root, file)} sha256 ${hash}` : `${relative(root, file)} not found under ${relative(process.cwd(), root) || "."}`}. Read it, and check it was meant.`)
+  }
 
   const dimIndex = new Map(m.dimensions.map((d) => [d.id, new Set(d.values.map((v) => v.id))]))
   // Workspace-scoped axes (SPEC §1.1): one value for the whole workspace, so a

@@ -1,3 +1,4 @@
+import { isSafeLink } from "./safeLink"
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import { BookOpen, ChevronDown, ExternalLink, FileText, Globe, Layers, Link as LinkIcon, Map as MapIcon, Pencil, Plus, Presentation, Trash2 } from "../icons"
@@ -351,6 +352,14 @@ function LinksSection({ links, writable }: { links: ContentLink[]; writable: boo
         <div className="ps-home-links">
           {links.map((l, i) => {
             const Icon = KIND_ICON[(l.kind ?? "").toLowerCase()] ?? Globe
+            if (!isSafeLink(l.url))
+              return (
+                <span key={i} className="ps-home-link" title="Not a web link, so it is shown as text">
+                  <Icon className="ps-home-link-icon" />
+                  <span className="ps-home-link-t">{l.title}</span>
+                  <span className="ps-sub">{String(l.url).slice(0, 200)}</span>
+                </span>
+              )
             return (
               <a key={i} className="ps-home-link" href={l.url} target="_blank" rel="noreferrer noopener">
                 <Icon className="ps-home-link-icon" />
