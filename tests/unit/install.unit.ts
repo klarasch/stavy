@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -9,8 +10,11 @@ import {
   composeSkill,
   detectEdits,
   LOCK,
+  ownedPath,
   plan,
   readLock,
+  safeDir,
+  sanitizeLock,
   skillName,
   splitFrontmatter,
 } from "../../scripts/lib/install.mjs"
@@ -257,6 +261,64 @@ describe("install and update", () => {
     expect(r.written.length).toBeGreaterThan(0)
     expect(existsSync(join(target, LOCK))).toBe(false)
     expect(existsSync(join(target, "STAVY.md"))).toBe(false)
+  })
+})
+
+describe("a hostile lock", () => {
+  const victimText = "precious"
+  const sha = (t: string) => createHash("sha256").update(t).digest("hex")
+
+  it("ownedPath accepts only what Stavy writes", () => {
+    for (const ok of ["STAVY.md", "docs/STAVY-SPEC.md", "public/stavy/index.html", "scripts/stavy/lib/x.mjs", ".claude/skills/stavy/SKILL.md", ".stavy/SKILL.local.md"])
+      expect(ownedPath(ok), ok).toBe(true)
+    for (const bad of ["../x", "a/../../b", "/etc/passwd", "C:\\x", "public/stavy/../../x", "package.json", "src/App.tsx", "public/other/x", "docs/guide.md", "docs/STAVY-/x", ".claude/skills/../x", ".claude/settings.json", "public/stavy", "scripts/stavy/", "STAVY.md/../package.json"])
+      expect(ownedPath(bad), bad).toBe(false)
+    expect(ownedPath("public/web/index.html", "web")).toBe(true)
+  })
+
+  it("safeDir takes one plain segment", () => {
+    expect(safeDir("stavy")).toBe(true)
+    for (const bad of ["../../tmp/x", "a/b", "/abs", "", "..", ".", "a b", 5, null]) expect(safeDir(bad as string), String(bad)).toBe(false)
+  })
+
+  it("sanitizeLock drops unsafe dir and files and says what it dropped", () => {
+    const l = sanitizeLock({ dir: "../../x", files: { "../../victim": "h", "STAVY.md": "h2", "package.json": "h3" } })
+    expect(l.dir).toBeUndefined()
+    expect(Object.keys(l.files)).toEqual(["STAVY.md"])
+    expect(l.rejected).toHaveLength(3)
+  })
+
+  it("an update neither deletes nor writes outside what Stavy owns", () => {
+    const outside = join(tmp, "victim.txt")
+    writeFileSync(outside, victimText)
+    put(target, "package.json", "{}")
+    put(target, "src/App.tsx", victimText)
+    put(target, ".stavy/lock.json", JSON.stringify({
+      dir: "../../../escaped",
+      files: { "../victim.txt": sha(victimText), "src/App.tsx": sha(victimText), "/etc/hosts": "x" },
+    }))
+    const r = update()
+    expect(readFileSync(outside, "utf8")).toBe(victimText)
+    expect(read("src/App.tsx")).toBe(victimText)
+    expect(r.pruned).toEqual([])
+    expect(existsSync(join(tmp, "escaped"))).toBe(false)
+    expect(existsSync(join(target, "public/stavy/index.html"))).toBe(true)
+    expect(Object.keys(readLock(target).files).some((f: string) => f.includes("victim") || f === "src/App.tsx")).toBe(false)
+  })
+
+  it("pruning stops at the repo root and leaves a sibling folder with the same prefix alone", () => {
+    const sibling = join(tmp, "repo-evil")
+    mkdirSync(join(sibling, "empty"), { recursive: true })
+    update()
+    const lock = JSON.parse(read(LOCK))
+    put(target, "scripts/stavy/old/gone.mjs", "x")
+    lock.files["scripts/stavy/old/gone.mjs"] = sha("x")
+    writeFileSync(join(target, LOCK), JSON.stringify(lock))
+    const r = update()
+    expect(r.pruned).toContain("scripts/stavy/old/gone.mjs")
+    expect(existsSync(join(target, "scripts/stavy/old"))).toBe(false)
+    expect(existsSync(join(target, "scripts/stavy"))).toBe(true)
+    expect(existsSync(join(sibling, "empty"))).toBe(true)
   })
 })
 
