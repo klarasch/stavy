@@ -520,6 +520,28 @@ which still reports computed values with the `var()` chain behind them. So
 `viewer.inspect` is genuinely optional — it makes the answers better, it is not
 what makes them exist.
 
+**`viewer.inspect.tweak` — what the tweak panel offers.** In the player, a
+pinned element can have spacing, alignment or a component variant changed
+live; Apply writes the one literal where the element was written, with no
+agent (dev server only), and anything it can't write safely becomes a comment
+flagged `changeRequest: true` (with `change: { edit, element, source? }`):
+
+```jsonc
+"tweak": {
+  "groups": [{ "id": "gap", "label": "Gap", "classes": ["gap-1", "gap-2", "gap-4"] }],  // mutually exclusive, exact class names
+  "variants": [{ "component": "AcButton", "prop": "variant", "options": ["primary", "secondary", "ghost"] }],
+  "sharedPaths": ["src/kit/"]   // never written to; becomes a change request
+}
+```
+
+Without `groups` the panel offers Tailwind's spacing and alignment classes;
+`groups: []` turns class tweaks off. The spacing scale and the variants are
+always the workspace's own. Writes go through `POST /__stavy/tweak` and only
+change a plain string (`className="…"`, `variant="ghost"`) inside a `.tsx` /
+`.jsx` file in the project, found by the file and line the dev build records
+for every element (`scripts/lib/source-map.mjs`). See
+`docs/INSPECT-ADAPTERS.md` §10.
+
 `module` is the escape hatch for what data cannot say: a same-origin ES module
 the viewer `import()`s at startup, default-exporting `{ framework?,
 designSystem? }` partials that are merged over the built-in adapter. The viewer

@@ -196,3 +196,15 @@ export async function fetchCommits(limit = 10, path?: string): Promise<RepoCommi
 }
 
 export { contentUrl }
+
+/** Ask the dev server to rewrite one literal where an element was written (scripts/lib/tweak.mjs). `plan` writes nothing. */
+export async function postTweak(body: { op: "plan" | "apply"; file: string; line: number; col: number; tag?: string; edit: unknown } | { op: "undo" }): Promise<
+  { ok: true; file?: string; line?: number; before?: string; after?: string; canUndo?: boolean; undone?: string } | { ok: false; code: string; reason: string }
+> {
+  try {
+    const r = await fetch(api("tweak"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+    return await r.json()
+  } catch (e) {
+    return { ok: false, code: "network", reason: String(e) }
+  }
+}

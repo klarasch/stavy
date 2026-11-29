@@ -10,7 +10,8 @@
 // come back as a refusal with a reason; the viewer then offers a change
 // request comment instead. Nothing here guesses.
 //
-//   edit = { type: "class", remove: string[], add: string[] }
+//   edit = { type: "class", remove: string[], add: string[], expect?: string }
+//            (`expect`: the class string the page rendered; the code must say exactly that)
 //            drop the `remove` tokens from the class string and put the `add`
 //            tokens where the first removed one stood (or at the end)
 //        | { type: "prop", name: string, from: string | null, to: string }
@@ -201,6 +202,7 @@ export function planTweak(text, at, edit) {
     else {
       const value = text.slice(attr.valueFrom, attr.valueTo)
       if (value.includes("\\")) return refuse("unsupported", "the class string has escapes")
+      if (edit.expect != null && edit.expect !== value) return refuse("mismatch", "the class string in the code is not what the page rendered")
       const e = editClasses(value, edit.remove, edit.add)
       if (!e.ok) return e
       if (e.value === value) return refuse("nothing", "already as asked")

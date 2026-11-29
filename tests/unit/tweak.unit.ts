@@ -144,3 +144,17 @@ describe("source positions in the dev build", () => {
     expect(out).toContain("lineNumber: 4,")
   })
 })
+
+import { compileTweak, DEFAULT_GROUPS } from "../../src/stavy/inspect/tweak"
+describe("tweak config", () => {
+  it("offers Tailwind's classes only when the workspace gives no groups", () => {
+    expect(compileTweak(undefined).groups).toBe(DEFAULT_GROUPS)
+    expect(compileTweak({ variants: [{ component: "AcButton", prop: "variant", options: ["a", "b"] }] }).groups).toBe(DEFAULT_GROUPS)
+    expect(compileTweak({ groups: [] }).groups).toEqual([])
+  })
+  it("takes the workspace's own scale and ignores malformed entries", () => {
+    const c = compileTweak({ groups: [{ id: "gap", label: "Gap", classes: ["g1", "g2"] }, { id: "x", label: "X", classes: ["only"] }], sharedPaths: ["./src/kit"] })
+    expect(c.groups.map((g) => g.id)).toEqual(["gap"])
+    expect(c.sharedPaths).toEqual(["src/kit/"])
+  })
+})

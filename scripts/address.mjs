@@ -53,7 +53,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   let author = take("--as") ?? process.env.STAVY_AUTHOR
   if (argv.includes("--list")) {
     migrateLegacy(dir)
-    for (const c of readThreads(dir).filter((c) => c.status === "open")) console.log(`${c.id}  ${whereOf(c)}  ${c.author}: ${String(c.body).replace(/\s+/g, " ")}`)
+    for (const c of readThreads(dir).filter((c) => c.status === "open")) console.log(`${c.id}  ${whereOf(c)}  ${c.changeRequest ? "[change request" + (c.change?.source ? " " + c.change.source : "") + "] " : ""}${c.author}: ${String(c.body).replace(/\s+/g, " ")}`)
     process.exit(0)
   }
   if (!argv.length || argv.length % 2) {

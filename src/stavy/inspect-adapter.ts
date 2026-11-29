@@ -24,6 +24,7 @@ import { INSPECT_API_VERSION, type CompFrame, type DesignSystemAdapter, type Ins
 export type { CompFrame, DesignSystemAdapter, FrameworkAdapter, InspectAdapter, InspectAdapterModule, Provenance, TypeMetrics, PanelSectionContext, PanelSectionRenderer, PanelSectionResult, PanelRow } from "./inspect/types"
 export { INSPECT_API_VERSION } from "./inspect/types"
 export { BUILTIN_SECTIONS, linksFor, kebab, compilePanel, type PanelConfig, type CopyFormat } from "./inspect/config"
+export { propsOfElement } from "./inspect/react"
 export { frameToJsx, componentName, reactComponentStack } from "./inspect/react"
 export { invalidateStyleCache, computedStyleOf, primaryFontFamily, resolveVarChain, matchedDeclarations, specificity } from "./inspect/cssom"
 export { compileInspectConfig } from "./inspect/config"

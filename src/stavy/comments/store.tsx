@@ -80,6 +80,13 @@ export interface Comment extends ElementAnchor {
   replies: CommentReply[]
   /** The round (file) the comment lives in */
   round?: string
+  /**
+   * A request to change something, not a remark: from the tweak panel, when the
+   * change could not be written straight into the code. A batch applies these
+   * in one run. `change` says what, and where when the dev build knew.
+   */
+  changeRequest?: boolean
+  change?: { edit: unknown; element: string; source?: string }
 }
 
 export type Place = "page" | "board" | "map" | "doc"

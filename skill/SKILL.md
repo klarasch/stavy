@@ -40,6 +40,11 @@ URL; the viewer shows them as cards and opens the real app in a player. Read
   checkpoint or handover, only when asked, and load the file from the table
   below first.
 
+- **Small visual changes need no agent.** Spacing, alignment and a variant
+  are tweaked by the designer in the viewer's Tweak panel, which edits the
+  file itself. Don't redo those. Comments flagged change request are
+  mechanical: apply them literally, in one batch, at the file and line given.
+
 ## Log every change, with the script
 
 ```

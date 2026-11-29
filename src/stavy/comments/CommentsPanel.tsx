@@ -123,6 +123,7 @@ export function CommentsPanel({ onClose, onAdd, wireframe, here }: { onClose: ()
                     <span className="font-semibold" style={{ color: "var(--ps-fg)" }}>{c.author || "anonymous"}</span>
                     {timeAgo(c.createdAt)}
                     {c.resolved && <Check className="size-3" style={{ color: "var(--ps-comment)" }} />}
+                    {c.changeRequest && <span data-ps-change-request>change request</span>}
                     {c.status === "addressed" && <span data-ps-status="addressed">addressed{c.addressedIn ? ` in ${c.addressedIn}` : ""}</span>}
                   </span>
                   <span className="block text-[12.5px] leading-snug mt-0.5 line-clamp-2">{c.body}</span>

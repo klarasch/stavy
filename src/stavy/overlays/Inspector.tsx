@@ -22,6 +22,7 @@ import {
 } from "../inspect-adapter"
 import { a11yRows } from "../inspect/a11y"
 import { redlines, type Redline } from "../inspect/measure"
+import { TweakSection } from "./TweakSection"
 import { hostRect, withWireframeLifted, frameDoc, frameScale, frameWin } from "../frame"
 
 /* ================================================================== */
@@ -773,6 +774,7 @@ export function Inspector({
 
   /* ---- sections, each a function so the workspace can order and drop them ---- */
   const builtin: Record<string, () => React.ReactNode> = {
+    tweak: () => focusEl && pinned && <TweakSection el={focusEl} comp={comp} iframe={pinned.iframe} ctx={pinned.ctx} />,
     component: () =>
       focusEl && (
         <Section id="component" title="Component" right={comp && panel.copy.has("jsx") ? <CopyButton text={jsx} label="copy JSX" /> : null}>
