@@ -12,6 +12,7 @@ stavy-content/
   changelog.md                 what changed on the map, newest first (listed in Docs, shown on Home)
   decisions.md                 the decision log (listed in Docs, shown on Home)
   log/<YYYY-MM-DD>.md          one line per change, written by `stavy:log`
+  changes/                     checkpoints: draft note, facts (.json) and new pictures per version, by `stavy:checkpoint`
   rounds/                      review comments, one file per author per round (never edit by hand)
   boards/<id>.json             free-form boards (you compose, humans refine)
   map.json                     notes and arrows placed on the map itself, each anchored to a screen's area

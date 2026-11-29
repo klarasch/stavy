@@ -158,6 +158,23 @@ canvas. Don't open screenshots or write browser scripts.
 3 navigable`. If a screen you touched moved above `static`, say which flow
 or review needed it.
 
+## Checkpoint a version
+
+Only when asked to name a version or say what changed. Commit first, scan,
+then:
+
+```bash
+npm run stavy:checkpoint -- <name> [--ready <screen> ...]
+```
+
+It tags the commit, compares the snapshots with the last checkpoint and
+writes a draft note and a `.json` in `stavy-content/changes/`. Open the note
+and write "What changed" and "Open questions" from the log and the
+conversation; the lists of states, the log lines and the faked items are
+already there. Never edit an older note. To only read the comparison:
+`npm run stavy:checkpoint -- --print [--since <name>]`. Mark screens ready
+later with `-- --mark-ready <name> <screen>`.
+
 ## Don't write these unless asked
 
 Docs, boards, `decisions.md`, the changelog and handover notes, and local

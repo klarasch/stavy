@@ -19,6 +19,18 @@ anything, they have to do.
   its next batch (it never edits app source). `stavy:ls <screen>` shows open
   explorations and `stavy:validate` warns about one with fewer than two options.
   Run `stavy:update` to get the script.
+
+- **Checkpoints: name a version and see what changed.**
+  `npm run stavy:checkpoint -- <name> [--ready <screen>...]` (after a scan, on a
+  clean tree) tags the commit `stavy/<name>`, compares the snapshots with the
+  previous checkpoint byte for byte, and writes a draft note
+  `stavy-content/changes/<date>-<name>.md` (states changed, new, removed,
+  unchanged; the log since the last checkpoint; what was faked; open
+  questions) plus a `.json` of the facts and the pictures of new or changed
+  states. The note is yours to edit and is never rewritten.
+  `-- --print [--since <name>]` prints the comparison and writes nothing;
+  `stavy:ls` shows "ready since <name>" for screens marked `--ready`.
+  New script: run `npm run stavy:update` to get `stavy:checkpoint`.
 - **Optional instant state switching.** `viewer.stateSwitch: "push"` switches states inside the live frame (history push + popstate) instead of reloading it. Opt in only if your app's router re-reads every dimension from the URL on popstate; default `"reload"` is unchanged.
 - **Review rounds replace `comments.json`.** Comments are kept in
   `stavy-content/rounds/<date>-<author>.json`, one file per author per day,

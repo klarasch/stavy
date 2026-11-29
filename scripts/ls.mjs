@@ -5,20 +5,37 @@
 //   npm run stavy:ls -- <screen>      that screen's states, their URLs and scan keys, and the flows using it
 //   npm run stavy:ls -- --json [...]  the same as JSON
 //
+//                                     a screen marked ready in a checkpoint shows "ready since <name>[, changed since]"
 //   --manifest <path>   default: ./stavy.json if present, else ./public/stavy.json
 //
 // Read-only. Agents use it instead of opening a large stavy.json or writing a parser.
 import { existsSync, readFileSync } from "node:fs"
-import { resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { explorationGroups } from "./lib/exploration.mjs"
+import { findSnapshotsDir, readCheckpoints, readSnapshots, readyStatus } from "./lib/checkpoint.mjs"
 import { STATE_DIM, instanceKey, normalizeManifest, resolveDims, statePath } from "./lib/model.mjs"
 
 /** The instances a screen shows: its pinned ones, or its default state when none are pinned. */
 const instancesOf = (p) => (p.instances?.length ? p.instances : [{ dims: {} }])
 
-/** One row per screen. Takes a raw manifest (not normalised). */
-export function listPages(raw) {
+/** Screens marked ready in a checkpoint: { screen: { since, changed } } (see stavy:checkpoint). Empty without checkpoints. */
+export function readyMap(manifestPath, cwd = process.cwd(), snapshots) {
+  const contentDir = join(dirname(manifestPath), "stavy-content")
+  const { list } = readCheckpoints(contentDir)
+  if (!list.some((c) => c.ready?.length)) return {}
+  const dir = findSnapshotsDir(cwd, snapshots)
+  let now = null
+  try {
+    now = dir ? readSnapshots(dir).states : null
+  } catch {
+    /* no readable snapshots: "changed" is then unknown */
+  }
+  return readyStatus(list, now)
+}
+
+/** One row per screen. Takes a raw manifest (not normalised); `ready` from readyMap adds `ready: { since, changed }` to the screens in it. */
+export function listPages(raw, ready = {}) {
   const m = normalizeManifest(structuredClone(raw))
   return m.pages.map((p) => ({
     id: p.id,
@@ -28,6 +45,7 @@ export function listPages(raw) {
     states: instancesOf(p).length,
     url: p.url ?? p.states?.[0]?.url ?? null,
     ...(p.states?.some((s) => s.exploration) ? { explorations: [...new Set(p.states.filter((s) => s.exploration).map((s) => s.exploration.group))] } : {}),
+    ...(ready[p.id] ? { ready: { since: ready[p.id].since, ...(ready[p.id].changed != null ? { changed: ready[p.id].changed } : {}) } } : {}),
   }))
 }
 
@@ -72,6 +90,7 @@ export function formatList(rows) {
   const w = Math.max(...rows.map((r) => r.id.length), 6)
   const lines = rows.map((r) =>
     [r.id.padEnd(w), (r.fidelity ?? "-").padEnd(11), `${r.states} state${r.states === 1 ? "" : "s"}`.padEnd(10), (r.group ?? "").padEnd(14), r.url ?? "", r.explorations ? `[exploring: ${r.explorations.join(", ")}]` : ""]
+      .concat(r.ready ? [`ready since ${r.ready.since}${r.ready.changed ? " (changed since)" : ""}`] : [])
       .join("  ")
       .trimEnd()
   )
@@ -116,7 +135,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const raw = JSON.parse(readFileSync(manifestPath, "utf8"))
   const id = rest[0]
   if (!id) {
-    const rows = listPages(raw)
+    const rows = listPages(raw, readyMap(manifestPath, process.cwd()))
     console.log(json ? JSON.stringify(rows, null, 2) : formatList(rows))
   } else {
     const d = showPage(raw, id)
