@@ -112,14 +112,24 @@ prebuilt. It needs no `npm install`, no build and no git, so it works behind
 a locked-down registry. From your repo:
 
 ```bash
-curl -fL -o /tmp/stavy.tgz https://github.com/klarasch/stavy/releases/latest/download/stavy.tgz
-rm -rf ../stavy && mkdir ../stavy && tar -xzf /tmp/stavy.tgz -C ../stavy --strip-components=1
+V=v0.5.0   # the release you chose, from the Releases page: use its tag, not "latest"
+curl -fLO https://github.com/klarasch/stavy/releases/download/$V/stavy.tgz
+curl -fLO https://github.com/klarasch/stavy/releases/download/$V/stavy.tgz.sha256
+shasum -a 256 -c stavy.tgz.sha256        # must print: stavy.tgz: OK
+tar -tzf stavy.tgz | head                # every path starts with stavy/, none with / or ..
+rm -rf ../stavy && mkdir ../stavy && tar -xzf stavy.tgz -C ../stavy --strip-components=1 --no-same-owner
 npm run stavy:update            # = node ../stavy/scripts/init.mjs .
 ```
 
+The `.sha256` comes from the same release, so also compare the hash with the one
+printed in the release notes on the Releases page (or one a colleague got),
+which is what catches a swapped download. Releases before 0.5.0 have no
+`.sha256` file: compute `shasum -a 256 stavy.tgz` and compare it by hand.
+Extract into an empty folder, never over an existing one.
+
 Always unpack to the same place (`../stavy`), so `stavy:update` keeps pointing
 at it. If `curl` can't reach GitHub, download `stavy.tgz` from the Releases page
-in a browser. For one exact version, use `releases/download/v0.2.0/stavy.tgz`.
+in a browser. `releases/latest/download/stavy.tgz` always serves the newest release, but it moves: use it only to find out which tag is newest.
 
 **From a checkout** (if you work on Stavy itself): `git clone
 https://github.com/klarasch/stavy.git ../stavy && (cd ../stavy && npm install)`,
@@ -203,7 +213,9 @@ It is not a release and can break. It is a prerelease on GitHub, so
 `releases/latest` never serves it.
 
 ```bash
-curl -L -o stavy-nightly.tgz https://github.com/klarasch/stavy/releases/download/nightly/stavy.tgz
+# Testing only. The nightly is replaced every night: check the hash against the release page.
+curl -fL -o stavy-nightly.tgz https://github.com/klarasch/stavy/releases/download/nightly/stavy.tgz
+shasum -a 256 stavy-nightly.tgz   # compare with the SHA-256 in the nightly's release notes
 mkdir stavy-nightly && tar -xzf stavy-nightly.tgz -C stavy-nightly
 node stavy-nightly/stavy/scripts/init.mjs .      # from your repo; installs or updates
 ```

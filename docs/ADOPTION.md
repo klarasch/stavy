@@ -20,10 +20,20 @@ the viewer prebuilt and no npm dependencies, so this works behind a
 locked-down registry:
 
 ```bash
-curl -fL -o /tmp/stavy.tgz https://github.com/klarasch/stavy/releases/latest/download/stavy.tgz
-mkdir -p ../stavy && tar -xzf /tmp/stavy.tgz -C ../stavy --strip-components=1
+V=v0.5.0   # the release you chose, from the Releases page: use its tag, not "latest"
+curl -fLO https://github.com/klarasch/stavy/releases/download/$V/stavy.tgz
+curl -fLO https://github.com/klarasch/stavy/releases/download/$V/stavy.tgz.sha256
+shasum -a 256 -c stavy.tgz.sha256        # must print: stavy.tgz: OK
+tar -tzf stavy.tgz | head                # every path starts with stavy/, none with / or ..
+mkdir ../stavy && tar -xzf stavy.tgz -C ../stavy --strip-components=1 --no-same-owner
 node ../stavy/scripts/init.mjs .
 ```
+
+The `.sha256` comes from the same release, so also compare the hash with the one
+printed in the release notes on the Releases page (or one a colleague got),
+which is what catches a swapped download. Releases before 0.5.0 have no
+`.sha256` file: compute `shasum -a 256 stavy.tgz` and compare it by hand.
+Extract into an empty folder, never over an existing one.
 
 (A git checkout of the reference repo works too, after `npm install` there. It
 builds the viewer itself.) Init copies:

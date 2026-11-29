@@ -97,7 +97,7 @@ const commit = release ? release.commit : git(src, "rev-parse", "HEAD")
 const upDirty = !release && commit ? !!git(src, "status", "--porcelain", "--untracked-files=no") : false
 if (!release && !commit && !check) {
   die(`${src} is neither a Stavy release (no RELEASE.json) nor a git checkout. Download a release:
-https://github.com/klarasch/stavy/releases/latest/download/stavy.tgz`)
+https://github.com/klarasch/stavy/releases (use a version tag, and check stavy.tgz.sha256)`)
 }
 if (upDirty && !flag("--allow-dirty") && !check) {
   die(`the Stavy checkout at ${src} has uncommitted changes. There is no commit to record,

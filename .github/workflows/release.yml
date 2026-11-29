@@ -8,11 +8,16 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { fetch-depth: 0 } # full history: known-hashes.json covers every past version
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 22, cache: npm }
-      - run: npm ci
+      # No install scripts from the dependency tree; esbuild's own is the one the build needs.
+      - run: npm ci --ignore-scripts
+      - run: npm rebuild esbuild
+      # Advisory: shows known issues in what ships in the viewer, doesn't block.
+      - run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
       - run: npx tsc -b
       - run: npm test
       # Builds the viewer, stages the release, installs it into a scratch repo
@@ -21,4 +26,4 @@ jobs:
       - run: node scripts/release.mjs
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" release/stavy.tgz --title "Stavy ${GITHUB_REF_NAME#v}" --notes-file release/NOTES.md
+        run: gh release create "$GITHUB_REF_NAME" release/stavy.tgz release/stavy.tgz.sha256 --title "Stavy ${GITHUB_REF_NAME#v}" --notes-file release/NOTES.md
