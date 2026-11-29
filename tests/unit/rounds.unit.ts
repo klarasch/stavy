@@ -1,13 +1,15 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
+import { spawnSync } from "node:child_process"
+import { fileURLToPath } from "node:url"
 import { join } from "node:path"
 // @ts-expect-error plain ES modules shipped to adopters as-is
-import { applyOp, legacyToRounds, mergeRounds, roundId, slugAuthor } from "../../scripts/lib/rounds.mjs"
+import { applyOp, asRound, legacyToRounds, mergeRounds, roundId, slugAuthor } from "../../scripts/lib/rounds.mjs"
 // @ts-expect-error plain ES modules shipped to adopters as-is
 import { applyOps, migrateLegacy, readRounds, readThreads } from "../../scripts/lib/rounds-fs.mjs"
 // @ts-expect-error plain ES modules shipped to adopters as-is
-import { address } from "../../scripts/address.mjs"
+import { address, badNote, defaultAuthor } from "../../scripts/address.mjs"
 // @ts-expect-error plain ES modules shipped to adopters as-is
 import { appendLog, logLine } from "../../scripts/log.mjs"
 
@@ -192,5 +194,116 @@ describe("rounds on disk", () => {
     const text = readFileSync(join(dir, "log/2026-11-14.md"), "utf8")
     expect(text).toBe("# Log 2026-11-14\n\n- 17:49 · roles-default, roles-with-custom · Roles list replaces the table · why: v2 outline · abc1234\n- 17:49 · all · faked: member counts\n")
     expect(logLine({ what: "x", why: "y", states: "s", commit: "c", time: "10:00" })).toBe("10:00 · s · x · why: y · c")
+  })
+})
+
+describe("rounds: ids a file can not have (R1 S1-1)", () => {
+  let dir: string
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "stavy-rounds-"))
+  })
+  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+  it("replaces index, a leading dot and .. by <date>-<author>", () => {
+    for (const id of ["index", ".hid", "a..b", ".."]) {
+      expect(asRound({ id, author: "Dana", date: "2026-11-14", comments: [comment("c1")] }).id).toBe("2026-11-14-dana")
+    }
+    expect(asRound({ id: "2026-11-14-dana", author: "Dana", comments: [] }).id).toBe("2026-11-14-dana")
+  })
+
+  it("imports rounds with those ids without losing a comment, and without touching index.json's meaning", () => {
+    const incoming = ["index", ".hid", "a..b"].map((id, i) => ({ id, author: `Rev${i}`, date: "2026-11-14", comments: [comment(`c${i}`)], events: [] }))
+    applyOps(dir, incoming.map((round) => ({ author: round.author, op: { op: "import", round } })))
+    expect(readThreads(dir).map((c: any) => c.id).sort()).toEqual(["c0", "c1", "c2"])
+    expect(readRounds(dir).bad).toEqual([])
+    expect(JSON.parse(readFileSync(join(dir, "rounds/index.json"), "utf8")).rounds).toHaveLength(3)
+  })
+})
+
+describe("rounds: what an event may change (R1 S1-4)", () => {
+  const base = () => applyOp([], ctx("Dana"), { op: "comment", comment: comment("c1") }).rounds
+  it("an edit changes text and position, never author, state or replies", () => {
+    let rounds = base()
+    rounds = applyOp(rounds, ctx("Dana"), { op: "event", event: { id: "e1", thread: "c1", type: "edit", patch: { body: "new", x: 9, replies: "boom", author: "Boss", status: "closed", createdAt: 1, round: "x" }, at: "2026-11-14T11:00:00.000Z" } }).rounds
+    const [t] = mergeRounds(rounds)
+    expect(t).toMatchObject({ body: "new", x: 9, author: "Dana", status: "open", round: "2026-11-14-dana" })
+    expect(Array.isArray(t.replies)).toBe(true)
+  })
+
+  it("an imported round is cleaned: body is text, a hand-written patch is whitelisted", () => {
+    const r = asRound({ id: "2026-11-14-x", author: "X", comments: [{ id: "c1", body: { not: "text" } }, { id: "c2", body: 5 }], events: [{ id: "e1", thread: "c1", type: "edit", patch: { author: "Boss", body: 7 } }, { id: "e2", thread: "c1", type: "reply", body: 3, replies: [1] }] })
+    expect(r.comments.map((c: any) => typeof c.body)).toEqual(["string", "string"])
+    expect(r.events[0].patch).toEqual({ body: "7" })
+    expect(r.events[1]).toMatchObject({ body: "3" })
+    expect(r.events[1].replies).toBeUndefined()
+    expect(() => mergeRounds([r])).not.toThrow()
+  })
+})
+
+describe("rounds: a close is not undone by a tie (R1 S1-2)", () => {
+  it("closed wins when two status events have the same time", () => {
+    const at = "2026-11-14T12:00:00.000Z"
+    let rounds = applyOp([], ctx("Dana"), { op: "comment", comment: comment("c1") }).rounds
+    rounds = applyOp(rounds, ctx("Claude"), { op: "event", event: { id: "a", thread: "c1", type: "status", status: "addressed", at } }).rounds
+    rounds = applyOp(rounds, ctx("Dana"), { op: "event", event: { id: "z", thread: "c1", type: "status", status: "closed", at } }).rounds
+    expect(mergeRounds(rounds)[0].status).toBe("closed")
+    expect(mergeRounds([...rounds].reverse())[0].status).toBe("closed")
+  })
+})
+
+describe("stavy:address: closed and repeated comments, and who signs", () => {
+  let dir: string
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "stavy-address-"))
+    applyOps(dir, [
+      { author: "Dana", date: "2026-11-14", op: { op: "comment", comment: comment("c1") } },
+      { author: "Dana", date: "2026-11-14", op: { op: "comment", comment: comment("c2") } },
+      { author: "Dana", date: "2026-11-14", op: { op: "event", event: { id: "close1", thread: "c1", type: "status", status: "closed", at: "2026-11-14T12:00:00.000Z" } } },
+    ])
+  })
+  afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+  it("skips a closed comment and says why; it stays closed", () => {
+    const r = address(dir, [["c1", "again"]], { author: "Claude", commit: "f00ba12", now: new Date(2026, 10, 15, 9, 5) })
+    expect(r.done).toEqual([])
+    expect(r.skipped).toEqual([["c1", "already closed"]])
+    expect(readThreads(dir).find((c: any) => c.id === "c1").status).toBe("closed")
+  })
+
+  it("skips a comment already addressed at the same commit, but addresses it again at a newer one", () => {
+    const now = new Date(2026, 10, 15, 9, 5)
+    expect(address(dir, [["c2", "fixed"]], { author: "Claude", commit: "aaa1111", now }).done).toHaveLength(1)
+    const again = address(dir, [["c2", "fixed"]], { author: "Claude", commit: "aaa1111", now: new Date(2026, 10, 15, 9, 6) })
+    expect(again.done).toEqual([])
+    expect(again.skipped[0][1]).toContain("aaa1111")
+    expect(address(dir, [["c2", "more"]], { author: "Claude", commit: "bbb2222", now: new Date(2026, 10, 15, 9, 7) }).done).toHaveLength(1)
+  })
+
+  it("signs as STAVY_AUTHOR, else Claude under Claude Code, else nobody (the caller falls back to git)", () => {
+    expect(defaultAuthor({ STAVY_AUTHOR: "Bot", CLAUDECODE: "1" })).toBe("Bot")
+    expect(defaultAuthor({ CLAUDECODE: "1" })).toBe("Claude")
+    expect(defaultAuthor({ CLAUDE_CODE_ENTRYPOINT: "cli" })).toBe("Claude")
+    expect(defaultAuthor({})).toBe("")
+  })
+
+  it("the command prints the name it signed with, and --as wins", () => {
+    const run = (args: string[], env: Record<string, string>) =>
+      spawnSync(process.execPath, [fileURLToPath(new URL("../../scripts/address.mjs", import.meta.url)), ...args, "--dir", dir], { encoding: "utf8", env: { PATH: process.env.PATH ?? "", ...env } })
+    const a = run(["c2", "fixed"], { CLAUDECODE: "1" })
+    expect(a.stdout).toContain("addressed c2 as Claude")
+    const b = run(["c2", "fixed too"], { CLAUDECODE: "1" })
+    expect(b.stdout).toContain("skipped c2")
+    expect(existsSync(join(dir, "rounds", "2026-11-15-claude.json")) || readdirSync(join(dir, "rounds")).some((f) => f.endsWith("-claude.json"))).toBe(true)
+    const c = run(["c1", "x", "--as", "Eve"], {})
+    expect(c.stdout).toContain("skipped c1")
+  })
+
+  it("names unreadable round files", () => {
+    writeFileSync(join(dir, "rounds/2026-11-14-lee.json"), "<<<<<<< conflict")
+    expect(readRounds(dir).bad).toEqual(["2026-11-14-lee"])
+    expect(badNote(["2026-11-14-lee"])).toContain("2026-11-14-lee.json")
+    expect(badNote([])).toBe("")
+    const r = spawnSync(process.execPath, [fileURLToPath(new URL("../../scripts/address.mjs", import.meta.url)), "--list", "--dir", dir], { encoding: "utf8" })
+    expect(r.stderr).toContain("2026-11-14-lee.json")
   })
 })

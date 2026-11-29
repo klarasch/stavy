@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Stavy check — validates the manifest (shape, cross-references, the URL
-// contract), reads the last scan's results (public/snapshots/index.json) to
-// report targets that were missing in the rendered prototype, optionally
-// and prints a coverage summary. Whether targets *exist* is the scan's job (scripts/scan.mjs) —
+// contract), reads the last scan's results (<snapshots>/index.json, .stavy/snapshots by
+// default) to report targets that were missing in the rendered prototype, and
+// with --coverage prints a summary of pinned instances against the variant space. Whether targets *exist* is the scan's job (scripts/scan.mjs) —
 // the viewer never reads the prototype's source.
 //
 //   node scripts/validate.mjs [stavy.json] [--coverage] [--snapshots <dir>] [--require-schema] [--strict]

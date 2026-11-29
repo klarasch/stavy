@@ -9,7 +9,7 @@
 // references, and write <out>/<stem>.webp plus an entry in <out>/index.json
 // keyed by instanceKey / variantKey (scripts/lib/model.mjs).
 //
-//   node scripts/scan.mjs [stavy.json] [--url http://localhost:5173] [--app /base] [--out public/snapshots]
+//   node scripts/scan.mjs [stavy.json] [--url http://localhost:5173] [--app /base] [--out .stavy/snapshots]
 //                         [--keys a,b] [--all] [--only <pageId>] [--workers 4] [--strict]
 //                         [--width 1920] [--height 1080] [--dpr 1] [--dark]
 //

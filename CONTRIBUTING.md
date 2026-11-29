@@ -38,7 +38,7 @@ and carrying target ids, it is a spec change.
 npm install
 npx playwright install chromium
 npm run dev            # Orbit at http://localhost:5173, the viewer at http://localhost:5173/stavy/
-npm run scan           # against the dev server: snapshots + the target report → public/snapshots
+npm run scan           # against the dev server: snapshots + the target report → public/snapshots (this repo's own vite config; an installed repo defaults to `.stavy/snapshots`)
 npm run validate       # manifest shape, cross-references, the URL contract, last scan's misses
 npm run check          # validate + coverage summary
 npm test               # unit tests (vitest)

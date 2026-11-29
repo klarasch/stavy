@@ -504,3 +504,30 @@ test("importing a reviewer's round in the dev viewer writes the round file", asy
   expect((await threads(request)).map((c) => c.body)).toEqual(["From the reviewer"])
   await designer.context().close()
 })
+
+// R1 S1-8: the link stays in the address bar until Import or Dismiss.
+test("an incoming feedback link survives a refresh and is dropped on Dismiss", async ({ page }) => {
+  const round = { version: 1, id: "2026-11-14-reader", author: "Reader", date: "2026-11-14", comments: [{ id: "link1", page: "expenses", dims: {}, x: 1, y: 1, body: "Via link", createdAt: "2026-11-14T10:00:00.000Z" }], events: [] }
+  const payload = "r0." + Buffer.from(JSON.stringify({ v: 1, rounds: [round] })).toString("base64url")
+  await page.goto(`/stavy/?comments=1#round=${payload}`)
+  const banner = page.locator("[data-ps-incoming]")
+  await expect(banner).toBeVisible()
+  await expect(banner).toHaveAttribute("role", "status")
+  expect(page.url()).toContain("#round=")
+  await page.reload()
+  await expect(page.locator("[data-ps-incoming]")).toBeVisible()
+  await page.locator("[data-ps-incoming]").getByRole("button", { name: "Not now" }).click()
+  await expect(page.locator("[data-ps-incoming]")).toHaveCount(0)
+  expect(page.url()).not.toContain("#round=")
+  expect(existsSync(ROUNDS) ? readdirSync(ROUNDS).filter((n) => n.endsWith("-reader.json")) : []).toEqual([])
+})
+
+// R1 S1-3: a round file that can not be read is named, not silently missing.
+test("an unreadable round file is reported in the viewer", async ({ page, request }) => {
+  await seedRound(request, "Dana", [{ id: "ok1", page: "expenses", dims: {}, x: 1, y: 1, body: "Fine" }])
+  writeFileSync(`${ROUNDS}/2026-11-14-lee.json`, "<<<<<<< HEAD\n{}")
+  const got = await (await request.get(API)).json()
+  expect(got.bad).toEqual(["2026-11-14-lee"])
+  await page.goto("/stavy/?p=expenses&d_role=manager&d_state=loaded&comments=1")
+  await expect(page.locator("[data-ps-comments-warning]")).toContainText("2026-11-14-lee.json")
+})

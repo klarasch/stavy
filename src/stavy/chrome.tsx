@@ -1,4 +1,5 @@
 import {
+  Children,
   createContext,
   useContext,
   useEffect,
@@ -212,6 +213,8 @@ export function PsButton({
       type="button"
       className={cn("ps-btn", icon && "ps-icon", primary && "ps-btn-primary", className)}
       data-active={active ? "true" : undefined}
+      // An icon-only button is named by its tooltip (a button with text keeps its text as its name).
+      aria-label={tip && !Children.toArray(props.children).some((c) => typeof c === "string" || typeof c === "number") ? tip : undefined}
       {...props}
     />
   )
