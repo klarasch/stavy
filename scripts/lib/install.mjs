@@ -142,6 +142,8 @@ export function copiedFiles() {
     "scripts/stavy/lib/tweak.mjs": "scripts/lib/tweak.mjs", // the dev plugin's Apply imports these three
     "scripts/stavy/lib/tweak-fs.mjs": "scripts/lib/tweak-fs.mjs",
     "scripts/stavy/lib/source-map.mjs": "scripts/lib/source-map.mjs",
+    "scripts/stavy/lib/guard.mjs": "scripts/lib/guard.mjs", // the dev plugin's request guard
+    "scripts/stavy/lib/content-fs.mjs": "scripts/lib/content-fs.mjs", // the dev plugin's content writer
     "scripts/stavy/log.mjs": "scripts/log.mjs",
     "scripts/stavy/address.mjs": "scripts/address.mjs",
     "scripts/stavy/ls.mjs": "scripts/ls.mjs",
