@@ -76,3 +76,36 @@ test("stateSwitch push changes state without reloading the frame", async ({ page
   expect(await page.evaluate(() => (window as any).__loads)).toBe(0)
   await expect(page.locator("iframe.ps-frame")).toHaveCount(1)
 })
+
+// R1 S4-1: with `stateSwitch: "push"`, picking another state while the first
+// load is still settling left the veil up for good (the push branch bumped the
+// load counter, so neither the settle nor the 6 s timeout cleared it).
+test("stateSwitch push: a state picked during a slow first load never leaves the veil up", async ({ page }) => {
+  await page.route("**/stavy.json", async (route) => {
+    const res = await route.fetch()
+    const m = await res.json()
+    m.viewer = { ...(m.viewer ?? {}), stateSwitch: "push" }
+    await route.fulfill({ response: res, json: m })
+  })
+  await page.goto("/stavy/?p=expenses&d_role=employee&d_state=loaded")
+  await expect(page.locator(".ps-frame-veil")).toHaveCount(1)
+  // The app's document is in the frame, but the first load keeps changing structure, so it does not settle yet.
+  const frame = page.locator("iframe.ps-frame")
+  await expect.poll(() => frame.evaluate((f) => (f as HTMLIFrameElement).contentWindow?.location.href ?? "")).toMatch(/role=employee/)
+  await frame.evaluate((f) => {
+    const w = (f as HTMLIFrameElement).contentWindow!
+    const d = w.document
+    const iv = w.setInterval(() => {
+      const wrap = d.createElement("div")
+      wrap.appendChild(d.createElement("span"))
+      d.body.appendChild(wrap)
+    }, 40)
+    w.setTimeout(() => w.clearInterval(iv), 2000)
+  })
+  const url = new URL(page.url())
+  url.searchParams.set("d_role", "manager")
+  url.searchParams.set("d_state", "empty")
+  await page.evaluate((u) => history.pushState(null, "", u), url.toString())
+  await page.evaluate(() => window.dispatchEvent(new PopStateEvent("popstate")))
+  await expect(page.locator(".ps-frame-veil")).toHaveCount(0, { timeout: 8000 })
+})

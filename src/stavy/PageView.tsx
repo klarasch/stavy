@@ -156,9 +156,12 @@ export function PageView() {
   // the skeletons or the entrance animation — then the live frame, finished.
   const [veil, setVeil] = useState<{ src: string | null } | null>(null)
   const loadSeq = useRef(0)
+  const veilTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const loadState = useCallback(
     (frame: HTMLIFrameElement, href: string) => {
       const seq = ++loadSeq.current
+      // This load replaces any load still under way: its veil (and its safety timeout) must not outlive it.
+      clearTimeout(veilTimer.current)
       // Opt-in (`viewer.stateSwitch: "push"`): the shown frame already has a live
       // same-origin document, so switch state inside it — history push + popstate,
       // no back frame, no veil, no swap. Only for apps that re-read every
@@ -172,6 +175,7 @@ export function PageView() {
           /* unreadable: take the reload path */
         }
         if (sameOrigin) {
+          setVeil(null)
           const t0 = performance.now()
           navigateFrame(frame, href)
           void settleFrame(frame, { quiet: 60, max: 800 }).then(() => {
@@ -215,7 +219,7 @@ export function PageView() {
       }
       target.addEventListener("load", onLoad)
       // Never leave a veil up if the load event is lost.
-      setTimeout(() => loadSeq.current === seq && setVeil(null), 6000)
+      veilTimer.current = setTimeout(() => loadSeq.current === seq && setVeil(null), 6000)
       loadFrame(target, href)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -455,8 +459,8 @@ export function PageView() {
               (loadFrame — a fresh document, so the app boots into exactly that
               state) and veils the frame until it has settled. */}
           {/* Only the shown frame is `.ps-frame` (tests and generated flow tests find the prototype by it). */}
-          <iframe ref={frontRef} className={front === 0 ? "ps-frame" : "ps-frame-back"} title={front === 0 ? page.label : undefined} style={frameStyle} tabIndex={front === 0 ? undefined : -1} />
-          <iframe ref={backRef} className={front === 1 ? "ps-frame" : "ps-frame-back"} title={front === 1 ? page.label : undefined} style={frameStyle} tabIndex={front === 1 ? undefined : -1} />
+          <iframe ref={frontRef} className={front === 0 ? "ps-frame" : "ps-frame-back"} title={front === 0 ? page.label : undefined} style={frameStyle} tabIndex={front === 0 ? undefined : -1} aria-hidden={front === 0 ? undefined : true} inert={front === 0 ? undefined : true} />
+          <iframe ref={backRef} className={front === 1 ? "ps-frame" : "ps-frame-back"} title={front === 1 ? page.label : undefined} style={frameStyle} tabIndex={front === 1 ? undefined : -1} aria-hidden={front === 1 ? undefined : true} inert={front === 1 ? undefined : true} />
           {veil && (
             <div className="ps-frame-veil" aria-hidden>
               {veil.src && <img src={veil.src} alt="" />}

@@ -521,3 +521,19 @@ test.describe("inspector", () => {
     await expect(panel.locator('[data-section="probe"]')).toContainText("Button")
   })
 })
+
+// R1 S4-5: icon-only controls in the bottom bar are named by their tooltip.
+test("bottom-bar controls have accessible names", async ({ page }) => {
+  await page.goto("/stavy/?p=expenses&d_role=employee&d_state=loaded")
+  await expect(page.frameLocator("iframe.ps-frame").locator("body")).toBeVisible()
+  const dock = page.locator(".ps-dock")
+  const buttons = dock.getByRole("button")
+  await expect(buttons.first()).toBeVisible()
+  const names = await buttons.evaluateAll((els) => els.map((e) => (e.getAttribute("aria-label") ?? e.textContent ?? "").trim()))
+  expect(names.length).toBeGreaterThan(2)
+  expect(names.filter((n) => !n)).toEqual([])
+  // The hidden second frame is out of the accessibility tree and not focusable.
+  const back = page.locator("iframe.ps-frame-back")
+  await expect(back).toHaveAttribute("aria-hidden", "true")
+  await expect(back).toHaveJSProperty("inert", true)
+})
