@@ -744,6 +744,43 @@
           "note": "Managers and finance see oldest-first; employees see latest-first."
         }
       ]
+    },
+    {
+      "id": "submit-cta",
+      "label": "Submit button",
+      "kind": "component",
+      "frame": {
+        "width": 720,
+        "height": 160
+      },
+      "url": "/components/submit-cta",
+      "description": "The primary action of the submit flow. Two options are being explored: pick one with npm run stavy:pick -- submit-cta A \"why\".",
+      "fidelity": "static",
+      "states": [
+        {
+          "id": "current",
+          "label": "Current",
+          "url": "/components/submit-cta"
+        },
+        {
+          "id": "option-a",
+          "url": "/components/submit-cta?variant=a",
+          "exploration": {
+            "group": "submit-cta",
+            "crop": "SubmitCta",
+            "source": "src/demo/components/submit-cta.tsx"
+          }
+        },
+        {
+          "id": "option-b",
+          "url": "/components/submit-cta?variant=b",
+          "exploration": {
+            "group": "submit-cta",
+            "crop": "SubmitCta",
+            "source": "src/demo/components/submit-cta.tsx"
+          }
+        }
+      ]
     }
   ],
   "scenarios": [

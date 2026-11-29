@@ -22,6 +22,7 @@ import { AnatomyCard } from "./AnatomyCard"
 import { CanvasToc } from "./CanvasToc"
 import { SiteMap } from "./SiteMap"
 import { BoardCard } from "./BoardCard"
+import { ExplorationStrip } from "./ExplorationStrip"
 import { PageSwitcher } from "../boards/PageSwitcher"
 import { Inspector } from "../overlays/Inspector"
 import { CommentsPanel } from "../comments/CommentsPanel"
@@ -378,6 +379,7 @@ const PageGroup = memo(function PageGroup({
             ))}
           </div>
         )}
+        <ExplorationStrip page={page} />
         {matrix && [...groups.entries()].map(([groupKey, insts], gi) => {
           const groupDims = Object.fromEntries(groupKey ? groupKey.split("|").map((kv) => kv.split("=")) : [])
           const find = (c: string | null, r: string | null) =>

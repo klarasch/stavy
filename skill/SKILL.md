@@ -26,6 +26,8 @@ URL; the viewer shows them as cards and opens the real app in a player. Read
   and registered in `stavy.json`:
   `{ "id": "contacts", "url": "/contacts", "states": [{ "id": "empty", "url": "/contacts?scene=contacts-empty" }] }`.
   Other fields: `reference/fields.md`. Fixture advice: `PROTOTYPING.md`.
+- **Options in one run:** build 2–3 as temporary `exploration` states
+  (recipes); settle with `npm run stavy:pick -- <group> <variant> "<why>"`.
 - **Point at file and line** in every brief and report.
 - **Look things up with `npm run stavy:ls [screen]`**, never by reading the
   whole `stavy.json`.
