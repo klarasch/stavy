@@ -10,6 +10,7 @@
 // Snapshots are compared by the SHA-256 of their bytes. Only a picture that
 // first appears in this version is copied, so an unchanged state costs one hash
 // line and a repo grows by the changes, not by the number of versions.
+import { UNTRUSTED_HEADER, clean, quoted } from "./untrusted.mjs"
 import { createHash } from "node:crypto"
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
@@ -180,7 +181,8 @@ export function summary({ since, sinceCommit, cmp, log, ready }) {
   for (const k of ["changed", "new", "removed"]) if (cmp[k].length) out.push(`  ${k}: ${cmp[k].map(label).join(", ")}`)
   if (ready?.length) out.push(`  ready for dev: ${ready.join(", ")}`)
   out.push(`${log.length} log line${log.length === 1 ? "" : "s"} since.`)
-  for (const l of log) out.push(`  ${l.date} ${l.line}`)
+  if (log.length) out.push(`  (${UNTRUSTED_HEADER})`)
+  for (const l of log) out.push(`  ${clean(l.date).slice(0, 10)} ${quoted(l.line, 500)}`)
   return out.join("\n")
 }
 

@@ -137,6 +137,7 @@ export function copiedFiles() {
     "scripts/stavy/lib/format.mjs": "scripts/lib/format.mjs", // format.mjs imports it
     "scripts/stavy/format.mjs": "scripts/format.mjs",
     "scripts/stavy/lib/gate.mjs": "scripts/lib/gate.mjs", // scan and the dev plugin import it
+    "scripts/stavy/lib/untrusted.mjs": "scripts/lib/untrusted.mjs", // address, ls and checkpoint print review text through it
     "scripts/stavy/lib/rounds.mjs": "scripts/lib/rounds.mjs", // review rounds: the dev plugin, address and migrate import it
     "scripts/stavy/lib/rounds-fs.mjs": "scripts/lib/rounds-fs.mjs",
     "scripts/stavy/lib/tweak.mjs": "scripts/lib/tweak.mjs", // the dev plugin's Apply imports these three

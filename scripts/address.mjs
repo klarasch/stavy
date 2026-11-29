@@ -19,8 +19,15 @@ import { pathToFileURL } from "node:url"
 import { localDate, newId } from "./lib/rounds.mjs"
 import { applyOps, findContentDir, gitInfo, migrateLegacy, readRounds, readThreads } from "./lib/rounds-fs.mjs"
 import { appendLog } from "./log.mjs"
+import { UNTRUSTED_HEADER, commentLine } from "./lib/untrusted.mjs"
 
 const whereOf = (c) => c.doc ?? c.board ?? ([c.page, ...Object.values(c.dims ?? {})].filter(Boolean).join(" ") || "?")
+
+/** What `--list` prints: a header saying the text is untrusted, then one framed line per open comment. */
+export const openLines = (threads) => {
+  const open = threads.filter((c) => c.status === "open")
+  return open.length ? [UNTRUSTED_HEADER, ...open.map((c) => commentLine(c, whereOf(c)))] : []
+}
 
 /** Who signs when nobody said: the environment's name, "Claude" under Claude Code, else (the caller's job) git user.name. */
 export const defaultAuthor = (env = process.env) => env.STAVY_AUTHOR || (env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT ? "Claude" : "")
@@ -70,7 +77,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     migrateLegacy(dir)
     const note = badNote(readRounds(dir).bad)
     if (note) console.error(note)
-    for (const c of readThreads(dir).filter((c) => c.status === "open")) console.log(`${c.id}  ${whereOf(c)}  ${c.changeRequest ? "[change request" + (c.change?.source ? " " + c.change.source : "") + "] " : ""}${c.author}: ${String(c.body).replace(/\s+/g, " ")}`)
+    const lines = openLines(readThreads(dir))
+    if (lines.length) console.log(lines.join("\n"))
     process.exit(0)
   }
   if (!argv.length || argv.length % 2) {

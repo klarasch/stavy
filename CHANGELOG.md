@@ -65,7 +65,7 @@ anything, they have to do.
   `stavy-content/log/<date>.md`. `npm run stavy:address -- <id> "<sentence>"`
   marks a comment addressed with the reply and commit (`--list` shows the
   open ones, `--as "<name>"` signs as someone else).
-- **A much shorter skill.** The skill file is about 720 words (was 3,200). Boards, docs, handover and field names are reference
+- **A much shorter skill.** The skill file is about 750 words (was 3,200). Boards, docs, handover and field names are reference
   files next to it, loaded only when asked for.
 - **New screens start static.** `STAVY.md` rule 2 is now two rules: don't
   remove or simplify existing logic, and don't build logic Stavy doesn't

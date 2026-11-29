@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL("../..", import.meta.url))
 const skill = readFileSync(join(root, "skill/SKILL.md"), "utf8")
 
 describe("the skill", () => {
-  // Every model call re-sends the whole file: it is kept short on purpose (CHANGELOG says "about 720 words").
+  // Every model call re-sends the whole file: it is kept short on purpose (CHANGELOG says "about 750 words").
   it("stays under its word budget", () => {
     expect(skill.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(760)
   })
