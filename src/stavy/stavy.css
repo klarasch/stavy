@@ -958,3 +958,7 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 
 /* The map's own layer (stavy-content/map.json): free items over the areas, at the canvas origin. */
 .ps-board-root.ps-map-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 2; overflow: visible; }
+
+/* An exploration: temporary options of one component, side by side. Dashed, so it never reads as a finished screen. */
+.ps-explo { padding: 14px 16px 16px; border-radius: 12px; border: 1.5px dashed var(--ps-note-line); background: color-mix(in srgb, var(--ps-note-bg) 35%, transparent); }
+.ps-explo .ps-card-frame { outline: 1.5px dashed var(--ps-note-line); outline-offset: 2px; }

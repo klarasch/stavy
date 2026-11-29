@@ -74,6 +74,10 @@ export function collectStates(manifest, boards = [], opts = {}) {
   }
 
   for (const p of m.pages) for (const inst of p.instances ?? [{ dims: {} }]) want(p, inst.dims, "instance")
+  // An exploration's options are captured cropped to the component, like a board crop.
+  for (const p of m.pages)
+    for (const st of p.states ?? [])
+      if (st.exploration) want(p, { [STATE_DIM]: st.id }, `exploration ${st.exploration.group}`, { variant: { crop: st.exploration.crop } })
   for (const sc of m.scenarios)
     for (const st of sc.steps ?? []) {
       const p = pageIndex.get(st.page)

@@ -9,6 +9,16 @@ anything, they have to do.
 
 **What you get**
 
+- **Options before building.** Ask an agent for two or three options of one
+  component and it builds them in one run, as temporary states marked
+  `exploration: { group, crop }` in `stavy.json`. The map shows them side by
+  side, cropped to the component, labelled A, B, C and dashed. Pick one with
+  `npm run stavy:pick -- <group> <variant> "<why>"`: it logs the choice,
+  removes the other options from `stavy.json`, keeps the chosen one as a
+  normal state, and lists the route or scene source the agent may delete in
+  its next batch (it never edits app source). `stavy:ls <screen>` shows open
+  explorations and `stavy:validate` warns about one with fewer than two options.
+  Run `stavy:update` to get the script.
 - **Optional instant state switching.** `viewer.stateSwitch: "push"` switches states inside the live frame (history push + popstate) instead of reloading it. Opt in only if your app's router re-reads every dimension from the URL on popstate; default `"reload"` is unchanged.
 - **Review rounds replace `comments.json`.** Comments are kept in
   `stavy-content/rounds/<date>-<author>.json`, one file per author per day,

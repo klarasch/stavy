@@ -24,6 +24,8 @@ Don't read `docs/STAVY-SPEC.md`: `reference/recipes.md` and
 - **One scene per state**, URL-addressable (`?scene=<name>`) and registered:
   `{ "id": "contacts", "url": "/contacts", "states": [{ "id": "empty", "url": "/contacts?scene=contacts-empty" }] }`.
   More: `reference/fields.md`; fixtures: `PROTOTYPING.md`.
+- **Options in one run:** build 2–3 as temporary `exploration` states
+  (recipes); settle with `npm run stavy:pick -- <group> <variant> "<why>"`.
 - **Point at file and line** in every brief and report.
 - **`npm run stavy:ls [screen]`** to look things up, never the whole
   `stavy.json`. How-to answers are in `reference/recipes.md`; never read

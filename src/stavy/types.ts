@@ -74,9 +74,27 @@ export interface StateDef {
   tags?: string[]
   /** Registered (linkable, scannable) but not shown on the map by default. */
   hidden?: boolean
+  /**
+   * This state is one option of an exploration: one of two or three versions
+   * of a component built in one run. The map shows the group side by side,
+   * cropped to `crop`, marked temporary. `npm run stavy:pick` keeps one.
+   */
+  exploration?: Exploration
   /** Handover status of this state: "draft" | "review" | "ready" (ready for development). */
   status?: string
   ready?: ReadyMark
+}
+
+/** Marks a state as a temporary option of an exploration (SPEC §1.3a). */
+export interface Exploration {
+  /** Id the options share, e.g. "submit-cta". */
+  group: string
+  /** "A", "B"… Default: by order within the group. */
+  label?: string
+  /** Target id the map and the scan crop the option to. */
+  crop?: string
+  /** Where the option lives in app source (file:lines), a hint for the cleanup after the pick. */
+  source?: string
 }
 
 /** Written by the viewer when something is marked ready for development. */

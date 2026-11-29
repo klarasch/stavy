@@ -220,6 +220,13 @@ A **state** is a URL with a name. A page lists the moments worth looking at:
   shown on the map by default). A state can instead give `dims` (values for
   the page's dimensions) when the page also declares them; `url` wins over
   `dims`.
+- **Explorations.** A state may carry `exploration: { group, label?, crop?,
+  source? }` to mark it as one temporary option of a component (two or three
+  versions built in one run). The map shows a group's options side by side,
+  cropped to the `crop` target, labelled A, B, C and marked temporary, outside
+  the page's row of states. Scan captures each cropped. `npm run stavy:pick --
+  <group> <variant> "<why>"` keeps one as an ordinary state and removes the
+  rest; the validator warns when a group has fewer than two options.
 - **One `scene` param is the recommended shape.** When the app needs a bundle
   of seeds, flags and open panels to land on a moment, give it one named
   scene (`?scene=bulk-conflict`) instead of an axis per seed. The state's URL

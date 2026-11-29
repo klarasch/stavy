@@ -52,6 +52,32 @@ the whole file with a script.
    `{ "id": "empty", "url": "/contacts?scene=contacts-empty", "note": "First run" }`
 3. `npm run stavy:validate`, then `npm run stavy:scan -- --keys contacts/empty`.
 
+## Build two or three options of one component
+
+Build all options in the same run, as temporary states of the screen. Give
+each its own scene or URL, and mark it:
+
+```json
+{ "id": "cta-a", "url": "/pay?scene=cta-a",
+  "exploration": { "group": "pay-cta", "crop": "PayButton", "source": "src/pay/Pay.tsx:40-62" } }
+```
+
+`group` is shared by the options. `crop` is the target id the map crops each
+option to. `source` is optional: where the option lives, for the cleanup. Options are
+labelled A, B, C by order (or set `label`). The map shows them side by side,
+dashed, as temporary. Register nothing else for them.
+
+When the person chooses:
+
+```
+npm run stavy:pick -- pay-cta A "reads as the primary action"
+```
+
+It logs the choice, removes the other options from `stavy.json`, keeps the
+chosen one as a normal state, and lists the route or scene source you may
+delete in the next batch. It does not edit app source. `stavy:ls <screen>`
+shows open explorations; `stavy:validate` warns when one lingers.
+
 ## Add a scene
 
 A scene is a named patch over the app's base fixture data, read from the URL.
