@@ -62,17 +62,51 @@ export function tidyRound(r) {
 }
 export const serializeRound = (r) => JSON.stringify(tidyRound(r), null, 2) + "\n"
 
-/** Accept only what looks like a round; anything else is null. */
+/** Ids a round file can not have: `index` is rounds/index.json, a leading dot is never read, `..` is never wanted. */
+export const reservedRoundId = (id) => id === ROUNDS_INDEX.replace(/\.json$/, "") || id.startsWith(".") || id.includes("..")
+
+/** The fields an `edit` event may change: what the comment says and where it sits, never who wrote it or its state. */
+export const EDITABLE = ["body", "x", "y", "target", "nth", "path", "snippet", "box", "heading", "quote", "block", "item"]
+const editPatch = (patch) => {
+  const out = {}
+  if (patch && typeof patch === "object" && !Array.isArray(patch)) for (const k of EDITABLE) if (patch[k] !== undefined) out[k] = k === "body" ? String(patch[k]) : patch[k]
+  return out
+}
+
+/** A comment or event as it is kept: text is text, and a thread's state or author can not be set by an edit. */
+const cleanComment = (c) => (typeof c.body === "string" || c.body === undefined ? c : { ...c, body: c.body == null ? "" : String(c.body) })
+const cleanEvent = (e) => {
+  const out = { ...e }
+  if (out.body != null && typeof out.body !== "string") out.body = String(out.body)
+  if (out.type === "edit") out.patch = editPatch(out.patch)
+  else delete out.patch
+  for (const k of ["replies", "resolved", "addressedIn", "addressedBy", "round"]) delete out[k]
+  return out
+}
+
+/**
+ * Accept only what looks like a round; anything else is null. An id a file
+ * can not have (`index`, `.x`, `a..b`) is replaced by one made from the
+ * author and date, so what arrives is kept and still found when it is read.
+ */
 export function asRound(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
   if (typeof raw.id !== "string" || !/^[A-Za-z0-9._-]+$/.test(raw.id)) return null
   if (!Array.isArray(raw.comments) && !Array.isArray(raw.events)) return null
+  const author = String(raw.author ?? "")
+  let date = typeof raw.date === "string" ? raw.date : raw.id.slice(0, 10)
+  let id = raw.id
+  if (reservedRoundId(id)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = localDate()
+    id = roundId(author, date)
+  }
   return tidyRound({
     ...raw,
-    author: String(raw.author ?? ""),
-    date: typeof raw.date === "string" ? raw.date : raw.id.slice(0, 10),
-    comments: (raw.comments ?? []).filter((c) => c && typeof c === "object" && typeof c.id === "string"),
-    events: (raw.events ?? []).filter((e) => e && typeof e === "object" && typeof e.id === "string" && typeof e.thread === "string"),
+    id,
+    author,
+    date,
+    comments: (raw.comments ?? []).filter((c) => c && typeof c === "object" && typeof c.id === "string").map(cleanComment),
+    events: (raw.events ?? []).filter((e) => e && typeof e === "object" && typeof e.id === "string" && typeof e.thread === "string").map(cleanEvent),
   })
 }
 
@@ -92,7 +126,9 @@ export function mergeRounds(rounds) {
     }
   const events = []
   for (const r of rounds) for (const e of r.events ?? []) events.push({ ...e, author: e.author || r.author || "", t: ms(e.at) })
-  events.sort((a, b) => a.t - b.t)
+  // Equal times (or clocks that disagree by less than we can tell) must not undo a close: closed goes last.
+  const closes = (e) => (e.type === "status" && e.status === "closed" ? 1 : 0)
+  events.sort((a, b) => a.t - b.t || closes(a) - closes(b))
   const seen = new Set()
   for (const e of events) {
     if (seen.has(e.id)) continue
@@ -102,8 +138,7 @@ export function mergeRounds(rounds) {
     if (e.type === "remove") threads.delete(e.thread)
     else if (e.type === "reply") c.replies.push({ id: e.id, author: e.author, body: String(e.body ?? ""), createdAt: e.t })
     else if (e.type === "edit" && e.patch && typeof e.patch === "object") {
-      const { id: _id, ...patch } = e.patch
-      Object.assign(c, patch)
+      Object.assign(c, editPatch(e.patch))
     } else if (e.type === "status" && STATUSES.includes(e.status)) {
       c.status = e.status
       if (e.status === "addressed") {

@@ -11,23 +11,30 @@
 // comment's author is the one who closes it. Round files are never edited by
 // hand, and this never touches another person's file.
 //
-//   --as <name>             who is addressing (default: git user.name)
+//   --as <name>             who is addressing (default: $STAVY_AUTHOR; "Claude" when run by Claude Code; else git user.name)
 //   --dir <stavy-content>   where the content folder is (default: found from the current folder)
 //   --list                  print the open comments (id, place, text) and exit
 import { execFileSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
 import { localDate, newId } from "./lib/rounds.mjs"
-import { applyOps, findContentDir, gitInfo, migrateLegacy, readThreads } from "./lib/rounds-fs.mjs"
+import { applyOps, findContentDir, gitInfo, migrateLegacy, readRounds, readThreads } from "./lib/rounds-fs.mjs"
 import { appendLog } from "./log.mjs"
 
 const whereOf = (c) => c.doc ?? c.board ?? ([c.page, ...Object.values(c.dims ?? {})].filter(Boolean).join(" ") || "?")
 
-/** Address `pairs` ([id, sentence]…) as `author`. Returns { done, missing }. */
+/** Who signs when nobody said: the environment's name, "Claude" under Claude Code, else (the caller's job) git user.name. */
+export const defaultAuthor = (env = process.env) => env.STAVY_AUTHOR || (env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT ? "Claude" : "")
+
+/** One line for each round file that could not be read (they are left alone, and their comments are not shown). */
+export const badNote = (bad) => (bad.length ? `warning: ${bad.length} round file(s) could not be read and are ignored: ${bad.map((b) => `${b}.json`).join(", ")} (a merge conflict, broken JSON, or a file name that is not its id)` : "")
+
+/** Address `pairs` ([id, sentence]…) as `author`. Returns { done, missing, skipped } (skipped: [id, why]). */
 export function address(contentDir, pairs, { author, commit, now = new Date() }) {
   migrateLegacy(contentDir)
   const threads = new Map(readThreads(contentDir).map((c) => [c.id, c]))
   const done = []
   const missing = []
+  const skipped = []
   const ops = []
   for (const [id, sentence] of pairs) {
     const c = threads.get(id)
@@ -35,12 +42,20 @@ export function address(contentDir, pairs, { author, commit, now = new Date() })
       missing.push(id)
       continue
     }
+    if (c.status === "closed") {
+      skipped.push([id, "already closed"])
+      continue
+    }
+    if (c.status === "addressed" && commit && c.addressedIn === commit) {
+      skipped.push([id, `already addressed in ${commit}`])
+      continue
+    }
     ops.push({ op: { op: "event", event: { id: newId(), thread: id, type: "status", status: "addressed", body: String(sentence).trim(), ...(commit ? { commit } : {}), at: now.toISOString() } } })
     done.push({ id, sentence, where: (c.dims && Object.values(c.dims).join(", ")) || whereOf(c) })
   }
   if (ops.length) applyOps(contentDir, ops, { author, commit, date: localDate(now) })
   for (const d of done) appendLog(contentDir, { what: d.sentence, why: `review comment ${d.id}`, states: d.where, commit, now })
-  return { done, missing }
+  return { done, missing, skipped }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
@@ -53,6 +68,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   let author = take("--as") ?? process.env.STAVY_AUTHOR
   if (argv.includes("--list")) {
     migrateLegacy(dir)
+    const note = badNote(readRounds(dir).bad)
+    if (note) console.error(note)
     for (const c of readThreads(dir).filter((c) => c.status === "open")) console.log(`${c.id}  ${whereOf(c)}  ${c.author}: ${String(c.body).replace(/\s+/g, " ")}`)
     process.exit(0)
   }
@@ -60,6 +77,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     console.error('usage: stavy:address <id> "<one sentence>" [<id> "<one sentence>" ...] [--as "<name>"]')
     process.exit(2)
   }
+  if (!author) author = defaultAuthor()
   if (!author) {
     try {
       author = execFileSync("git", ["config", "user.name"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
@@ -73,8 +91,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   }
   const pairs = []
   for (let i = 0; i < argv.length; i += 2) pairs.push([argv[i], argv[i + 1]])
-  const { done, missing } = address(dir, pairs, { author, commit: gitInfo().commit })
-  for (const d of done) console.log(`addressed ${d.id}`)
+  const note = badNote(readRounds(dir).bad)
+  if (note) console.error(note)
+  const { done, missing, skipped } = address(dir, pairs, { author, commit: gitInfo().commit })
+  for (const d of done) console.log(`addressed ${d.id} as ${author}`)
+  for (const [id, why] of skipped) console.log(`skipped ${id}: ${why}`)
   for (const id of missing) console.error(`no comment ${id}`)
   if (missing.length) process.exit(1)
 }
