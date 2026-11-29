@@ -10,7 +10,7 @@
 // Snapshots are compared by the SHA-256 of their bytes. Only a picture that
 // first appears in this version is copied, so an unchanged state costs one hash
 // line and a repo grows by the changes, not by the number of versions.
-import { UNTRUSTED_HEADER, clean, quoted } from "./untrusted.mjs"
+import { UNTRUSTED_HEADER, clean, isSnapshotFile, quoted } from "./untrusted.mjs"
 import { createHash } from "node:crypto"
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
@@ -46,7 +46,7 @@ export function readSnapshots(dir) {
   const index = JSON.parse(readFileSync(join(dir, "index.json"), "utf8"))
   for (const key of Object.keys(index).sort()) {
     const e = index[key]
-    if (!e?.file || !existsSync(join(dir, e.file))) {
+    if (!isSnapshotFile(e?.file) || !existsSync(join(dir, e.file))) {
       missing.push(key)
       continue
     }

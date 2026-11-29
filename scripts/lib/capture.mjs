@@ -1,6 +1,7 @@
 // The scan's capture logic, shared by the CLI (scan.mjs) and the dev plugin's
 // long-lived worker (capture-worker.mjs). It knows nothing about launching a
 // browser: the caller hands in `getBrowser`, so the worker can keep one open.
+import { isSnapshotFile } from "./untrusted.mjs"
 import { readFileSync, writeFileSync, mkdirSync, existsSync, rmSync, renameSync } from "node:fs"
 import { createHash } from "node:crypto"
 import { resolve, dirname } from "node:path"
@@ -325,7 +326,7 @@ export async function runScan(cfg, { getBrowser, log = console.log }) {
     const prev = index[s.key]
     const same = prev && prev.hash === hash && prev.file === file && existsSync(resolve(out, file))
     if (!same) writeFileSync(resolve(out, file), buf)
-    if (prev?.file && prev.file !== file && existsSync(resolve(out, prev.file))) rmSync(resolve(out, prev.file))
+    if (isSnapshotFile(prev?.file) && prev.file !== file && existsSync(resolve(out, prev.file))) rmSync(resolve(out, prev.file))
 
     const missing = boxes.missing.filter((t) => required.includes(t))
     const absent = boxes.missing.filter((t) => !required.includes(t))

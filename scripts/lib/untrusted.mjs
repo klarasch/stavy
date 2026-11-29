@@ -49,3 +49,6 @@ export function commentLine(c, where) {
   const cr = c.changeRequest ? ` [change request ${safeSource(c.change?.source)}${c.change?.edit ? ` ${summariseEdit(c.change.edit)}` : ""}]` : ""
   return `${clean(c.id).slice(0, 40)}  ${clean(where).slice(0, 120)}${cr}  by ${quotedAuthor(c.author)}: ${quoted(c.body)}`
 }
+
+/** A snapshot file name from an index.json: a plain name ending .webp or .png, never a path. */
+export const isSnapshotFile = (f) => typeof f === "string" && /^[\w.=-]+\.(webp|png)$/.test(f) && !f.includes("..")
