@@ -97,3 +97,17 @@ describe("manifest patch: value size", () => {
     expect(applyPatch(m(), ["pages", "a", "label"], "x".repeat(4096)).pages[0].label).toHaveLength(4096)
   })
 })
+
+describe("label and title are single lines", () => {
+  it("refuses line breaks, including U+2028 and U+2029", () => {
+    for (const bad of ["a\nb", "a\rb", "a\u2028b", "a\u2029b"]) {
+      expect(() => applyPatch(make(), ["pages", "inbox", "label"], bad)).toThrow(/single line/)
+      expect(() => applyPatch(make(), ["scenarios", "flow", "steps", 0, "title"], bad)).toThrow(/single line/)
+    }
+  })
+  it("still allows a note to be several lines", () => {
+    const m = make()
+    applyPatch(m, ["pages", "inbox", "states", "empty", "note"], "a\nb")
+    expect(m.pages[0].states[0].note).toBe("a\nb")
+  })
+})

@@ -70,6 +70,8 @@ export function applyPatch(manifest, path, value, opts = {}) {
   if (value.length > MAX_VALUE) throw new Error(`value is too long (at most ${MAX_VALUE} characters)`)
   const { parent, key } = resolvePatchPath(manifest, path)
   const v = value.trim()
+  // A label or title is one line: it is copied into generated files and printed in lists.
+  if ((key === "label" || key === "title") && /[\r\n\u2028\u2029]/.test(v)) throw new Error(`${key} must be a single line`)
   if (key === "status") {
     if (v && !STATUSES.includes(v)) throw new Error(`status must be one of ${STATUSES.join(", ")}`)
     if (v === "ready") {

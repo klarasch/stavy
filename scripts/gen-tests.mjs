@@ -5,15 +5,18 @@
 // it, and — where the prototype is wired (fidelity ≠ static) — asserts the
 // next step's state is reached (the app URL must match the next step's template).
 //
-//   node scripts/gen-tests.mjs [--out tests/scenarios]
+//   node scripts/gen-tests.mjs [manifest.json] [--out tests/scenarios]
 //
 // Run with `npx playwright test` (playwright.config.ts starts the dev server).
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs"
-import { resolve } from "node:path"
+import { resolve, sep } from "node:path"
 
 const args = process.argv.slice(2)
-const out = resolve(args[args.indexOf("--out") + 1] || "tests/scenarios")
-const m = JSON.parse(readFileSync("stavy.json", "utf8"))
+const outAt = args.indexOf("--out")
+const out = resolve((outAt >= 0 && args[outAt + 1]) || "tests/scenarios")
+// The manifest is the first argument that is not an option (or the value of --out); default ./stavy.json.
+const manifestArg = args.find((a, i) => !a.startsWith("--") && !(outAt >= 0 && i === outAt + 1))
+const m = JSON.parse(readFileSync(resolve(manifestArg || "stavy.json"), "utf8"))
 mkdirSync(out, { recursive: true })
 const page = new Map(m.pages.map((p) => [p.id, p]))
 const resolveDims = (p, o = {}) => Object.fromEntries(Object.keys(p.dimensions ?? {}).map((d) => [d, o[d] ?? p.defaults?.[d] ?? p.dimensions[d][0]]))
@@ -52,16 +55,27 @@ const stateRegex = (pid, dims) => {
   const query = `\\?${params.join("")}[^#]*`
   return `${path}\\/?(?:${query})${anyAtNonDefault ? "" : "?"}(?:#.*)?$`
 }
-const esc = (s) => s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')
+// Manifest text is data. Every string literal goes through js() (a JSON string, with the two line
+// separators escaped too) and only one-line text goes into a // comment, so no field can end the
+// literal or the comment and become code.
+const js = (s) => JSON.stringify(String(s ?? "")).replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")
+const oneLine = (s) => String(s ?? "").replace(/[\r\n\u2028\u2029]+/g, " ")
+const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 let n = 0
-for (const sc of m.scenarios) {
+for (const sc of m.scenarios ?? []) {
+  const file = resolve(out, `${sc.id}.spec.ts`)
+  if (typeof sc.id !== "string" || !ID.test(sc.id) || !file.startsWith(out + sep)) {
+    console.error(`skipped a scenario: its id ${js(oneLine(sc.id).slice(0, 60))} is not lowercase words joined by "-"`)
+    process.exitCode = 1
+    continue
+  }
   const L = [
     `// Generated from stavy.json — scenario "${sc.id}". Regenerate with \`npm run gen:tests\`.`,
     `import { test, expect } from "@playwright/test"`,
     "",
-    ...(sc.refs?.length ? [`// refs: ${sc.refs.join(", ")}`] : []),
-    `test.describe("${esc(sc.label)}", () => {`,
+    ...(sc.refs?.length ? [`// refs: ${oneLine(sc.refs.join(", "))}`] : []),
+    `test.describe(${js(sc.label)}, () => {`,
   ]
   sc.steps.forEach((st, i) => {
     const p = page.get(st.page)
@@ -69,7 +83,7 @@ for (const sc of m.scenarios) {
     // A `via: "click"` step has no URL of its own (a menu, a spinner): it is
     // checked inside the test of the step whose click leads to it.
     if (st.via === "click" && i > 0) {
-      L.push(`  // ${i + 1}. ${esc(st.title)}: reached by the click in step ${i}, checked there`, "")
+      L.push(`  // ${i + 1}. ${oneLine(st.title)}: reached by the click in step ${i}, checked there`, "")
       return
     }
     const dims = resolveDims(p, st.dims)
@@ -80,11 +94,11 @@ for (const sc of m.scenarios) {
     const next = sc.steps[j]
     const nextPage = next && page.get(next.page)
     const fidelity = p.fidelity ?? "static"
-    L.push(`  test("${i + 1}. ${esc(st.title)}", async ({ page }) => {`)
-    L.push(`    await page.goto("${url(p.id, dims)}")`)
+    L.push(`  test(${js(`${i + 1}. ${st.title}`)}, async ({ page }) => {`)
+    L.push(`    await page.goto(${js(url(p.id, dims))})`)
     if (st.target) {
       L.push(`    const target = page.locator(${JSON.stringify(selectorFor(st.target))}).first()`)
-      L.push(`    await expect(target, "${esc(st.note ?? st.title)}").toBeVisible()`)
+      L.push(`    await expect(target, ${js(st.note ?? st.title)}).toBeVisible()`)
       if (nextPage && fidelity !== "static") {
         const nd = resolveDims(nextPage, next.dims)
         const samePage = nextPage.id === p.id
@@ -94,15 +108,15 @@ for (const sc of m.scenarios) {
         L.push(`    await target.click()`)
         for (const b of between) {
           if (!b.target) continue
-          L.push(`    // "${esc(b.title)}": lives in component state${b.hold ? "; the app moves on by itself" : ""}`)
+          L.push(`    // ${js(oneLine(b.title))}: lives in component state${b.hold ? "; the app moves on by itself" : ""}`)
           L.push(`    await ${ex}(page.locator(${JSON.stringify(selectorFor(b.target))}).first()).toBeVisible()`)
           if (!b.hold) L.push(`    await page.locator(${JSON.stringify(selectorFor(b.target))}).first().click()`)
         }
-        L.push(`    // fidelity: ${fidelity} — next state: "${esc(next.title)}"`)
+        L.push(`    // fidelity: ${oneLine(fidelity)} — next state: ${js(oneLine(next.title))}`)
         void samePage
         L.push(`    await ${ex}(page).toHaveURL(new RegExp(${JSON.stringify(stateRegex(nextPage.id, nd))}))`)
       } else if (nextPage) {
-        L.push(`    // TODO(fidelity: static): clicking is not wired in the prototype; the next state is "${esc(next.title)}" at ${url(nextPage.id, resolveDims(nextPage, next.dims))}`)
+        L.push(`    // TODO(fidelity: static): clicking is not wired in the prototype; the next state is ${js(oneLine(next.title))} at ${oneLine(url(nextPage.id, resolveDims(nextPage, next.dims)))}`)
       }
     } else {
       L.push(`    await expect(page.locator("body")).toBeVisible() // observe step`)
@@ -110,7 +124,7 @@ for (const sc of m.scenarios) {
     L.push(`  })`, "")
   })
   L.push(`})`, "")
-  writeFileSync(resolve(out, `${sc.id}.spec.ts`), L.join("\n"))
+  writeFileSync(file, L.join("\n"))
   n++
 }
 console.log(`${n} spec(s) written to ${out}`)
