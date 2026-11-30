@@ -107,3 +107,35 @@ describe("rounds: a change request keeps only an edit the tweak endpoint would a
     expect(asRound(round({}, { change: { edit: { type: "class", remove: [], add: ["a"] }, element: "x" } })).comments[0].change).toBeUndefined()
   })
 })
+
+describe("N8: a rounds/ folder that is a link is never written through", () => {
+  it("refuses a symlinked rounds/ and writes nothing in its target", async () => {
+    const { mkdtempSync, mkdirSync, symlinkSync, readdirSync } = await import("node:fs")
+    const { tmpdir } = await import("node:os")
+    const { join } = await import("node:path")
+    // @ts-expect-error plain ES modules shipped to adopters as-is
+    const { applyOps } = await import("../../scripts/lib/rounds-fs.mjs")
+    const root = mkdtempSync(join(tmpdir(), "stavy-n8-"))
+    const content = join(root, "stavy-content")
+    const elsewhere = join(root, "elsewhere")
+    mkdirSync(content)
+    mkdirSync(elsewhere)
+    symlinkSync(elsewhere, join(content, "rounds"))
+    expect(() => applyOps(content, [{ author: "a", op: { op: "comment", comment: { id: "c1", body: "x" } } }])).toThrow(/link/)
+    expect(readdirSync(elsewhere)).toEqual([])
+  })
+  it("roundFile checks where the path really lands", async () => {
+    const { mkdtempSync, mkdirSync, symlinkSync, writeFileSync, readFileSync } = await import("node:fs")
+    const { tmpdir } = await import("node:os")
+    const { join } = await import("node:path")
+    // @ts-expect-error plain ES modules shipped to adopters as-is
+    const { roundFile } = await import("../../scripts/lib/rounds-fs.mjs")
+    const root = mkdtempSync(join(tmpdir(), "stavy-n8-"))
+    const dir = join(root, "rounds")
+    mkdirSync(dir)
+    writeFileSync(join(root, "victim.json"), "keep")
+    symlinkSync(join(root, "victim.json"), join(dir, "2026-11-29-g.json"))
+    expect(() => roundFile(dir, "2026-11-29-g")).toThrow(/link/)
+    expect(readFileSync(join(root, "victim.json"), "utf8")).toBe("keep")
+  })
+})

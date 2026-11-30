@@ -1,7 +1,7 @@
 // Review rounds on disk (see rounds.mjs for the format). Used by the dev
 // plugin, stavy:address and migrate. Every write here is: read the rounds as
 // they are now, apply operations, write only the round files that changed.
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve, sep } from "node:path"
 import { execFileSync } from "node:child_process"
 import { ROUNDS_DIR, ROUNDS_INDEX, LEGACY_FILE, applyOp, asRound, legacyToRounds, localDate, mergeRounds, reservedRoundId, serializeRound } from "./rounds.mjs"
@@ -34,11 +34,27 @@ export function readRounds(contentDir) {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
-/** The file of a round, only ever inside `dir`: the id is checked, and so is where the path ends up. */
+const isLink = (p) => {
+  try {
+    return lstatSync(p).isSymbolicLink()
+  } catch {
+    return false
+  }
+}
+
+/** A rounds/ folder that is a symbolic link would turn every write into a write somewhere else. */
+function checkRoundsDir(dir) {
+  if (isLink(dir)) throw new Error(`refusing to write: ${ROUNDS_DIR}/ is a symbolic link`)
+}
+
+/** The file of a round, only ever inside `dir`: the id is checked, and so is where the path really ends up (no links). */
 export function roundFile(dir, id) {
   if (typeof id !== "string" || !/^[A-Za-z0-9._-]+$/.test(id) || reservedRoundId(id)) throw new Error(`refusing round id ${JSON.stringify(id)}`)
   const file = resolve(dir, `${id}.json`)
   if (!file.startsWith(resolve(dir) + sep)) throw new Error(`refusing to write outside ${ROUNDS_DIR}/: ${id}`)
+  checkRoundsDir(dir)
+  if (isLink(file)) throw new Error(`refusing to write through a symbolic link: ${id}`)
+  if (existsSync(dir) && existsSync(file) && !realpathSync(file).startsWith(realpathSync(dir) + sep)) throw new Error(`refusing to write outside ${ROUNDS_DIR}/: ${id}`)
   return file
 }
 
@@ -52,6 +68,7 @@ function writeAtomic(file, text) {
 export function writeIndex(contentDir) {
   const dir = join(contentDir, ROUNDS_DIR)
   if (!existsSync(dir)) return
+  checkRoundsDir(dir)
   const text = JSON.stringify({ rounds: roundFiles(dir) }, null, 2) + "\n"
   const file = join(dir, ROUNDS_INDEX)
   if (!existsSync(file) || readFileSync(file, "utf8") !== text) writeAtomic(file, text)
@@ -75,7 +92,9 @@ export function applyOps(contentDir, items, ctx = {}) {
     r.changed.forEach((id) => written.add(id))
   }
   if (written.size) {
+    checkRoundsDir(dir)
     mkdirSync(dir, { recursive: true })
+    checkRoundsDir(dir)
     for (const r of rounds) if (written.has(r.id)) writeAtomic(roundFile(dir, r.id), serializeRound(r))
     writeIndex(contentDir)
   }
