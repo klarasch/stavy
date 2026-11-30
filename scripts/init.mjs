@@ -32,6 +32,7 @@ import { dirname, relative, resolve, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import {
   apply,
+  assertNoLinks,
   changelogForUpdate,
   compareVersions,
   detectEdits,
@@ -213,6 +214,15 @@ if (edits.unknown.length && !force) {
 re-run with --force to take this release's copies. From then on ${LOCK} makes this check exact.`)
 }
 
+// The files init creates once (or appends to) are written with plain fs calls: none may be, or sit under, a link.
+// Checked before anything is written, in a dry run too.
+try {
+  assertNoLinks(target, ["public/stavy.json", "public/stavy-content/index.json", "public/stavy-content/boards/.gitkeep", "public/stavy-content/docs/.gitkeep", ".gitignore", "package.json"])
+} catch (e) {
+  if (!(e instanceof InstallRefused)) throw e
+  die(e.message)
+}
+
 let result
 try {
   result = apply({
@@ -315,6 +325,8 @@ const want = {
   "stavy:update": updateScript(initPath),
 }
 const added = Object.keys(want).filter((k) => !pkg.scripts[k])
+// A script the repo already has is never replaced; say so, with what Stavy would have written.
+const kept = Object.keys(want).filter((k) => k !== "stavy:update" && pkg.scripts[k] && pkg.scripts[k] !== want[k])
 for (const k of added) pkg.scripts[k] = want[k]
 // stavy:update follows the release you ran: an older one pointing at another
 // folder (say ../stavy-0.3.0) would keep updating from that stale copy.
@@ -327,6 +339,9 @@ if (added.length || repointed) {
   if (repointed) created.push(`stavy:update now runs ${initPath} (was ${oldUpdate})`)
   if (added.includes("stavy:scan") && basePath) created.push(`stavy:scan: detected base path ${basePath} in ${detectedBase.file} and added --app ${basePath}`)
 }
+for (const k of kept) say(`\n  kept your existing ${k} (it would have written: ${want[k]})`)
+if (kept.includes("stavy:scan") && basePath && !String(pkg.scripts["stavy:scan"]).includes("--app"))
+  say(`  ! ${detectedBase.file} sets base path ${basePath}, which is not used by your stavy:scan (it has no --app ${basePath}); scan may look at the wrong URL.`)
 if (detectedBase && !detectedBase.base)
   say(`\n! ${detectedBase.file} sets a base path Stavy can't use (it's computed, or has characters other than letters, digits . / _ -). If the app isn't served at /, add --app <base> to the stavy:scan script, e.g. --app /my-prototype.`)
 // Authored content lives next to the manifest: scaffolded once, never overwritten.
