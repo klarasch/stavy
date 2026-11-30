@@ -20,6 +20,7 @@ import { pathToFileURL } from "node:url"
 import { CONTENT_DIR, STATE_DIM, instanceKey, normalizeManifest, resolveDims } from "./lib/model.mjs"
 import { loadBoards, walkItems, defaultSnapshotsDir } from "./lib/collect.mjs"
 import { explorationWarnings } from "./lib/exploration.mjs"
+import { field } from "./lib/untrusted.mjs"
 
 // Core checking logic, importable so it can be unit tested without spawning a
 // process: takes the parsed manifest object and the directory it lives in
@@ -496,8 +497,8 @@ async function main() {
   // ---- report (the schema-not-checked warning, when present, is pushed
   // first in validate() so it prints as the very first line here — loud on
   // purpose, per README feedback item 4)
-  for (const w of warnings) console.log(`  warn  ${w}`)
-  for (const e of errors) console.log(`  ERROR ${e}`)
+  for (const w of warnings) console.log(`  warn  ${field(w, 500)}`)
+  for (const e of errors) console.log(`  ERROR ${field(e, 500)}`)
   console.log(`\n${fidelitySummary(m.pages)}`)
   console.log(
     `stavy: ${m.pages.length} pages · ${m.scenarios.length} scenarios · ${(m.notes ?? []).length} notes — ${errors.length} error(s), ${warnings.length} warning(s)${schemaChecked ? "" : " · SCHEMA NOT CHECKED"}`

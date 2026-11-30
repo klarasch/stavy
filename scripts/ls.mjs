@@ -14,7 +14,7 @@ import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { explorationGroups } from "./lib/exploration.mjs"
 import { findSnapshotsDir, readCheckpoints, readSnapshots, readyStatus } from "./lib/checkpoint.mjs"
-import { UNTRUSTED_HEADER, field } from "./lib/untrusted.mjs"
+import { UNTRUSTED_HEADER, field, safeJson } from "./lib/untrusted.mjs"
 import { STATE_DIM, instanceKey, normalizeManifest, resolveDims, statePath } from "./lib/model.mjs"
 
 /** The instances a screen shows: its pinned ones, or its default state when none are pinned. */
@@ -139,13 +139,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const id = rest[0]
   if (!id) {
     const rows = listPages(raw, readyMap(manifestPath, process.cwd()))
-    console.log(json ? JSON.stringify(rows, null, 2) : formatList(rows))
+    console.log(json ? safeJson(rows) : formatList(rows))
   } else {
     const d = showPage(raw, id)
     if (!d) {
       console.error(`stavy:ls: no screen "${field(id, 80)}". Screens: ${listPages(raw).map((r) => field(r.id, 80)).join(", ")}`)
       process.exit(1)
     }
-    console.log(json ? JSON.stringify(d, null, 2) : formatPage(d))
+    console.log(json ? safeJson(d) : formatPage(d))
   }
 }
