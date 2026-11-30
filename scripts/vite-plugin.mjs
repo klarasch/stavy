@@ -57,6 +57,15 @@ import { deleteContentFile, writeContentFile } from "./lib/content-fs.mjs"
 import { guardWrite, exposureWarning, hostAllowed, IMAGE_EXT, LIMITS } from "./lib/guard.mjs"
 import { applyOps, gitInfo, migrateLegacy, readRounds } from "./lib/rounds-fs.mjs"
 
+/** decodeURIComponent, or null for a malformed escape (`%`, `%E0%A4%A`) instead of a thrown URIError. */
+export function safeDecode(s) {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return null
+  }
+}
+
 const TYPES = {
   ".json": "application/json",
   ".md": "text/markdown; charset=utf-8",
@@ -125,10 +134,18 @@ export default function stavy(opts = {}) {
       req.on("end", () => ok(Buffer.concat(chunks)))
       req.on("error", fail)
     })
-  /** A path inside stavy-content, or null if it escapes it. */
+  /** A path inside stavy-content, or null if it escapes it (or is not a valid escaped path). */
   const contentPath = (rel) => {
-    const p = resolve(contentDir, decodeURIComponent(rel).replace(/^\/+/, ""))
+    const d = safeDecode(rel)
+    if (d === null) return null
+    const p = resolve(contentDir, d.replace(/^\/+/, ""))
     return p === contentDir || p.startsWith(contentDir + sep) ? p : null
+  }
+  /** Stream a file; a read error ends the response instead of reaching the process. */
+  const sendFile = (res, file) => {
+    const s = createReadStream(file)
+    s.on("error", () => res.destroy())
+    return s.pipe(res)
   }
 
   // One capture worker (a child process with its own Chromium) for the life of
@@ -342,7 +359,18 @@ export default function stavy(opts = {}) {
         if (a && typeof a === "object") serverUrl = `http://localhost:${a.port}${base}`
       })
 
+      // One try around everything: a thrown error (a malformed URL, a file that
+      // vanished) is a 400 for that request, never an unhandled rejection that
+      // stops the dev server.
       server.middlewares.use(async (req, res, next) => {
+        try {
+          await handle(req, res, next)
+        } catch {
+          if (res.headersSent) res.destroy()
+          else json(res, 400, { ok: false, error: "bad request" })
+        }
+      })
+      const handle = async (req, res, next) => {
         const url = new URL(req.url ?? "/", "http://x")
         const path = url.pathname
         const at = path.indexOf("/__stavy/")
@@ -354,7 +382,9 @@ export default function stavy(opts = {}) {
           if (req.method === "GET" && !extname(path)) {
             const base = (server.config.base ?? "/").replace(/\/$/, "")
             const rel = path.startsWith(base) ? path.slice(base.length) : path
-            const dir = join(resolve(cwd, "public"), decodeURIComponent(rel))
+            const decoded = safeDecode(rel)
+            if (decoded === null) return json(res, 400, { ok: false, error: "malformed URL" })
+            const dir = join(resolve(cwd, "public"), decoded)
             const index = join(dir, "index.html")
             if (dir.startsWith(resolve(cwd, "public") + sep) && existsSync(join(dir, "VERSION")) && existsSync(index)) {
               if (!path.endsWith("/")) {
@@ -370,12 +400,14 @@ export default function stavy(opts = {}) {
           // Snapshots kept outside public/ (the default, .stavy/snapshots) are served from here.
           if (!snapshotsServedByPublic) {
             const si = path.indexOf("/snapshots/")
-            const file = si !== -1 ? join(snapshotsDir, decodeURIComponent(path.slice(si + "/snapshots/".length))) : null
+            const rel = si !== -1 ? safeDecode(path.slice(si + "/snapshots/".length)) : null
+            if (si !== -1 && rel === null) return json(res, 400, { ok: false, error: "malformed URL" })
+            const file = rel !== null ? join(snapshotsDir, rel) : null
             if (file && file.startsWith(snapshotsDir + sep) && existsSync(file) && statSync(file).isFile()) {
               res.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream")
               res.setHeader("cache-control", "no-store")
               res.setHeader("x-content-type-options", "nosniff")
-              return createReadStream(file).pipe(res)
+              return sendFile(res, file)
             }
           }
           if (!servedByPublic) {
@@ -386,12 +418,13 @@ export default function stavy(opts = {}) {
               return res.end(readFileSync(manifestPath))
             }
             const ci = path.indexOf("/stavy-content/")
+            if (ci !== -1 && safeDecode(path.slice(ci)) === null) return json(res, 400, { ok: false, error: "malformed URL" })
             const file = ci !== -1 ? contentPath(path.slice(ci + "/stavy-content/".length)) : null
             if (file && file.startsWith(contentDir) && existsSync(file) && statSync(file).isFile()) {
               res.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream")
               res.setHeader("cache-control", "no-store")
               res.setHeader("x-content-type-options", "nosniff")
-              return createReadStream(file).pipe(res)
+              return sendFile(res, file)
             }
           }
           return next()
@@ -493,6 +526,7 @@ export default function stavy(opts = {}) {
             return json(res, 200, rows)
           }
           if (route.startsWith("content/")) {
+            if (safeDecode(route) === null) return json(res, 400, { ok: false, error: "malformed URL" })
             const file = contentPath(route.slice("content/".length))
             if (!file || file === contentDir) return json(res, 400, { ok: false, error: "path must be inside stavy-content/" })
             // Comments are only ever changed one operation at a time (POST /__stavy/rounds), never as a whole file.
@@ -515,7 +549,7 @@ export default function stavy(opts = {}) {
         } catch (e) {
           return json(res, 400, { ok: false, error: String(e?.message ?? e) })
         }
-      })
+      }
     },
   }
   return [main, sourceMapPlugin()]
