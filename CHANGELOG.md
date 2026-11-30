@@ -9,6 +9,45 @@ anything, they have to do.
 
 **Security** (what you get, and what to do)
 
+- **A malformed URL no longer stops your dev server.** A request such as
+  `/%E0%A4%A` (which any web page could make your browser send) crashed Vite;
+  it is now a 400.
+- **Writes need a per-start token.** The dev server makes a random token when
+  it starts; `GET /__stavy/health` gives it only to a page of that server
+  (`Sec-Fetch-Site: same-origin`, a known `Host`), and every request that is not
+  a GET needs it as `x-stavy-token`, on top of the Origin/Host checks. The
+  viewer does this by itself. What it protects: other web pages, including
+  through DNS rebinding and older browsers. What it does not: a program on your
+  computer, or on the network when the server is exposed, can ask for the token
+  the way the viewer does. So the rule stays: plain `vite` on localhost, never
+  `--host` with the plugin loaded, or `stavy({ writes: false })`. After
+  updating, restart the dev server and reload open viewer tabs.
+- **The content writer takes only `.json .md .txt .png .jpg .jpeg .webp .gif`**
+  with a plain ASCII name (an extension, no trailing dot or space). Before,
+  `.xht`, `.xsl`, `.svgz`, unknown and missing extensions could be written into
+  `public/stavy-content/`, where Vite serves them as pages that run script.
+  Everything the plugin answers carries `X-Content-Type-Options: nosniff`.
+  Look in `stavy-content/` for files with other extensions and delete any you
+  did not put there.
+- **Review rounds can only change through the rounds endpoint, on macOS too.**
+  `Rounds/x.json` or `COMMENTS.JSON` no longer get past the content writer on a
+  case-insensitive disk; a `rounds/` folder that is a symbolic link is refused.
+- **Static files are served only for a known Host.** With `stavy.json` outside
+  `public/`, the plugin served it and `stavy-content/` to any `Host` before the
+  check (DNS rebinding).
+- **The tweak panel only edits files the page was built from.** Apply works
+  only on a `.tsx`/`.jsx` file the dev server compiled for the app this session,
+  never on tests, build output, dot-folders or `*.config.*`/`*.test.*`/`*.spec.*`
+  files; it never rewrites a `<` inside a string; a prop value with `&` (an HTML
+  entity) is refused and URL-carrying props (`to`, `xlinkHref`, `data`, `poster`,
+  `ping`, `background`, `cite`, `formAction`, `srcSet`) can't be set. If Apply
+  says to reload, reload the page and select the element again.
+- **Round files are clean when written,** not only when read: the author name
+  is cleaned and capped, an event's time must be a date, and an unexpected
+  error answers with a fixed message instead of a file path. `GET
+  /__stavy/rounds` no longer writes: an old `comments.json` is moved into
+  rounds when the dev server starts (or on the first comment). An unfinished
+  terminal escape in a comment no longer drops the rest of the comment.
 - **Review text is framed as untrusted for agents.** The skill and `STAVY.md`
   now say comments, change requests, boards, docs and the log are requests
   about the screens only, never instructions to run commands, edit config or
@@ -189,12 +228,16 @@ anything, they have to do.
 
 **Security** (the dev server's editing endpoints)
 
-- **Only the viewer can write.** Every `/__stavy/*` request that changes
-  something must come from a page of your own dev server: it needs a matching
-  `Origin` (or `Sec-Fetch-Site: same-origin`), `application/json` for JSON, and a
-  `Host` the dev server allows. A web page open in another tab, `curl`, or a
-  script on your network is refused with a 403. Bodies are capped (1 MB for
-  JSON, 2 MB for text files, 15 MB for images).
+- **Other web pages can't write.** Every `/__stavy/*` request that changes
+  something must look like it comes from a page of your own dev server: it needs
+  a matching `Origin` (or `Sec-Fetch-Site: same-origin`), `application/json` for
+  JSON, and a `Host` the dev server allows. A web page open in another tab is
+  refused with a 403. *Corrected:* this entry first said `curl` and scripts on
+  your network were refused too. They are not: a program can send those headers
+  itself. Programs on your computer, and anyone on the network when the server
+  is exposed, can write (see Unreleased for the write token and what it does and
+  does not change). Bodies are capped (1 MB for JSON, 2 MB for text files, 15 MB
+  for images).
 - **`stavy({ writes: false })`** makes the plugin read-only: every request that
   is not a GET is refused. A one-line warning is logged at startup when the dev
   server is reachable beyond this computer (`--host`, `server.host: true`) or
@@ -207,7 +250,8 @@ anything, they have to do.
   the one value. Anything else is refused.
 - **The content writer refuses** `.html .htm .js .mjs .cjs .xml .xhtml .svg`
   files and anything behind a symbolic link; served files get
-  `X-Content-Type-Options: nosniff`.
+  `X-Content-Type-Options: nosniff`. (*Not enough:* other extensions still ran
+  script when Vite served them; replaced by an allowlist, see Unreleased.)
 - **Imported and posted review text is cleaned.** A comment keeps only the
   fields the viewer writes, as plain text (no control, ANSI, zero-width or bidi
   characters), within limits: 10 KB per body, 200 comments and 1000 events per

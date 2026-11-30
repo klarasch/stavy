@@ -1,16 +1,29 @@
 // Writing and deleting files under stavy-content/ for the dev plugin's
 // /__stavy/content/* route. The path was already checked as text; here it is
-// checked against the disk right before it is used: no extension a browser
-// would run (a file written here is served from the app's own origin), and no
+// checked against the disk right before it is used: only a data or raster-image
+// file name (a file written here is served from the app's own origin, by Vite
+// with its own type table, so anything else might be run as a page), and no
 // symlink in the way (a committed link must not turn a write into a write
 // somewhere else).
 import { existsSync, lstatSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs"
-import { dirname, extname, relative, resolve, isAbsolute } from "node:path"
+import { basename, dirname, extname, relative, resolve, isAbsolute } from "node:path"
 
-/** Files a browser would run or render as a document when it is opened from the dev server. */
-export const BLOCKED_EXT = new Set([".html", ".htm", ".js", ".mjs", ".cjs", ".xml", ".xhtml", ".svg"])
+/** The only kinds of file the viewer writes: data, text and raster images. Nothing a browser would run. */
+export const ALLOWED_EXT = new Set([".json", ".md", ".txt", ".png", ".jpg", ".jpeg", ".webp", ".gif"])
 
-export const blockedExt = (file) => BLOCKED_EXT.has(extname(file).toLowerCase())
+/**
+ * May a file with this name be written? Checked on the last path segment: plain
+ * printable ASCII, an allowed extension (required), no trailing dot or space
+ * (Windows drops them, `x.html.` would become `x.html`), no `..`.
+ */
+export function allowedName(file) {
+  const name = basename(String(file))
+  if (!name || name.length > 200) return false
+  if (!/^[\x20-\x7e]+$/.test(name)) return false // control, non-ASCII, look-alike letters
+  if (/[. ]$/.test(name) || name.includes("..") || /[\\/:*?"<>|]/.test(name)) return false
+  const ext = extname(name).toLowerCase()
+  return ext !== "" && ext !== name.toLowerCase() && ALLOWED_EXT.has(ext)
+}
 
 const inside = (root, p) => {
   const rel = relative(root, p)
@@ -24,12 +37,44 @@ function realAncestor(p) {
   return realpathSync(cur)
 }
 
+/** The real path with the case the disk stores (macOS and Windows disks ignore case: `Rounds/` is `rounds/`). */
+const realNative = (p) => {
+  try {
+    return realpathSync.native(p)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Is `file` the review rounds folder, inside it, or the old comments.json?
+ * Those are changed only one operation at a time (POST /__stavy/rounds).
+ * Compared as text without case, and by where the path really lands on disk
+ * (the nearest existing ancestor), so neither `Rounds/x.json` on a
+ * case-insensitive disk nor a link reaches them.
+ */
+export function isReviewPath(contentDir, file, roundsDir = "rounds", legacyFile = "comments.json") {
+  const base = resolve(contentDir)
+  const rel = relative(base, resolve(file)).split(/[\\/]/).join("/").toLowerCase()
+  const rd = roundsDir.toLowerCase()
+  if (rel === legacyFile.toLowerCase() || rel === rd || rel.startsWith(rd + "/")) return true
+  const realRounds = realNative(resolve(base, roundsDir))
+  const realLegacy = realNative(resolve(base, legacyFile))
+  let cur = resolve(file)
+  while (!existsSync(cur) && dirname(cur) !== cur) cur = dirname(cur)
+  const real = realNative(cur)
+  if (!real) return false
+  const fold = (x) => x.toLowerCase()
+  if (realLegacy && fold(real) === fold(realLegacy)) return true
+  if (realRounds && (fold(real) === fold(realRounds) || fold(real).startsWith(fold(realRounds) + "/") || fold(real).startsWith(fold(realRounds) + "\\"))) return true
+  return false
+}
+
 /**
  * Is `file` (already known to be lexically inside `contentDir`) safe to write or delete?
  * Returns an error message, or null.
  */
 export function contentRefusal(contentDir, file) {
-  if (blockedExt(file)) return `files of type ${extname(file).toLowerCase()} can not be written here`
   const base = resolve(contentDir)
   if (!inside(base, resolve(file))) return "path must be inside stavy-content/"
   const realBase = existsSync(base) ? realpathSync(base) : null
@@ -42,6 +87,7 @@ export function contentRefusal(contentDir, file) {
     if (isLink(file)) return "refusing to write through a symbolic link"
     if (realBase && !inside(realBase, realpathSync(file))) return "refusing to write outside stavy-content/"
   }
+  if (!allowedName(file)) return `this file can not be written here: only ${[...ALLOWED_EXT].join(" ")} files with a plain name`
   return null
 }
 

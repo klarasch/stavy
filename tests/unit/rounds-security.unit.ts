@@ -107,3 +107,54 @@ describe("rounds: a change request keeps only an edit the tweak endpoint would a
     expect(asRound(round({}, { change: { edit: { type: "class", remove: [], add: ["a"] }, element: "x" } })).comments[0].change).toBeUndefined()
   })
 })
+
+describe("N8: a rounds/ folder that is a link is never written through", () => {
+  it("refuses a symlinked rounds/ and writes nothing in its target", async () => {
+    const { mkdtempSync, mkdirSync, symlinkSync, readdirSync } = await import("node:fs")
+    const { tmpdir } = await import("node:os")
+    const { join } = await import("node:path")
+    // @ts-expect-error plain ES modules shipped to adopters as-is
+    const { applyOps } = await import("../../scripts/lib/rounds-fs.mjs")
+    const root = mkdtempSync(join(tmpdir(), "stavy-n8-"))
+    const content = join(root, "stavy-content")
+    const elsewhere = join(root, "elsewhere")
+    mkdirSync(content)
+    mkdirSync(elsewhere)
+    symlinkSync(elsewhere, join(content, "rounds"))
+    expect(() => applyOps(content, [{ author: "a", op: { op: "comment", comment: { id: "c1", body: "x" } } }])).toThrow(/link/)
+    expect(readdirSync(elsewhere)).toEqual([])
+  })
+  it("roundFile checks where the path really lands", async () => {
+    const { mkdtempSync, mkdirSync, symlinkSync, writeFileSync, readFileSync } = await import("node:fs")
+    const { tmpdir } = await import("node:os")
+    const { join } = await import("node:path")
+    // @ts-expect-error plain ES modules shipped to adopters as-is
+    const { roundFile } = await import("../../scripts/lib/rounds-fs.mjs")
+    const root = mkdtempSync(join(tmpdir(), "stavy-n8-"))
+    const dir = join(root, "rounds")
+    mkdirSync(dir)
+    writeFileSync(join(root, "victim.json"), "keep")
+    symlinkSync(join(root, "victim.json"), join(dir, "2026-11-29-g.json"))
+    expect(() => roundFile(dir, "2026-11-29-g")).toThrow(/link/)
+    expect(readFileSync(join(root, "victim.json"), "utf8")).toBe("keep")
+  })
+})
+
+describe("N13: small things in the round cleaner", () => {
+  it("an unterminated terminal sequence drops only itself, not the rest of the comment", async () => {
+    // @ts-expect-error plain ES modules shipped to adopters as-is
+    const { cleanText } = await import("../../scripts/lib/rounds.mjs")
+    expect(cleanText("visible \u001b]0;and the rest of the comment", 1000)).toContain("and the rest of the comment")
+    expect(cleanText("a \u001b[12;", 1000)).toBe("a 12;") // a CSI with no final byte
+    expect(cleanText("x\u001b]8;;http://e\u0007link\u001b]8;;\u0007 y", 1000)).toBe("xlink y") // terminated: removed whole
+    expect(cleanText("x\u001b[31mred\u001b[0m", 1000)).toBe("xred")
+  })
+  it("a change request's source may contain @ (scoped packages, aliases)", async () => {
+    // @ts-expect-error plain ES modules shipped to adopters as-is
+    const { asRound } = await import("../../scripts/lib/rounds.mjs")
+    const r = asRound({ id: "2026-01-01-a", author: "a", comments: [{ id: "c", body: "b", changeRequest: true, change: { source: "src/@ui/Button.tsx:12", edit: { type: "class", remove: ["a"], add: ["b"] } } }] })
+    expect(r.comments[0].change.source).toBe("src/@ui/Button.tsx:12")
+    const bad = asRound({ id: "2026-01-01-a", author: "a", comments: [{ id: "c", body: "b", changeRequest: true, change: { source: "src/＠ui/Button.tsx:12", edit: { type: "class", remove: ["a"], add: ["b"] } } }] })
+    expect(bad.comments[0].change?.source).toBeUndefined()
+  })
+})

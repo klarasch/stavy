@@ -15,6 +15,12 @@
 // component's inside is never mapped, only the place the app used it.
 //
 // Dev only: `apply: "serve"`. A built or published prototype carries none of it.
+//
+// It also keeps, per file, the places (line:col) an element was compiled at this
+// session: the tweak endpoint edits only those files, at only those places, so
+// it can not be pointed at a test, a config, a file the app never loaded, or
+// any other line of a file (scripts/lib/tweak-fs.mjs).
+import { realpathSync } from "node:fs"
 
 export const RUNTIME_ID = "virtual:stavy-jsx-dev-runtime"
 const RESOLVED = "\0" + RUNTIME_ID
@@ -97,8 +103,39 @@ export function correctLines(code, mappings) {
   return code.replace(SOURCE_OBJ, (_m, a, line, b, col) => `${a}${Number(line) - shift}${b}${col}`)
 }
 
-/** @returns {import("vite").Plugin} */
-export function sourceMapPlugin() {
+const SOURCE_POS = /fileName:\s*("(?:[^"\\\n]|\\.)*"),\s*lineNumber:\s*(\d+),\s*columnNumber:\s*(\d+)/g
+
+/** The source places in compiled code: Map<file, Set<"line:col">>. */
+export function sourcePositions(code) {
+  const out = new Map()
+  for (const m of code.matchAll(SOURCE_POS)) {
+    let file
+    try {
+      file = JSON.parse(m[1])
+    } catch {
+      continue
+    }
+    if (typeof file !== "string") continue
+    if (!out.has(file)) out.set(file, new Set())
+    out.get(file).add(`${m[2]}:${m[3]}`)
+  }
+  return out
+}
+
+const real = (f) => {
+  try {
+    return realpathSync(f)
+  } catch {
+    return f
+  }
+}
+
+/**
+ * @param {{ places?: Map<string, Set<string>> }} [opts]
+ *   places: filled with the real path of each compiled app file → the "line:col" of its elements
+ * @returns {import("vite").Plugin}
+ */
+export function sourceMapPlugin({ places } = {}) {
   return {
     name: "stavy-source-map",
     apply: "serve",
@@ -118,6 +155,16 @@ export function sourceMapPlugin() {
         if (map?.mappings) out = correctLines(out, map.mappings)
       } catch {
         /* keep the numbers as given */
+      }
+      if (places) {
+        // This module's places replace what an earlier compile of it said.
+        const self = real(id.split("?")[0])
+        places.set(self, new Set())
+        for (const [file, set] of sourcePositions(out)) {
+          const key = real(file)
+          if (key !== self && !places.has(key)) places.set(key, new Set())
+          set.forEach((p) => places.get(key).add(p))
+        }
       }
       return { code: out, map: null }
     },

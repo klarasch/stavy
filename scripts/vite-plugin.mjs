@@ -7,8 +7,10 @@
 //   export default defineConfig({ plugins: [react(), stavy()] })
 //
 // What it adds, all under /__stavy/:
-//   GET    /__stavy/health          { ok, writable, rev, scan, refreshing, sourceChangedAt }
-//                                   rev bumps on any content/manifest/snapshot change
+//   GET    /__stavy/health          { ok, writable, rev, scan, refreshing, sourceChangedAt, token? }
+//                                   rev bumps on any content/manifest/snapshot change; token
+//                                   (this start's write token) only for a same-origin page
+// Every request that is not a GET needs the guard (lib/guard.mjs) and that token as x-stavy-token.
 //   PUT    /__stavy/content/<path>  write a file under stavy-content/ (boards, docs, notes, comments, assets)
 //   DELETE /__stavy/content/<path>  remove one
 //   POST   /__stavy/scan            { keys?: string[], all?: boolean } → re-capture those states in the background
@@ -18,8 +20,8 @@
 //   PATCH  /__stavy/manifest        { path, value } → set ONE text field of stavy.json (titles, labels, notes;
 //                                   see scripts/lib/patch.mjs for the allowed paths). Read fresh, set, write
 //                                   back only the bytes of that value, so the diff is one line.
-//   GET    /__stavy/rounds          { rounds, bad } every review round (bad: files that could not be read) (stavy-content/rounds/*.json); an old
-//                                   comments.json is moved into rounds first
+//   GET    /__stavy/rounds          { rounds, bad } every review round (bad: files that could not be read) (stavy-content/rounds/*.json).
+//                                   Writes nothing: an old comments.json is moved into rounds at server start or on POST
 //   POST   /__stavy/rounds          { ops: [{ author, date, op }] } → apply comment / event / import operations
 //                                   to the rounds on disk (scripts/lib/rounds.mjs). The only way comments are
 //                                   written: content PUT/DELETE refuses rounds/ and comments.json.
@@ -53,9 +55,18 @@ import { FRAME_HOOK } from "./lib/gate.mjs"
 import { ROUNDS_DIR, LEGACY_FILE } from "./lib/rounds.mjs"
 import { createTweaker } from "./lib/tweak-fs.mjs"
 import { sourceMapPlugin } from "./lib/source-map.mjs"
-import { deleteContentFile, writeContentFile } from "./lib/content-fs.mjs"
-import { guardWrite, exposureWarning, hostAllowed, IMAGE_EXT, LIMITS } from "./lib/guard.mjs"
+import { deleteContentFile, isReviewPath, writeContentFile } from "./lib/content-fs.mjs"
+import { guardWrite, exposureWarning, hostAllowed, IMAGE_EXT, LIMITS, mayHaveToken, newToken, tokenMatches } from "./lib/guard.mjs"
 import { applyOps, gitInfo, migrateLegacy, readRounds } from "./lib/rounds-fs.mjs"
+
+/** decodeURIComponent, or null for a malformed escape (`%`, `%E0%A4%A`) instead of a thrown URIError. */
+export function safeDecode(s) {
+  try {
+    return decodeURIComponent(s)
+  } catch {
+    return null
+  }
+}
 
 const TYPES = {
   ".json": "application/json",
@@ -66,6 +77,7 @@ const TYPES = {
   ".webp": "image/webp",
   ".gif": "image/gif",
   ".svg": "image/svg+xml",
+  ".txt": "text/plain; charset=utf-8",
 }
 
 /**
@@ -95,7 +107,12 @@ export default function stavy(opts = {}) {
   const workerScript = join(dirname(scanScript), "capture-worker.mjs")
   const servedByPublic = dirname(manifestPath).startsWith(resolve(cwd, "public"))
 
-  const tweaker = createTweaker(cwd)
+  // Files and element places the dev server compiled this session: the only ones a tweak edits.
+  const places = new Map()
+  const tweaker = createTweaker(cwd, { places })
+  // The write token for this start of the dev server (see guard.mjs): given by
+  // GET /__stavy/health to the viewer's own page, required on every write.
+  const token = opts.writes === false ? null : newToken()
 
   let rev = Date.now()
   const bump = () => (rev = Date.now())
@@ -108,6 +125,7 @@ export default function stavy(opts = {}) {
     res.statusCode = code
     res.setHeader("content-type", "application/json")
     res.setHeader("cache-control", "no-store")
+    res.setHeader("x-content-type-options", "nosniff")
     res.end(JSON.stringify(body))
   }
   const readBody = (req, max = LIMITS.json) =>
@@ -125,10 +143,38 @@ export default function stavy(opts = {}) {
       req.on("end", () => ok(Buffer.concat(chunks)))
       req.on("error", fail)
     })
-  /** A path inside stavy-content, or null if it escapes it. */
+  /** A path inside stavy-content, or null if it escapes it (or is not a valid escaped path). */
   const contentPath = (rel) => {
-    const p = resolve(contentDir, decodeURIComponent(rel).replace(/^\/+/, ""))
+    const d = safeDecode(rel)
+    if (d === null) return null
+    const p = resolve(contentDir, d.replace(/^\/+/, ""))
     return p === contentDir || p.startsWith(contentDir + sep) ? p : null
+  }
+  /**
+   * What a caller is told when a request fails. Our own refusals say why; a
+   * system error (a file name too long, a folder that is a file) or anything
+   * else unexpected gets a fixed message, and the details go to the terminal,
+   * so no absolute path or internal text reaches the page.
+   */
+  const publicError = (e) => {
+    if (e instanceof SyntaxError) return "the request body is not valid JSON"
+    const msg = typeof e?.message === "string" ? e.message : ""
+    if (!(e instanceof Error) || e.code || !msg || msg.includes(cwd) || /^[A-Z]+:|\/(Users|home|private|var|tmp)\//.test(msg)) {
+      logger.warn?.(`[stavy] request failed: ${String(e?.stack ?? e)}`)
+      return "the dev server could not do that (details are in its terminal)"
+    }
+    return msg.slice(0, 300)
+  }
+  /** Stream a file; a read error ends the response instead of reaching the process. */
+  const sendFile = (res, file) => {
+    res.setHeader("content-type", TYPES[extname(file).toLowerCase()] ?? "application/octet-stream")
+    res.setHeader("cache-control", "no-store")
+    res.setHeader("x-content-type-options", "nosniff")
+    // Opened on its own (not as an <img> or a fetch), a file served here runs no script.
+    res.setHeader("content-security-policy", "sandbox")
+    const s = createReadStream(file)
+    s.on("error", () => res.destroy())
+    return s.pipe(res)
   }
 
   // One capture worker (a child process with its own Chromium) for the life of
@@ -267,7 +313,7 @@ export default function stavy(opts = {}) {
     if (Date.now() - git.at > 4000) git = { at: Date.now(), info: gitInfo(dirname(manifestPath)) }
     return git.info
   }
-  /** An old comments.json becomes rounds the first time anything asks for them. */
+  /** An old comments.json becomes rounds when the dev server starts, or at the first comment written (never on a read). */
   const migrateComments = () => {
     const r = migrateLegacy(contentDir)
     if (r?.ok) logger.info(`[stavy] moved ${r.comments} comment(s) from ${LEGACY_FILE} into ${r.rounds.length} round file(s) in stavy-content/${ROUNDS_DIR}/`)
@@ -309,9 +355,28 @@ export default function stavy(opts = {}) {
     server.watcher.on("unlink", changed)
   }
 
+  /**
+   * Why a /__stavy/* request may not go on, or null when it may: a foreign Host
+   * (any method), and for anything that is not a read the read-only switch, the
+   * guard (lib/guard.mjs) and this start's write token. → { status, body } | null
+   */
+  const refusal = (req, serverConfig, kind = "json") => {
+    if (!hostAllowed(req.headers.host, serverConfig))
+      return { status: 403, body: { ok: false, code: "host", error: `host "${String(req.headers.host).slice(0, 80)}" is not allowed (server.allowedHosts)` } }
+    if (req.method === "GET" || req.method === "HEAD") return null
+    if (opts.writes === false) return { status: 403, body: { ok: false, code: "read-only", error: "this Stavy dev server is read-only (writes: false)" } }
+    const denied = guardWrite(req, kind)
+    if (denied) return { status: denied.status, body: { ok: false, code: denied.code, reason: denied.error, error: denied.error } }
+    if (!tokenMatches(req, token)) return { status: 403, body: { ok: false, code: "token", reason: "missing or wrong x-stavy-token (reload the viewer)", error: "missing or wrong x-stavy-token (reload the viewer)" } }
+    return null
+  }
+
   const main = {
     name: "stavy",
     apply: "serve",
+    // For another dev plugin that adds its own /__stavy/* endpoint (this repo's
+    // demo config does): run the same checks, with the same token, before acting.
+    api: { refusal },
     // A one-line hook at the top of the app's <head>: inside a Stavy frame it
     // lets the viewer hold a tour step's spinner or toast from the first timer
     // (see lib/gate.mjs). Outside a frame it does nothing.
@@ -324,6 +389,11 @@ export default function stavy(opts = {}) {
       server.httpServer?.once("close", stopWorker)
       process.once("exit", stopWorker)
       if (auto) watchSource(server)
+      try {
+        migrateComments()
+      } catch (e) {
+        logger.warn(`[stavy] could not move ${LEGACY_FILE} into rounds: ${String(e?.message ?? e)}`)
+      }
       for (const dir of [contentDir, snapshotsDir, dirname(manifestPath)]) {
         try {
           if (existsSync(dir)) watch(dir, { recursive: dir !== dirname(manifestPath) }, (_e, f) => {
@@ -342,11 +412,26 @@ export default function stavy(opts = {}) {
         if (a && typeof a === "object") serverUrl = `http://localhost:${a.port}${base}`
       })
 
+      // One try around everything: a thrown error (a malformed URL, a file that
+      // vanished) is a 400 for that request, never an unhandled rejection that
+      // stops the dev server.
       server.middlewares.use(async (req, res, next) => {
+        try {
+          await handle(req, res, next)
+        } catch {
+          if (res.headersSent) res.destroy()
+          else json(res, 400, { ok: false, error: "bad request" })
+        }
+      })
+      const handle = async (req, res, next) => {
         const url = new URL(req.url ?? "/", "http://x")
         const path = url.pathname
         const at = path.indexOf("/__stavy/")
+        // Vite refuses an unknown Host (DNS rebinding) only after this middleware
+        // has run, so check it here first, before any file is served.
+        const hostOk = hostAllowed(req.headers.host, server.config.server)
         if (at === -1) {
+          if (!hostOk) return next() // not ours to serve: Vite answers it (and refuses the Host)
           // The viewer is a folder in public/ (public/stavy/index.html). Vite serves
           // folder indexes only for the app's own index, so /stavy and /stavy/ (and
           // any /stavy/?p=… deep link reloaded) would fall through to the app's
@@ -354,28 +439,31 @@ export default function stavy(opts = {}) {
           if (req.method === "GET" && !extname(path)) {
             const base = (server.config.base ?? "/").replace(/\/$/, "")
             const rel = path.startsWith(base) ? path.slice(base.length) : path
-            const dir = join(resolve(cwd, "public"), decodeURIComponent(rel))
+            const decoded = safeDecode(rel)
+            if (decoded === null) return json(res, 400, { ok: false, error: "malformed URL" })
+            const dir = join(resolve(cwd, "public"), decoded)
             const index = join(dir, "index.html")
             if (dir.startsWith(resolve(cwd, "public") + sep) && existsSync(join(dir, "VERSION")) && existsSync(index)) {
               if (!path.endsWith("/")) {
                 res.statusCode = 302
+                res.setHeader("x-content-type-options", "nosniff")
                 res.setHeader("location", `${path}/${url.search}`)
                 return res.end()
               }
               res.setHeader("content-type", "text/html; charset=utf-8")
               res.setHeader("cache-control", "no-store")
+              res.setHeader("x-content-type-options", "nosniff")
               return res.end(readFileSync(index))
             }
           }
           // Snapshots kept outside public/ (the default, .stavy/snapshots) are served from here.
           if (!snapshotsServedByPublic) {
             const si = path.indexOf("/snapshots/")
-            const file = si !== -1 ? join(snapshotsDir, decodeURIComponent(path.slice(si + "/snapshots/".length))) : null
+            const rel = si !== -1 ? safeDecode(path.slice(si + "/snapshots/".length)) : null
+            if (si !== -1 && rel === null) return json(res, 400, { ok: false, error: "malformed URL" })
+            const file = rel !== null ? join(snapshotsDir, rel) : null
             if (file && file.startsWith(snapshotsDir + sep) && existsSync(file) && statSync(file).isFile()) {
-              res.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream")
-              res.setHeader("cache-control", "no-store")
-              res.setHeader("x-content-type-options", "nosniff")
-              return createReadStream(file).pipe(res)
+              return sendFile(res, file)
             }
           }
           if (!servedByPublic) {
@@ -386,32 +474,24 @@ export default function stavy(opts = {}) {
               return res.end(readFileSync(manifestPath))
             }
             const ci = path.indexOf("/stavy-content/")
+            if (ci !== -1 && safeDecode(path.slice(ci)) === null) return json(res, 400, { ok: false, error: "malformed URL" })
             const file = ci !== -1 ? contentPath(path.slice(ci + "/stavy-content/".length)) : null
             if (file && file.startsWith(contentDir) && existsSync(file) && statSync(file).isFile()) {
-              res.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream")
-              res.setHeader("cache-control", "no-store")
-              res.setHeader("x-content-type-options", "nosniff")
-              return createReadStream(file).pipe(res)
+              return sendFile(res, file)
             }
           }
           return next()
         }
         const route = path.slice(at + "/__stavy/".length)
-        // This middleware runs before Vite's own Host check, so it makes it here.
-        if (!hostAllowed(req.headers.host, server.config.server))
-          return json(res, 403, { ok: false, code: "host", error: `host "${String(req.headers.host).slice(0, 80)}" is not allowed (server.allowedHosts)` })
-        // Anything that is not a read: refused when the plugin is read-only, and otherwise only from the viewer itself.
-        if (req.method !== "GET" && req.method !== "HEAD") {
-          if (opts.writes === false) return json(res, 403, { ok: false, code: "read-only", error: "this Stavy dev server is read-only (writes: false)" })
-          const denied = guardWrite(req, route.startsWith("content/") ? "content" : "json")
-          if (denied) return json(res, denied.status, { ok: false, code: denied.code, reason: denied.error, error: denied.error })
-        }
+        const refused = refusal(req, server.config.server, route.startsWith("content/") ? "content" : "json")
+        if (refused) return json(res, refused.status, refused.body)
         try {
           if (route === "health") {
             const r = refresher.status()
             return json(res, 200, {
               ok: true,
               writable: opts.writes !== false,
+              ...(token && mayHaveToken(req) ? { token } : {}),
               rev,
               user: gitUser(),
               ...gitNow(),
@@ -461,7 +541,6 @@ export default function stavy(opts = {}) {
               return json(res, 200, { ok: true, rounds: r.rounds, written: r.written })
             }
             if (req.method !== "GET") return json(res, 405, { ok: false })
-            migrateComments()
             const read = readRounds(contentDir)
             return json(res, 200, { ok: true, rounds: read.rounds, bad: read.bad, ...gitNow() })
           }
@@ -493,11 +572,11 @@ export default function stavy(opts = {}) {
             return json(res, 200, rows)
           }
           if (route.startsWith("content/")) {
+            if (safeDecode(route) === null) return json(res, 400, { ok: false, error: "malformed URL" })
             const file = contentPath(route.slice("content/".length))
             if (!file || file === contentDir) return json(res, 400, { ok: false, error: "path must be inside stavy-content/" })
             // Comments are only ever changed one operation at a time (POST /__stavy/rounds), never as a whole file.
-            const relPath = relative(contentDir, file).split(sep).join("/")
-            if (relPath === LEGACY_FILE || relPath === ROUNDS_DIR || relPath.startsWith(ROUNDS_DIR + "/"))
+            if (isReviewPath(contentDir, file, ROUNDS_DIR, LEGACY_FILE))
               return json(res, 400, { ok: false, error: "review rounds are written through /__stavy/rounds" })
             if (req.method === "DELETE") {
               deleteContentFile(contentDir, file)
@@ -513,10 +592,10 @@ export default function stavy(opts = {}) {
           }
           return json(res, 404, { ok: false })
         } catch (e) {
-          return json(res, 400, { ok: false, error: String(e?.message ?? e) })
+          return json(res, 400, { ok: false, error: publicError(e) })
         }
-      })
+      }
     },
   }
-  return [main, sourceMapPlugin()]
+  return [main, sourceMapPlugin({ places })]
 }
