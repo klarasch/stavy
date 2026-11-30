@@ -67,8 +67,11 @@ const PATTERNS = [
   ["bearer", /\bAuthorization["']?\s*[:=]\s*["']?Bearer\s+[\w.~+/-]{8,}/i],
   ["connection-string", /\b[a-z][a-z0-9+.-]{1,20}:\/\/[^\s:/@"'<>]+:[^\s@/"'<>]{3,}@[^\s"'<>]+/i],
   // A name that holds a secret, then a quoted value of 6+ characters without spaces, or an unquoted one with a digit
-  // (so `token:e.token` and `type:"password"` in a bundle pass).
-  ["secret", /\w*(?:password|passwd|secret|token|api[_-]?key)["']?\s*[:=]\s*(?:["'][^"'\s]{6,}["']|(?=[\w+/=-]*\d)[\w+/=-]{8,})/i],
+  // (so `token:e.token` and `type:"password"` in a bundle pass). The first group is the name; findings print it, never the value.
+  ["secret", /(\w*(?:password|passwd|secret|api[_-]?key))["']?\s*[:=]\s*(?:["'][^"'\s]{6,}["']|(?=[\w+/=-]*\d)[\w+/=-]{8,})/i],
+  // A bare `token` is also a design-token prop (token="primary-500", data-token, token: "--ps-accent"), so its value must look
+  // like a secret: 16+ characters of one run (no "-"-separated words), with a letter and a digit.
+  ["secret", /(\w*token)["']?\s*[:=]\s*(?:["'](?=[\w+/=.]*\d)(?=[\w+/=.]*[A-Za-z])[\w+/=.]{16,}["']|(?=[\w+/]*\d)(?=[\w+/]*[A-Za-z])[\w+/]{16,}(?![\w+/.=-]))/i],
   ["jwt", /\beyJ[\w-]{8,}\.[\w-]{8,}\.[\w-]*/],
   ["private-key", /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----/],
 ]
@@ -108,7 +111,7 @@ export function scanLeaks(dist, ctx = {}, allow = []) {
         if ((seen[rule] = (seen[rule] ?? 0) + 1) > 3) break
         const line = text.slice(0, hit.index).split("\n").length
         // Never print a secret in full: the first characters say what it was.
-        const shown = ["aws-key", "github-token", "jwt", "private-key", "token", "bearer", "connection-string", "secret"].includes(rule) ? hit[0].slice(0, 8) + "…" : hit[0]
+        const shown = rule === "secret" ? `${String(hit[1] ?? "").slice(0, 40)} = …` : ["aws-key", "github-token", "jwt", "private-key", "token", "bearer", "connection-string", "secret"].includes(rule) ? hit[0].slice(0, 8) + "…" : hit[0]
         findings.push({ file: f.path, rule, detail: `line ${line}: ${shown}` })
       }
     }
