@@ -45,7 +45,7 @@
 // It never rewrites stavy.json wholesale or touches app code: the only change
 // it makes to the screen registry is the single text field PATCH names, read
 // fresh from disk, so hand edits and agent edits can't collide.
-import { existsSync, readdirSync, readFileSync, statSync, watch, writeFileSync, createReadStream } from "node:fs"
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync, watch, writeFileSync, createReadStream } from "node:fs"
 import { dirname, extname, join, relative, resolve, sep } from "node:path"
 import { execFile, execFileSync, spawn } from "node:child_process"
 import { patchManifestText } from "./lib/patch.mjs"
@@ -109,7 +109,41 @@ export default function stavy(opts = {}) {
 
   // Files and element places the dev server compiled this session: the only ones a tweak edits.
   const places = new Map()
-  const tweaker = createTweaker(cwd, { places })
+  // The app's module graph, once the server exists: a compiled file counts only when another module imports it,
+  // or a page of the app (an .html file in the project root) loads it with <script src>. A file that was only
+  // fetched by its URL is compiled too, but nothing in the app refers to it.
+  let graphServer = null
+  const htmlEntries = () => {
+    const out = new Set()
+    const base = realpathSync(resolve(graphServer?.config?.root ?? cwd))
+    for (const name of readdirSync(base)) {
+      if (!/\.html?$/i.test(name)) continue
+      let text
+      try {
+        text = readFileSync(join(base, name), "utf8")
+      } catch {
+        continue
+      }
+      for (const m of text.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"'?#]+)/gi)) {
+        if (/^[a-z][a-z0-9+.-]*:|^\/\//i.test(m[1])) continue
+        try {
+          out.add(realpathSync(resolve(base, m[1].replace(/^\/+/, ""))))
+        } catch {
+          /* not a file */
+        }
+      }
+    }
+    return out
+  }
+  const inGraph = (real) => {
+    try {
+      for (const mod of graphServer?.moduleGraph?.getModulesByFile?.(real) ?? []) if (mod.importers?.size > 0) return true
+      return htmlEntries().has(real)
+    } catch {
+      return false // fail closed
+    }
+  }
+  const tweaker = createTweaker(cwd, { places, inGraph })
   // The write token for this start of the dev server (see guard.mjs): given by
   // GET /__stavy/health to the viewer's own page, required on every write.
   const token = opts.writes === false ? null : newToken()
@@ -385,6 +419,7 @@ export default function stavy(opts = {}) {
       handler: () => [{ tag: "script", children: FRAME_HOOK.replace(/^<script>|<\/script>$/g, ""), injectTo: "head-prepend" }],
     },
     configureServer(server) {
+      graphServer = server
       logger = server.config.logger ?? console
       server.httpServer?.once("close", stopWorker)
       process.once("exit", stopWorker)

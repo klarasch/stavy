@@ -18,6 +18,8 @@ export type Harness = {
   /** a request that looks as the viewer's own does (same-origin, with the token) */
   viewer: (method: string, path: string, body?: unknown, headers?: Record<string, string>) => Promise<{ status: number; headers: Record<string, string | string[] | undefined>; text: string; json: any }>
   token: () => Promise<string>
+  /** say that another module imports this file (what Vite's module graph knows once the app loads it) */
+  imported: (file: string) => void
 }
 
 export async function startPlugin(opts: Record<string, unknown> = {}, layout: "outside-public" | "public" = "outside-public", serverConfig: Record<string, unknown> = {}, before?: (contentDir: string) => void): Promise<Harness> {
@@ -31,7 +33,9 @@ export async function startPlugin(opts: Record<string, unknown> = {}, layout: "o
   let middleware: any
   let listeners: Record<string, Function[]> = {}
   const httpServer: any = { once: (e: string, f: Function) => ((listeners[e] ??= []).push(f)), address: () => ({ address: "127.0.0.1", port: 0 }) }
+  const graph = new Set<string>()
   const fake: any = {
+    moduleGraph: { getModulesByFile: (f: string) => (graph.has(f) ? new Set([{ importers: new Set(["importer"]) }]) : new Set([{ importers: new Set() }])) },
     config: { base: "/", server: serverConfig, logger: { warn() {}, info() {}, error() {} } },
     httpServer,
     watcher: { on() {} },
@@ -83,6 +87,7 @@ export async function startPlugin(opts: Record<string, unknown> = {}, layout: "o
     send,
     viewer,
     token,
+    imported: (file) => void graph.add(realpathSync(file)),
     transform: (code, id) => sm.transform.call({}, code, id),
     close: () => new Promise<void>((ok) => srv.close(() => ok())),
   }
