@@ -347,7 +347,6 @@ export class InstallRefused extends Error {}
  */
 export function assertNoLinks(target, rels) {
   const root = realpathSync(target)
-  const seen = new Set()
   for (const rel of rels) {
     let cur = target
     let linkHit = null
@@ -366,7 +365,7 @@ export function assertNoLinks(target, rels) {
     }
     if (linkHit) {
       const shown = posix(relative(target, linkHit))
-      if (!seen.has(shown)) throw new InstallRefused(`${shown} is a symbolic link, and Stavy will not write or delete through a link (it could leave this repo). Nothing was changed. Replace it with a real folder or file, then run again.`)
+      throw new InstallRefused(`${shown} is a symbolic link, and Stavy will not write or delete through a link (it could leave this repo). Nothing was changed. Replace it with a real folder or file, then run again.`)
     }
     let anc = join(target, rel)
     while (!existsSync(anc) && anc !== target && dirname(anc) !== anc) anc = dirname(anc)

@@ -620,7 +620,7 @@ export default function stavy(opts = {}) {
             }
             if (req.method !== "PUT" && req.method !== "POST") return json(res, 405, { ok: false })
             const body = await readBody(req, IMAGE_EXT.has(extname(file).toLowerCase()) ? LIMITS.image : LIMITS.text)
-            if (extname(file) === ".json") JSON.parse(body.toString()) // refuse malformed JSON
+            if (extname(file).toLowerCase() === ".json") JSON.parse(body.toString()) // refuse malformed JSON
             writeContentFile(contentDir, file, body)
             bump()
             return json(res, 200, { ok: true, path: relative(dirname(manifestPath), file) })

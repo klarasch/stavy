@@ -276,3 +276,13 @@ describe("N13: GET /__stavy/rounds writes nothing", () => {
     }
   })
 })
+
+describe("G7: the content writer's JSON check is not case-sensitive", () => {
+  it("refuses a non-JSON body for x.JSON and x.Json", async () => {
+    for (const name of ["x.JSON", "x.Json"]) {
+      const r = await h.viewer("PUT", `/__stavy/content/boards/${name}`, "not json")
+      expect(r.status, name).toBeGreaterThanOrEqual(400)
+      expect(existsSync(join(h.dir, "stavy-content/boards", name))).toBe(false)
+    }
+  })
+})
