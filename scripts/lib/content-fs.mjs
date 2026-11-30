@@ -37,6 +37,39 @@ function realAncestor(p) {
   return realpathSync(cur)
 }
 
+/** The real path with the case the disk stores (macOS and Windows disks ignore case: `Rounds/` is `rounds/`). */
+const realNative = (p) => {
+  try {
+    return realpathSync.native(p)
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Is `file` the review rounds folder, inside it, or the old comments.json?
+ * Those are changed only one operation at a time (POST /__stavy/rounds).
+ * Compared as text without case, and by where the path really lands on disk
+ * (the nearest existing ancestor), so neither `Rounds/x.json` on a
+ * case-insensitive disk nor a link reaches them.
+ */
+export function isReviewPath(contentDir, file, roundsDir = "rounds", legacyFile = "comments.json") {
+  const base = resolve(contentDir)
+  const rel = relative(base, resolve(file)).split(/[\\/]/).join("/").toLowerCase()
+  const rd = roundsDir.toLowerCase()
+  if (rel === legacyFile.toLowerCase() || rel === rd || rel.startsWith(rd + "/")) return true
+  const realRounds = realNative(resolve(base, roundsDir))
+  const realLegacy = realNative(resolve(base, legacyFile))
+  let cur = resolve(file)
+  while (!existsSync(cur) && dirname(cur) !== cur) cur = dirname(cur)
+  const real = realNative(cur)
+  if (!real) return false
+  const fold = (x) => x.toLowerCase()
+  if (realLegacy && fold(real) === fold(realLegacy)) return true
+  if (realRounds && (fold(real) === fold(realRounds) || fold(real).startsWith(fold(realRounds) + "/") || fold(real).startsWith(fold(realRounds) + "\\"))) return true
+  return false
+}
+
 /**
  * Is `file` (already known to be lexically inside `contentDir`) safe to write or delete?
  * Returns an error message, or null.

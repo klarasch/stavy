@@ -53,7 +53,7 @@ import { FRAME_HOOK } from "./lib/gate.mjs"
 import { ROUNDS_DIR, LEGACY_FILE } from "./lib/rounds.mjs"
 import { createTweaker } from "./lib/tweak-fs.mjs"
 import { sourceMapPlugin } from "./lib/source-map.mjs"
-import { deleteContentFile, writeContentFile } from "./lib/content-fs.mjs"
+import { deleteContentFile, isReviewPath, writeContentFile } from "./lib/content-fs.mjs"
 import { guardWrite, exposureWarning, hostAllowed, IMAGE_EXT, LIMITS } from "./lib/guard.mjs"
 import { applyOps, gitInfo, migrateLegacy, readRounds } from "./lib/rounds-fs.mjs"
 
@@ -536,8 +536,7 @@ export default function stavy(opts = {}) {
             const file = contentPath(route.slice("content/".length))
             if (!file || file === contentDir) return json(res, 400, { ok: false, error: "path must be inside stavy-content/" })
             // Comments are only ever changed one operation at a time (POST /__stavy/rounds), never as a whole file.
-            const relPath = relative(contentDir, file).split(sep).join("/")
-            if (relPath === LEGACY_FILE || relPath === ROUNDS_DIR || relPath.startsWith(ROUNDS_DIR + "/"))
+            if (isReviewPath(contentDir, file, ROUNDS_DIR, LEGACY_FILE))
               return json(res, 400, { ok: false, error: "review rounds are written through /__stavy/rounds" })
             if (req.method === "DELETE") {
               deleteContentFile(contentDir, file)
