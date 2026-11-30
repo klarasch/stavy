@@ -19,7 +19,7 @@
 //   .stavy/RULES.local.md   repo-specific rules, appended to STAVY.md
 import { createHash } from "node:crypto"
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs"
 import { dirname, isAbsolute, join, relative, sep } from "node:path"
 
 export const LOCK = ".stavy/lock.json"
@@ -302,6 +302,45 @@ export function detectEdits({ target, lock, want, dir, legacyShow, known }) {
   return { edited, unknown, exact: false }
 }
 
+/** Thrown when an install would write or delete through a link. Nothing has been changed when it is thrown. */
+export class InstallRefused extends Error {}
+
+/**
+ * A repo can hold a symlink where Stavy expects a folder (`public/stavy -> /somewhere`). Writing or deleting
+ * through it would leave the repo. Before anything is touched: no component of any path under `target` may be a
+ * link, and the nearest existing ancestor of each path must resolve inside the real `target`.
+ */
+export function assertNoLinks(target, rels) {
+  const root = realpathSync(target)
+  const seen = new Set()
+  for (const rel of rels) {
+    let cur = target
+    let linkHit = null
+    for (const part of rel.split("/")) {
+      cur = join(cur, part)
+      let st
+      try {
+        st = lstatSync(cur)
+      } catch {
+        break // does not exist yet: the nearest existing ancestor is checked below
+      }
+      if (st.isSymbolicLink()) {
+        linkHit = cur
+        break
+      }
+    }
+    if (linkHit) {
+      const shown = posix(relative(target, linkHit))
+      if (!seen.has(shown)) throw new InstallRefused(`${shown} is a symbolic link, and Stavy will not write or delete through a link (it could leave this repo). Nothing was changed. Replace it with a real folder or file, then run again.`)
+    }
+    let anc = join(target, rel)
+    while (!existsSync(anc) && anc !== target && dirname(anc) !== anc) anc = dirname(anc)
+    const real = realpathSync(anc)
+    const r = relative(root, real)
+    if (r === ".." || r.startsWith(".." + sep) || isAbsolute(r)) throw new InstallRefused(`${rel} resolves outside the repo (${posix(relative(target, anc))}). Nothing was changed.`)
+  }
+}
+
 function removeEmptyParents(target, rel) {
   let d = dirname(join(target, rel))
   const inside = (p) => {
@@ -334,6 +373,8 @@ export function apply({ target, lock, want, groups, edits, force = false, dryRun
   for (const rel of edited) if (want.has(rel)) skipped.add(rel)
   const frozen = Object.values(groups).filter((prefix) => [...skipped].some((p) => p.startsWith(prefix)))
   for (const prefix of frozen) for (const p of want.keys()) if (p.startsWith(prefix)) skipped.add(p)
+
+  assertNoLinks(target, [...[...want.keys()].filter((r) => !skipped.has(r)), ...Object.keys(lock?.files ?? {}).filter((r) => ownedPath(r, dirOf(groups))), LOCK])
 
   const written = []
   const pruned = []

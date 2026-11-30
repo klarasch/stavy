@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, readdirSync, writeFileSync } from "node:fs"
 import { createHash } from "node:crypto"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -319,6 +319,40 @@ describe("a hostile lock", () => {
     expect(existsSync(join(target, "scripts/stavy/old"))).toBe(false)
     expect(existsSync(join(target, "scripts/stavy"))).toBe(true)
     expect(existsSync(join(sibling, "empty"))).toBe(true)
+  })
+})
+
+describe("a symlink inside the repo (N11)", () => {
+  const sha = (t: string) => createHash("sha256").update(t).digest("hex")
+
+  it("an update through public/stavy -> outside touches nothing outside and says which path", () => {
+    const outside = join(tmp, "outside")
+    put(outside, "victim.txt", "precious")
+    mkdirSync(join(target, "public"), { recursive: true })
+    symlinkSync(outside, join(target, "public/stavy"))
+    put(target, ".stavy/lock.json", JSON.stringify({ dir: "stavy", files: { "public/stavy/victim.txt": sha("precious") } }))
+    expect(() => update()).toThrow(/public\/stavy.*symbolic link/)
+    expect(readFileSync(join(outside, "victim.txt"), "utf8")).toBe("precious")
+    expect(readdirSync(outside)).toEqual(["victim.txt"])
+    expect(existsSync(join(target, "STAVY.md"))).toBe(false)
+  })
+
+  it("a dry run refuses too, and a linked file component is refused", () => {
+    const outside = join(tmp, "outside2")
+    put(outside, "x", "x")
+    symlinkSync(outside, join(target, "scripts-link"))
+    mkdirSync(join(target, "scripts"), { recursive: true })
+    symlinkSync(outside, join(target, "scripts/stavy"))
+    expect(() => update({ dryRun: true })).toThrow(/scripts\/stavy/)
+    expect(readdirSync(outside)).toEqual(["x"])
+  })
+
+  it("a linked .stavy folder cannot be used to write the lock elsewhere", () => {
+    const outside = join(tmp, "outside3")
+    mkdirSync(outside)
+    symlinkSync(outside, join(target, ".stavy"))
+    expect(() => update()).toThrow(/\.stavy/)
+    expect(readdirSync(outside)).toEqual([])
   })
 })
 

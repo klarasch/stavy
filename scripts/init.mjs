@@ -38,6 +38,7 @@ import {
   git,
   gitShow,
   isPrerelease,
+  InstallRefused,
   LOCK,
   plan,
   readLock,
@@ -209,17 +210,23 @@ if (edits.unknown.length && !force) {
 re-run with --force to take this release's copies. From then on ${LOCK} makes this check exact.`)
 }
 
-const result = apply({
-  target,
-  lock,
-  want: p.files,
-  groups: p.groups,
-  edits,
-  force,
-  dryRun,
-  upstream,
-  meta: { dir, skill: p.skill },
-})
+let result
+try {
+  result = apply({
+    target,
+    lock,
+    want: p.files,
+    groups: p.groups,
+    edits,
+    force,
+    dryRun,
+    upstream,
+    meta: { dir, skill: p.skill },
+  })
+} catch (e) {
+  if (!(e instanceof InstallRefused)) throw e
+  die(e.message)
+}
 
 say(`\n${dryRun ? "Would change" : "Changed"}:`)
 const viewerPrefix = `public/${dir}/`
