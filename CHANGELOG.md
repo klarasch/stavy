@@ -107,6 +107,32 @@ anything, they have to do.
   any `viewer.inspect.module` / `viewer.comments.adapter.module`, which run as
   code in the viewer: check you wrote them. Checkpoints and scans ignore a
   snapshot index entry that isn't a plain `.webp`/`.png` file name.
+- **`stavy:tests` can no longer turn a manifest into code.** The generated Playwright
+  specs wrote scenario and step text into comments and string literals without
+  escaping, so a title with a line break (one the viewer's edit endpoint can set)
+  became code in the next `stavy:tests` run. Every string is now a JSON literal,
+  comments hold one cleaned line, a scenario whose id is not plain words is skipped
+  (non-zero exit, nothing written outside `--out`), and the viewer's edit endpoint
+  refuses a line break in a label or title. `stavy:tests` also now reads the manifest
+  path it is given (it failed in every installed repo). If you ran it on a manifest
+  you had not read, delete `tests/stavy/` and run it again after updating.
+- **Scripts print manifest text cleaned.** `stavy:validate`, `stavy:ls --json`
+  (control and bidi characters as `\uXXXX`) and `strings.mjs` no longer pass
+  escape sequences, bidi characters or injected lines through.
+- **The publish scan no longer stops on design-token props** (`token="primary-500"`,
+  `data-token`, `token: "--ps-accent"`). A `token` field is flagged only when its value
+  looks like a secret; findings name the field, never the value.
+- **A tweak edits only files the app really imports.** A `.tsx` fetched by its URL
+  (any web page can send that request) is compiled but is no longer editable unless
+  a module imports it or the page's HTML loads it.
+- **`init` refuses links under the files it creates once** (`public/stavy.json`,
+  `public/stavy-content/`, `.gitignore`, `package.json`), in a dry run too. It also
+  says when it kept your existing `stavy:scan` (and what it would have written), and
+  warns when a detected base path is then unused.
+- **Smaller:** the Host check accepts `[…]` only for an IPv6 address; `.JSON` content
+  files get the same JSON check as `.json`; a hard-linked file in `stavy-content/` is
+  not written through. The download steps now save into the folder next to your repo
+  (never into it) and show a `V=nightly` variant for testing.
 
 **What you get**
 

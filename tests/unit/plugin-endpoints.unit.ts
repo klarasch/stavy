@@ -150,8 +150,10 @@ describe("N7: the tweak endpoint edits only app files the dev server compiled, a
   const SRC = '<div className="gap-2">x</div>\n'
   const edit = { type: "class", remove: ["gap-2"], add: ["gap-4"] }
   /** what Vite's transform would see for this file: a jsxDEV call with its source position */
-  const compile = (rel: string, line = 1, col = 1) =>
-    h.transform(`import { jsxDEV } from "react/jsx-dev-runtime";\njsxDEV("div", {}, void 0, false, { fileName: ${JSON.stringify(join(h.dir, rel))}, lineNumber: ${line}, columnNumber: ${col} }, this)`, join(h.dir, rel))
+  const compile = (rel: string, line = 1, col = 1, imported = true) => {
+    if (imported) h.imported(join(h.dir, rel))
+    return h.transform(`import { jsxDEV } from "react/jsx-dev-runtime";\njsxDEV("div", {}, void 0, false, { fileName: ${JSON.stringify(join(h.dir, rel))}, lineNumber: ${line}, columnNumber: ${col} }, this)`, join(h.dir, rel))
+  }
   const put = (rel: string, text = SRC) => {
     mkdirSync(join(h.dir, rel, ".."), { recursive: true })
     writeFileSync(join(h.dir, rel), text)
@@ -173,6 +175,27 @@ describe("N7: the tweak endpoint edits only app files the dev server compiled, a
     const r = await tweak("plan", "src/never.tsx")
     expect(r.json).toMatchObject({ ok: false, code: "path" })
     expect(JSON.stringify(r.json)).not.toContain("gap-2")
+  })
+  it("G3: refuses a file that was compiled because its URL was requested but that no module imports", async () => {
+    put("src/zzdir/never-loaded.tsx")
+    compile("src/zzdir/never-loaded.tsx", 1, 1, false)
+    for (const op of ["plan", "apply"]) {
+      const r = await tweak(op, "src/zzdir/never-loaded.tsx")
+      expect(r.json, op).toMatchObject({ ok: false, code: "path" })
+      expect(r.json.before).toBeUndefined()
+    }
+    expect(readFileSync(join(h.dir, "src/zzdir/never-loaded.tsx"), "utf8")).toBe(SRC)
+    h.imported(join(h.dir, "src/zzdir/never-loaded.tsx"))
+    expect((await tweak("plan", "src/zzdir/never-loaded.tsx")).json).toMatchObject({ ok: true })
+  })
+  it("G3: an entry the app's HTML loads with <script src> qualifies; a name only in a comment or another folder does not", async () => {
+    put("src/main.tsx")
+    put("src/other.tsx")
+    writeFileSync(join(h.dir, "index.html"), '<html><body><script type="module" src="/src/main.tsx"></script></body></html>')
+    compile("src/main.tsx", 1, 1, false)
+    compile("src/other.tsx", 1, 1, false)
+    expect((await tweak("plan", "src/main.tsx")).json).toMatchObject({ ok: true })
+    expect((await tweak("plan", "src/other.tsx")).json).toMatchObject({ ok: false, code: "path" })
   })
   it("refuses a place in a compiled file that no element was compiled at (no read oracle)", async () => {
     put("src/app.tsx", 'const secret = "<b className=\\"k\\">"\n' + SRC)
@@ -250,6 +273,16 @@ describe("N13: GET /__stavy/rounds writes nothing", () => {
       expect(existsSync(join(s.dir, "stavy-content/rounds"))).toBe(true)
     } finally {
       await s.close()
+    }
+  })
+})
+
+describe("G7: the content writer's JSON check is not case-sensitive", () => {
+  it("refuses a non-JSON body for x.JSON and x.Json", async () => {
+    for (const name of ["x.JSON", "x.Json"]) {
+      const r = await h.viewer("PUT", `/__stavy/content/boards/${name}`, "not json")
+      expect(r.status, name).toBeGreaterThanOrEqual(400)
+      expect(existsSync(join(h.dir, "stavy-content/boards", name))).toBe(false)
     }
   })
 })

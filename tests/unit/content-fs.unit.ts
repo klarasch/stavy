@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, linkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 // @ts-expect-error plain ES modules shipped to adopters as-is
@@ -66,6 +66,14 @@ describe("content writer", () => {
     expect(readFileSync(join(outside, "target.json"), "utf8")).toBe("keep")
     expect(() => deleteContentFile(content, join(content, "link.json"))).toThrow(/symbolic link/)
     expect(existsSync(join(outside, "target.json"))).toBe(true)
+  })
+  it("refuses to write a hard link, and still lets one be deleted", () => {
+    writeFileSync(join(outside, "target.json"), "keep")
+    linkSync(join(outside, "target.json"), join(content, "hard.json"))
+    expect(() => writeContentFile(content, join(content, "hard.json"), "{}")).toThrow(/hard link/)
+    expect(readFileSync(join(outside, "target.json"), "utf8")).toBe("keep")
+    deleteContentFile(content, join(content, "hard.json"))
+    expect(readFileSync(join(outside, "target.json"), "utf8")).toBe("keep")
   })
   it("refuses a dangling symlink", () => {
     symlinkSync(join(outside, "nope.json"), join(content, "dangling.json"))

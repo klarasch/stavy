@@ -19,9 +19,11 @@ const NOT_APP_FILE = /\.(config|test|spec)\.[^/]*$/i
 
 /**
  * @param {string} root the project root
- * @param {{ places?: Map<string, Set<string>> }} [opts] the files and "line:col" places the dev server compiled (source-map.mjs); nothing else is edited
+ * @param {{ places?: Map<string, Set<string>>, inGraph?: (realPath: string) => boolean }} [opts] the files and "line:col" places the dev server compiled (source-map.mjs); nothing else is edited.
+ *   `inGraph` says whether the file is part of the app's module graph (something imports it): a file that was only
+ *   requested by URL is compiled too, but is not the app's. Without it, nothing is edited.
  */
-export function createTweaker(root, { places = new Map() } = {}) {
+export function createTweaker(root, { places = new Map(), inGraph = () => false } = {}) {
   const realRoot = realpathSync(resolve(root))
   /** @type {{ file: string, before: string, after: string, summary: string }[]} */
   const undo = []
@@ -39,6 +41,7 @@ export function createTweaker(root, { places = new Map() } = {}) {
       return { ok: false, code: "path", reason: "not the app's own file (tests, build output, configs and dot-folders are never edited)" }
     if (![".tsx", ".jsx"].includes(extname(real))) return { ok: false, code: "path", reason: "only .tsx and .jsx files are rewritten" }
     if (!places.has(real)) return { ok: false, code: "path", reason: "not a file this page was built from — reload the page" }
+    if (!inGraph(real)) return { ok: false, code: "path", reason: "not a file this app imports — reload the page" }
     return { ok: true, real, rel: rel.split(sep).join("/") }
   }
 

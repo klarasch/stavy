@@ -22,6 +22,13 @@ export const field = (s, max = 200) => {
   return t.length > max ? t.slice(0, max) + "…" : t
 }
 
+// Same set, but not tab/newline/return: those are the pretty-printer's layout (inside strings JSON already escapes them).
+const HIDDEN_NOT_LAYOUT = new RegExp("[" + [[0, 8], [0x0b, 0x0c], [0x0e, 0x1f], [0x7f, 0x9f], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2064], [0x2066, 0x2069], [0xfeff, 0xfeff]].map(([a, b]) => String.fromCharCode(a) + "-" + String.fromCharCode(b)).join("") + "]", "g")
+
+/** JSON for output an agent reads: valid JSON, with control, bidi, zero-width and separator characters written as \\uXXXX. */
+export const safeJson = (v, space = 2) =>
+  JSON.stringify(v, null, space).replace(HIDDEN_NOT_LAYOUT, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"))
+
 /** A JSON-quoted, cleaned, capped string: `"..."`. */
 export const quoted = (s, max = 2000) => {
   const t = clean(s)

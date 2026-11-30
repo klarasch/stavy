@@ -172,6 +172,24 @@ describe("N12: what the strip and the scan used to miss", () => {
       if (full && rule !== "localhost") expect(f.map((x: { detail: string }) => x.detail).join(" ")).not.toContain(full)
     })
 
+  it("does not flag design-token props, and real secret shapes in a token field still hit", () => {
+    for (const ok of ['<Box token="primary-500"/>', '<i data-token="spacing-4"/>', 'designToken="color-primary"', 'const a={token: "--ps-accent"}', "t.ProgressType=t.ProgressToken=t.createMessageConnection=t.NullLogger"])
+      {
+        put("a.js", ok)
+        expect(scanLeaks(dist, ctx), ok).toEqual([])
+      }
+    for (const bad of ['const a={token: "a1B2c3D4e5F6g7H8i9"}', "authToken=Zx9Yw8Vu7Ts6Rq5Po4Nm", 'csrfToken: "AbCd1234EfGh5678IjKl"']) {
+      put("a.js", bad)
+      const f = scanLeaks(dist, ctx)
+      expect(rules(f), bad).toContain("secret")
+      const detail = f.map((x: { detail: string }) => x.detail).join(" ")
+      expect(detail).toMatch(/token/i)
+      expect(detail).not.toMatch(/a1B2c3D4|Zx9Yw8|AbCd1234/)
+    }
+    put("a.js", 'const cfg = {password: "hunter2-long"}')
+    expect(scanLeaks(dist, ctx)[0].detail).toContain("password")
+  })
+
   it("does not flag ordinary minified UI code", () => {
     put("a.js", 'const a={type:"password",label:"Password",token:e.token,password:r.password,placeholder:"Enter your password",skeleton:"sk-circle"};x.secret=y')
     expect(scanLeaks(dist, ctx)).toEqual([])

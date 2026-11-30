@@ -57,7 +57,7 @@ describe("hostAllowed (Vite checks Host after this plugin's middleware has run)"
     for (const h of ["localhost:5173", "LOCALHOST", "127.0.0.1:5173", "[::1]:5173", "app.localhost:3000", "192.168.1.5:5173"]) expect(hostAllowed(h, {})).toBe(true)
   })
   it("refuses other names unless configured", () => {
-    for (const h of ["evil.example", "evil.example:5173", "localhost.evil.example", "", undefined]) expect(hostAllowed(h, {})).toBe(false)
+    for (const h of ["[evil.com]", "[x]evil.com", "[::1", "[::1]x", "[::1]:80:90", "[]", "999.1.1.1", "1.2.3.4.evil.com", "[::1]evil.com:5173", "evil.example", "evil.example:5173", "localhost.evil.example", "", undefined]) expect(hostAllowed(h, {})).toBe(false)
     expect(hostAllowed("dev.acme.test", { allowedHosts: ["dev.acme.test"] })).toBe(true)
     expect(hostAllowed("a.acme.test", { allowedHosts: [".acme.test"] })).toBe(true)
     expect(hostAllowed("acme.test.evil", { allowedHosts: [".acme.test"] })).toBe(false)

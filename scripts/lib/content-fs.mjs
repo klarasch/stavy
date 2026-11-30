@@ -107,6 +107,8 @@ export function writeContentFile(contentDir, file, body) {
   // mkdir may have followed a link that appeared a moment ago: look again right before the write.
   const again = contentRefusal(contentDir, file)
   if (again) throw new Error(again)
+  // A second name for the same file (a hard link) would write through to wherever the other name is.
+  if (existsSync(file) && lstatSync(file).nlink > 1) throw new Error("refusing to write a file that has more than one name (a hard link)")
   writeFileSync(file, body)
 }
 

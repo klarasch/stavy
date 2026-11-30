@@ -21,14 +21,20 @@ https://your-app/stavy.json  → the manifest
 ## Three lines to try it on something you already have
 
 ```bash
-V=v0.5.0   # a release tag from the Releases page, not "latest"
+# Run this in the folder that holds your repo, not inside the repo: the download must not land in it.
+V=v0.5.0   # the release you are installing: its tag from the Releases page, not "latest"
 curl -fLO https://github.com/klarasch/stavy/releases/download/$V/stavy.tgz
 curl -fLO https://github.com/klarasch/stavy/releases/download/$V/stavy.tgz.sha256
 shasum -a 256 -c stavy.tgz.sha256        # must print: stavy.tgz: OK
 mkdir stavy-x && tar -xzf stavy.tgz -C stavy-x --no-same-owner   # → stavy-x/stavy, no npm install
-node stavy-x/stavy/scripts/init.mjs ../my-prototype-repo
+node stavy-x/stavy/scripts/init.mjs my-prototype-repo
 # register a page's URL in public/stavy.json, run its dev server, open http://localhost:5173/stavy/
 ```
+
+**Testing a nightly?** A nightly is the newest unreleased build: not a release, replaced every night, for trying
+a change before it ships. Use the same lines with `V=nightly`. `shasum -a 256 -c` still checks the download
+against the `.sha256` next to it, and you still compare that hash with the one in the nightly's release notes on
+the Releases page. Don't use a nightly for real work.
 
 `init` drops the prebuilt viewer, a self-contained static folder, into
 `public/stavy/`. Run it again to update. Before using a download at work, read

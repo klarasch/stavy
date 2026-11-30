@@ -21,6 +21,7 @@
 // `stavy({ writes: false })` (exposureWarning says so at startup).
 
 import { randomBytes, timingSafeEqual } from "node:crypto"
+import { isIPv4, isIPv6 } from "node:net"
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"])
 
@@ -89,8 +90,6 @@ export function exposureWarning(serverConfig = {}, address = null) {
   return `Stavy: ${why}. Its editing endpoints are open to anyone who can reach this port; they can edit your files. Use only on a trusted network, or set stavy({ writes: false }).`
 }
 
-const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
-
 /**
  * Vite refuses requests whose Host header it does not know (the defence against
  * DNS rebinding), but a plugin's own middleware runs before that check, so the
@@ -101,9 +100,12 @@ const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/
 export function hostAllowed(hostHeader, serverConfig = {}) {
   if (serverConfig.allowedHosts === true) return true
   const h = String(hostHeader ?? "")
-  const name = (h.startsWith("[") ? h.slice(0, h.indexOf("]") + 1) : h.replace(/:\d+$/, "")).toLowerCase()
+  // A bracketed host is `[` + an IPv6 address + `]`, then maybe `:port`, and nothing else.
+  const br = h.startsWith("[") ? /^\[([^\]]*)\](?::\d+)?$/.exec(h) : null
+  if (h.startsWith("[")) return !!br && isIPv6(br[1])
+  const name = h.replace(/:\d+$/, "").toLowerCase()
   if (!name) return false
-  if (IPV4.test(name) || name.startsWith("[") || name === "localhost" || name.endsWith(".localhost")) return true
+  if (isIPv4(name) || name === "localhost" || name.endsWith(".localhost")) return true
   if (typeof serverConfig.host === "string" && name === serverConfig.host.toLowerCase()) return true
   const list = Array.isArray(serverConfig.allowedHosts) ? serverConfig.allowedHosts : []
   return list.some((a) => typeof a === "string" && (a.startsWith(".") ? name === a.slice(1).toLowerCase() || name.endsWith(a.toLowerCase()) : name === a.toLowerCase()))

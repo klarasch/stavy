@@ -100,7 +100,7 @@ describe("tweak on disk", () => {
 
   it("plans without writing, applies, and undoes", () => {
     const root = setup()
-    const t = createTweaker(root, { places: compiled(root) })
+    const t = createTweaker(root, { places: compiled(root), inGraph: () => true })
     const file = join(root, "src/a.tsx")
     expect(t.run(req(file), true)).toMatchObject({ ok: true, file: "src/a.tsx" })
     expect(readFileSync(file, "utf8")).toBe(src)
@@ -112,7 +112,7 @@ describe("tweak on disk", () => {
   })
   it("won't undo over an edit made since", () => {
     const root = setup()
-    const t = createTweaker(root, { places: compiled(root) })
+    const t = createTweaker(root, { places: compiled(root), inGraph: () => true })
     const file = join(root, "src/a.tsx")
     t.run(req(file), false)
     writeFileSync(file, readFileSync(file, "utf8") + "\n// mine")
