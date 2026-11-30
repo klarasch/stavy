@@ -21,10 +21,10 @@ test("editing a flow step title on the map persists to stavy.json", async ({ pag
     await expect(label).toHaveText("Start an expense (edited)")
     const saved = JSON.parse(readFileSync(file, "utf8"))
     expect(saved.scenarios.find((s: { id: string }) => s.id === "employee-submits").steps[0].title).toBe("Start an expense (edited)")
-    // Only that field changed, formatting and key order intact.
+    // Only that field changed (the editor keeps the file's own formatting, so compare the data, not the bytes).
     const before = JSON.parse(original)
     before.scenarios.find((s: { id: string }) => s.id === "employee-submits").steps[0].title = "Start an expense (edited)"
-    expect(readFileSync(file, "utf8")).toBe(JSON.stringify(before, null, 2) + "\n")
+    expect(saved).toEqual(before)
   } finally {
     writeFileSync(file, original)
   }

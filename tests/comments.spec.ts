@@ -278,7 +278,7 @@ test("a doc comment highlights its passage, and the panel takes you there from a
       }
     }
   })
-  await page.getByRole("button", { name: "Comment" }).click()
+  await page.getByRole("button", { name: "Comment", exact: true }).click()
   await post(page, "And who reimburses rejected ones?")
   await expect.poll(async () => (await readFile(request))?.comments.length).toBe(1)
   const saved = (await readFile(request))!.comments[0]
