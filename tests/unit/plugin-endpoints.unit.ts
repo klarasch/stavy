@@ -22,3 +22,17 @@ describe("N1: a malformed URL is a 400, never a crash", () => {
     expect((await h.send("GET", "/__stavy/health")).status).toBe(200)
   })
 })
+
+describe("N4: the Host check runs before any file is served", () => {
+  it("refuses a foreign Host for the manifest, content and rounds", async () => {
+    mkdirSync(join(h.dir, "stavy-content/rounds"), { recursive: true })
+    writeFileSync(join(h.dir, "stavy-content/rounds/index.json"), "{}")
+    // Our own files are not served; the request goes on to Vite, whose own Host check refuses it.
+    for (const p of ["/stavy.json", "/stavy-content/rounds/index.json", "/stavy-content/%"]) {
+      const r = await h.send("GET", p, { headers: { host: "evil.com" } })
+      expect(r.text).toBe("next")
+      expect((await h.send("GET", p)).status).not.toBe(404)
+    }
+    expect((await h.send("GET", "/__stavy/health", { headers: { host: "evil.com" } })).status).toBe(403)
+  })
+})

@@ -374,7 +374,11 @@ export default function stavy(opts = {}) {
         const url = new URL(req.url ?? "/", "http://x")
         const path = url.pathname
         const at = path.indexOf("/__stavy/")
+        // Vite refuses an unknown Host (DNS rebinding) only after this middleware
+        // has run, so check it here first, before any file is served.
+        const hostOk = hostAllowed(req.headers.host, server.config.server)
         if (at === -1) {
+          if (!hostOk) return next() // not ours to serve: Vite answers it (and refuses the Host)
           // The viewer is a folder in public/ (public/stavy/index.html). Vite serves
           // folder indexes only for the app's own index, so /stavy and /stavy/ (and
           // any /stavy/?p=… deep link reloaded) would fall through to the app's
@@ -430,8 +434,7 @@ export default function stavy(opts = {}) {
           return next()
         }
         const route = path.slice(at + "/__stavy/".length)
-        // This middleware runs before Vite's own Host check, so it makes it here.
-        if (!hostAllowed(req.headers.host, server.config.server))
+        if (!hostOk)
           return json(res, 403, { ok: false, code: "host", error: `host "${String(req.headers.host).slice(0, 80)}" is not allowed (server.allowedHosts)` })
         // Anything that is not a read: refused when the plugin is read-only, and otherwise only from the viewer itself.
         if (req.method !== "GET" && req.method !== "HEAD") {
