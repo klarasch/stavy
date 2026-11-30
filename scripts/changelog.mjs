@@ -7,6 +7,7 @@
 // Prints Markdown — paste into the PR description or let CI post it as a comment.
 import { execSync } from "node:child_process"
 import { readFileSync } from "node:fs"
+import { UNTRUSTED_HEADER, field } from "./lib/untrusted.mjs"
 
 const [baseArg, headArg] = process.argv.slice(2)
 function gitShow(ref) {
@@ -23,7 +24,7 @@ const headLabel = headArg && headArg !== "--working" ? headArg : "working tree"
 
 const lines = []
 const h = (s) => lines.push(`\n### ${s}`)
-const li = (s) => lines.push(`- ${s}`)
+const li = (s) => lines.push(`- ${field(s, 400)}`)
 const byId = (arr = []) => new Map(arr.map((x) => [x.id, x]))
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 const dimsStr = (d) => Object.entries(d ?? {}).map(([k, v]) => `${k}=${v}`).join(", ")
@@ -101,4 +102,4 @@ total += section("Boards", base.boards, head.boards, (a, b) => (a.source !== b.s
 
 const coverage = (m) => m.pages.reduce((n, p) => n + (p.instances?.length ?? 0), 0)
 const header = `## Stavy changes — ${baseLabel} → ${headLabel}\n\n${total === 0 ? "No manifest changes." : `${total} change(s). Pinned states: ${coverage(base)} → ${coverage(head)} · scenarios: ${base.scenarios.length} → ${head.scenarios.length} · pages: ${base.pages.length} → ${head.pages.length}`}`
-console.log([header, ...lines].join("\n"))
+console.log([header, ...(total === 0 ? [] : [`\n> ${UNTRUSTED_HEADER}`]), ...lines].join("\n"))

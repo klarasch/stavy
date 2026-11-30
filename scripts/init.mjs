@@ -38,7 +38,11 @@ import {
   git,
   gitShow,
   isPrerelease,
+  InstallRefused,
   LOCK,
+  detectBase,
+  initPathOf,
+  updateScript,
   plan,
   readLock,
   safeDir,
@@ -209,17 +213,23 @@ if (edits.unknown.length && !force) {
 re-run with --force to take this release's copies. From then on ${LOCK} makes this check exact.`)
 }
 
-const result = apply({
-  target,
-  lock,
-  want: p.files,
-  groups: p.groups,
-  edits,
-  force,
-  dryRun,
-  upstream,
-  meta: { dir, skill: p.skill },
-})
+let result
+try {
+  result = apply({
+    target,
+    lock,
+    want: p.files,
+    groups: p.groups,
+    edits,
+    force,
+    dryRun,
+    upstream,
+    meta: { dir, skill: p.skill },
+  })
+} catch (e) {
+  if (!(e instanceof InstallRefused)) throw e
+  die(e.message)
+}
 
 say(`\n${dryRun ? "Would change" : "Changed"}:`)
 const viewerPrefix = `public/${dir}/`
@@ -280,11 +290,10 @@ const detectBasePath = (dir) => {
     const p = join(dir, f)
     if (!existsSync(p)) continue
     const text = readFileSync(p, "utf8")
-    const m = text.match(/\bbase\s*:\s*["'](\/[^"']*)["']/) ?? text.match(/\bbasePath\s*:\s*["'](\/[^"']*)["']/)
-    if (m?.[1] && m[1] !== "/") return { base: m[1], file: f }
-    // A base computed in code (env var, a helper) can't be read here: say so
-    // rather than silently scanning the wrong URL.
-    if (/\bbase(Path)?\s*:/.test(text)) return { base: null, file: f }
+    // A base computed in code (env var, a helper) or with characters that don't belong in a shell word can't be
+    // used here: say so rather than silently scanning the wrong URL.
+    const d = detectBase(text)
+    if (d) return { ...d, file: f }
   }
   return null
 }
@@ -303,14 +312,13 @@ const want = {
   "stavy:pick": "node scripts/stavy/pick.mjs --manifest public/stavy.json",
   "stavy:checkpoint": "node scripts/stavy/checkpoint.mjs",
   "stavy:tests": "node scripts/stavy/gen-tests.mjs public/stavy.json --out tests/stavy",
-  "stavy:update": `node ${initPath} .`,
+  "stavy:update": updateScript(initPath),
 }
 const added = Object.keys(want).filter((k) => !pkg.scripts[k])
 for (const k of added) pkg.scripts[k] = want[k]
 // stavy:update follows the release you ran: an older one pointing at another
 // folder (say ../stavy-0.3.0) would keep updating from that stale copy.
-const updateRe = /^node (\S+\/scripts\/init\.mjs) \.$/
-const oldUpdate = pkg.scripts["stavy:update"]?.match(updateRe)?.[1]
+const oldUpdate = initPathOf(pkg.scripts["stavy:update"])
 const repointed = !added.includes("stavy:update") && oldUpdate && oldUpdate !== initPath
 if (repointed) pkg.scripts["stavy:update"] = want["stavy:update"]
 if (added.length || repointed) {
@@ -320,7 +328,7 @@ if (added.length || repointed) {
   if (added.includes("stavy:scan") && basePath) created.push(`stavy:scan: detected base path ${basePath} in ${detectedBase.file} and added --app ${basePath}`)
 }
 if (detectedBase && !detectedBase.base)
-  say(`\n! ${detectedBase.file} sets a base path Stavy can't read (it's computed). If the app isn't served at /, add --app <base> to the stavy:scan script, e.g. --app /my-prototype.`)
+  say(`\n! ${detectedBase.file} sets a base path Stavy can't use (it's computed, or has characters other than letters, digits . / _ -). If the app isn't served at /, add --app <base> to the stavy:scan script, e.g. --app /my-prototype.`)
 // Authored content lives next to the manifest: scaffolded once, never overwritten.
 const contentDir = join(dirname(manifestPath), "stavy-content")
 const contentRel = relative(target, contentDir).split("\\").join("/")

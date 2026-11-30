@@ -16,6 +16,12 @@ const ANSI = new RegExp(ESC + "(?:\\[[0-?]*[ -/]*[@-~]|\\][^" + BEL + ESC + "]*(
 /** Text with ANSI sequences, controls, zero-width and bidi characters removed and whitespace runs collapsed. */
 export const clean = (s) => String(s ?? "").replace(ANSI, " ").replace(HIDDEN, " ").replace(/\s+/g, " ").trim()
 
+/** Clean, then cap: for every manifest/state/label/note/url/group string a script prints in one line. */
+export const field = (s, max = 200) => {
+  const t = clean(s)
+  return t.length > max ? t.slice(0, max) + "…" : t
+}
+
 /** A JSON-quoted, cleaned, capped string: `"..."`. */
 export const quoted = (s, max = 2000) => {
   const t = clean(s)

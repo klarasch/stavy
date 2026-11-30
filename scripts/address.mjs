@@ -19,7 +19,7 @@ import { pathToFileURL } from "node:url"
 import { localDate, newId } from "./lib/rounds.mjs"
 import { applyOps, findContentDir, gitInfo, migrateLegacy, readRounds, readThreads } from "./lib/rounds-fs.mjs"
 import { appendLog } from "./log.mjs"
-import { UNTRUSTED_HEADER, commentLine } from "./lib/untrusted.mjs"
+import { UNTRUSTED_HEADER, commentLine, field } from "./lib/untrusted.mjs"
 
 const whereOf = (c) => c.doc ?? c.board ?? ([c.page, ...Object.values(c.dims ?? {})].filter(Boolean).join(" ") || "?")
 
@@ -58,7 +58,7 @@ export function address(contentDir, pairs, { author, commit, now = new Date() })
       continue
     }
     ops.push({ op: { op: "event", event: { id: newId(), thread: id, type: "status", status: "addressed", body: String(sentence).trim(), ...(commit ? { commit } : {}), at: now.toISOString() } } })
-    done.push({ id, sentence, where: (c.dims && Object.values(c.dims).join(", ")) || whereOf(c) })
+    done.push({ id, sentence, where: (c.dims && Object.values(c.dims).map((v) => field(v, 60)).join(", ")) || field(whereOf(c), 120) })
   }
   if (ops.length) applyOps(contentDir, ops, { author, commit, date: localDate(now) })
   for (const d of done) appendLog(contentDir, { what: d.sentence, why: `review comment ${d.id}`, states: d.where, commit, now })

@@ -17,6 +17,7 @@
 //
 // Run `stavy:scan` first: it compares what the last scan captured. No model is called.
 import { pathToFileURL } from "node:url"
+import { field } from "./lib/untrusted.mjs"
 import { findContentDir } from "./lib/rounds-fs.mjs"
 import { CheckpointError, compareNow, findSnapshotsDir, makeCheckpoint, markReady, summary } from "./lib/checkpoint.mjs"
 
@@ -41,7 +42,7 @@ export function run(argv, cwd = process.cwd()) {
     const [name, ...screens] = values(argv, "--mark-ready")
     if (!name || !screens.length) throw new CheckpointError("usage: stavy:checkpoint --mark-ready <name> <screen>...")
     const c = markReady({ contentDir, name, screens })
-    return `Ready in ${name}: ${c.ready.join(", ")}`
+    return `Ready in ${field(name, 80)}: ${c.ready.map((s) => field(s, 80)).join(", ")}`
   }
   if (argv.includes("--print")) {
     const since = one(argv, "--since")
@@ -54,8 +55,8 @@ export function run(argv, cwd = process.cwd()) {
   const j = r.json
   out.push(`Checkpoint ${name} at ${j.commit.slice(0, 7)}${r.dirty ? " (uncommitted changes are not in the tag)" : ""}, tagged ${r.tag}.`)
   out.push(`  ${j.changed.length} changed, ${j.new.length} new, ${j.removed.length} removed, ${j.same.length} same${j.since ? ` since ${j.since}` : " (first checkpoint)"}; ${r.kept} picture${r.kept === 1 ? "" : "s"} kept; ${r.log} log line${r.log === 1 ? "" : "s"}.`)
-  if (j.ready.length) out.push(`  ready for dev: ${j.ready.join(", ")}`)
-  if (r.missing.length) out.push(`  ! no picture file for: ${r.missing.join(", ")}`)
+  if (j.ready.length) out.push(`  ready for dev: ${j.ready.map((s) => field(s, 80)).join(", ")}`)
+  if (r.missing.length) out.push(`  ! no picture file for: ${r.missing.map((s) => field(s, 120)).join(", ")}`)
   out.push(`Draft note: ${contentDir}/${r.files[0]}`, "Edit it (what changed, why, open questions), then commit it. The script will not write it again.")
   return out.join("\n")
 }

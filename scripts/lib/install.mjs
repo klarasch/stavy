@@ -19,7 +19,7 @@
 //   .stavy/RULES.local.md   repo-specific rules, appended to STAVY.md
 import { createHash } from "node:crypto"
 import { execFileSync } from "node:child_process"
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, rmdirSync, statSync, writeFileSync } from "node:fs"
 import { dirname, isAbsolute, join, relative, sep } from "node:path"
 
 export const LOCK = ".stavy/lock.json"
@@ -42,6 +42,33 @@ export function walk(root) {
   }
   if (existsSync(root)) go(root)
   return out.sort()
+}
+
+/* ---------------- text that goes into package.json scripts ---------------- */
+
+/** A Vite/Next base path Stavy will put in an npm script: a leading slash, then word characters, dots, slashes, dashes. */
+export const SAFE_BASE = /^\/[\w./-]*$/
+
+/**
+ * The base path set in a Vite or Next config's text: { base } for a plain one, { base: null } when there is one Stavy
+ * will not use (computed in code, or with characters that would break or change a shell command), null when none.
+ */
+export function detectBase(text) {
+  const m = text.match(/\bbase\s*:\s*["'](\/[^"']*)["']/) ?? text.match(/\bbasePath\s*:\s*["'](\/[^"']*)["']/)
+  if (m?.[1] === "/") return null
+  if (m?.[1]) return SAFE_BASE.test(m[1]) ? { base: m[1] } : { base: null }
+  if (/\bbase(Path)?\s*:/.test(text)) return { base: null }
+  return null
+}
+
+/** One shell word: as is when plain, else double-quoted with the characters a shell would read escaped. */
+export const quoteArg = (s) => (/^[\w./@:+-]+$/.test(s) ? s : `"${s.replace(/[\\"$`]/g, "\\$&")}"`)
+
+/** The npm script that runs this init, and the init path out of one of ours (the reverse of the first). */
+export const updateScript = (initPath) => `node ${quoteArg(initPath)} .`
+export function initPathOf(script) {
+  const m = typeof script === "string" ? script.match(/^node (?:"((?:[^"\\]|\\.)+)"|(\S+\/scripts\/init\.mjs)) \.$/) : null
+  return m ? (m[1] !== undefined ? m[1].replace(/\\(.)/g, "$1") : m[2]) : undefined
 }
 
 /* ---------------- composition ---------------- */
@@ -206,7 +233,7 @@ export const safeDir = (d) => typeof d === "string" && SAFE_DIR.test(d) && d !==
  * and under a prefix Stavy owns. A lock is repo content, so a hostile one must
  * not be able to make an update delete or overwrite anything else.
  */
-export function ownedPath(rel, dir = "stavy") {
+export function ownedPath(rel, dir = "stavy", skill = "stavy") {
   if (typeof rel !== "string" || !rel || rel.includes("\0") || isAbsolute(rel) || /^[A-Za-z]:/.test(rel)) return false
   const parts = rel.split(/[\\/]/)
   if (parts.some((p) => p === ".." || p === "." || p === "")) return false
@@ -215,13 +242,16 @@ export function ownedPath(rel, dir = "stavy") {
   if (a === "docs" && parts.length === 2 && /^STAVY-[\w.-]+$/.test(b)) return true
   if (a === "public" && b === dir && parts.length > 2) return true
   if (a === "scripts" && b === "stavy" && parts.length > 2) return true
-  if (a === ".claude" && b === "skills" && /^[a-z0-9][a-z0-9-]*$/.test(c ?? "") && parts.length > 3) return true
-  if (a === ".stavy" && parts.length > 1) return true
+  // Only the skill this repo uses (its name comes from .stavy/SKILL.local.md, not from the lock; `skill` may list a
+  // renamed one's earlier name, see readLock), never another skill's files.
+  if (a === ".claude" && b === "skills" && (skill === "*" ? /^[a-z0-9][a-z0-9-]*$/.test(c ?? "") : [skill].flat().includes(c)) && parts.length > 3) return true
+  // The local layer (*.local.md) is the repo's own: never owned, never pruned.
+  if (a === ".stavy" && parts.length > 1 && !/\.local\.md$/i.test(rel)) return true
   return false
 }
 
 /** A lock with unsafe `dir` and `files` entries dropped; what was dropped is in `rejected` (for a warning). */
-export function sanitizeLock(lock) {
+export function sanitizeLock(lock, skill = "stavy") {
   if (!lock || typeof lock !== "object") return lock
   const rejected = []
   let dir = lock.dir
@@ -232,7 +262,7 @@ export function sanitizeLock(lock) {
   const files = {}
   const entries = lock.files && typeof lock.files === "object" && !Array.isArray(lock.files) ? Object.entries(lock.files) : []
   for (const [rel, hash] of entries) {
-    if (ownedPath(rel, dir ?? "stavy") && typeof hash === "string") files[rel] = hash
+    if (ownedPath(rel, dir ?? "stavy", skill) && typeof hash === "string") files[rel] = hash
     else rejected.push(`file ${JSON.stringify(rel)}`)
   }
   return { ...lock, ...(dir === undefined ? { dir: undefined } : {}), files, rejected }
@@ -242,7 +272,12 @@ export function readLock(target) {
   const p = join(target, LOCK)
   if (!existsSync(p)) return null
   try {
-    return sanitizeLock(JSON.parse(readFileSync(p, "utf8")))
+    const lock = JSON.parse(readFileSync(p, "utf8"))
+    const current = skillName(existsSync(join(target, SKILL_LOCAL)) ? readFileSync(join(target, SKILL_LOCAL), "utf8") : null)
+    // After a rename the earlier skill folder is still Stavy's to prune, but only when its SKILL.md says Stavy generated it.
+    const earlier = typeof lock?.skill === "string" && lock.skill !== current && /^[a-z0-9][a-z0-9-]*$/.test(lock.skill) ? lock.skill : null
+    const generated = earlier && existsSync(join(target, `.claude/skills/${earlier}/SKILL.md`)) && readFileSync(join(target, `.claude/skills/${earlier}/SKILL.md`), "utf8").includes("Generated by Stavy's init")
+    return sanitizeLock(lock, generated ? [current, earlier] : current)
   } catch {
     throw new Error(`${LOCK} is not valid JSON — restore it from git before updating.`)
   }
@@ -302,6 +337,45 @@ export function detectEdits({ target, lock, want, dir, legacyShow, known }) {
   return { edited, unknown, exact: false }
 }
 
+/** Thrown when an install would write or delete through a link. Nothing has been changed when it is thrown. */
+export class InstallRefused extends Error {}
+
+/**
+ * A repo can hold a symlink where Stavy expects a folder (`public/stavy -> /somewhere`). Writing or deleting
+ * through it would leave the repo. Before anything is touched: no component of any path under `target` may be a
+ * link, and the nearest existing ancestor of each path must resolve inside the real `target`.
+ */
+export function assertNoLinks(target, rels) {
+  const root = realpathSync(target)
+  const seen = new Set()
+  for (const rel of rels) {
+    let cur = target
+    let linkHit = null
+    for (const part of rel.split("/")) {
+      cur = join(cur, part)
+      let st
+      try {
+        st = lstatSync(cur)
+      } catch {
+        break // does not exist yet: the nearest existing ancestor is checked below
+      }
+      if (st.isSymbolicLink()) {
+        linkHit = cur
+        break
+      }
+    }
+    if (linkHit) {
+      const shown = posix(relative(target, linkHit))
+      if (!seen.has(shown)) throw new InstallRefused(`${shown} is a symbolic link, and Stavy will not write or delete through a link (it could leave this repo). Nothing was changed. Replace it with a real folder or file, then run again.`)
+    }
+    let anc = join(target, rel)
+    while (!existsSync(anc) && anc !== target && dirname(anc) !== anc) anc = dirname(anc)
+    const real = realpathSync(anc)
+    const r = relative(root, real)
+    if (r === ".." || r.startsWith(".." + sep) || isAbsolute(r)) throw new InstallRefused(`${rel} resolves outside the repo (${posix(relative(target, anc))}). Nothing was changed.`)
+  }
+}
+
 function removeEmptyParents(target, rel) {
   let d = dirname(join(target, rel))
   const inside = (p) => {
@@ -335,6 +409,8 @@ export function apply({ target, lock, want, groups, edits, force = false, dryRun
   const frozen = Object.values(groups).filter((prefix) => [...skipped].some((p) => p.startsWith(prefix)))
   for (const prefix of frozen) for (const p of want.keys()) if (p.startsWith(prefix)) skipped.add(p)
 
+  assertNoLinks(target, [...[...want.keys()].filter((r) => !skipped.has(r)), ...Object.keys(lock?.files ?? {}).filter((r) => ownedPath(r, dirOf(groups), "*")), LOCK])
+
   const written = []
   const pruned = []
   const kept = []
@@ -356,7 +432,7 @@ export function apply({ target, lock, want, groups, edits, force = false, dryRun
   }
   for (const rel of Object.keys(lock?.files ?? {})) {
     if (want.has(rel)) continue
-    if (!ownedPath(rel, dirOf(groups))) continue // never reached for a sanitised lock; belt and braces
+    if (!ownedPath(rel, dirOf(groups), "*")) continue // never reached for a sanitised lock (readLock already narrowed the skill name); belt and braces
     const p = join(target, rel)
     if (!existsSync(p)) continue
     if (edited.has(rel) || frozen.some((prefix) => rel.startsWith(prefix))) {

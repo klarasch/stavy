@@ -17,22 +17,25 @@
 //   --base        path the app is served under, as in the build's base (default: /)
 //   --port        local port for the capture (default: 4179)
 //   --skip-build  capture against an existing build
-//   --include-reviews  keep rounds/, log/ and changes/*.md in stavy-content/ (by default they are removed
-//                 from the build: they hold names, commit ids, comment URLs and the agent's notes)
+//   --include-reviews  keep rounds/, log/, comments.json and changes/*.md in stavy-content/ (by default they are
+//                 removed from the build, right after it is made and before anything is served: they hold
+//                 names, commit ids, comment URLs and the agent's notes)
+//   --strip-changes  also remove changes/*.json, the checkpoint pictures (changes/<name>/) and build.json
+//                 (commit, tag, hashes, branch name). They stay by default: the viewer's "what changed" needs them.
 //   --dry-run     build nothing: list what the build output would contain, what would be removed
 //                 and what the leak scan finds
 //   --allow <rule>  let a leak-scan rule pass (repeatable): git-name git-email homedir cwd localhost
-//                 private-ip aws-key github-token jwt private-key extension symlink
+//                 private-ip aws-key github-token jwt private-key token bearer connection-string secret
+//                 sourcemap extension symlink
 //   --from-cache  don't capture: copy the local snapshot cache (.stavy/snapshots) into the
 //                 build. Fast and needs no browser; the pictures are as fresh as your last scan.
 // Any other flags go to scan (e.g. --workers 6, --strict).
-import { createServer } from "node:http"
-import { createReadStream, existsSync, statSync, cpSync, rmSync, mkdirSync, writeFileSync } from "node:fs"
-import { extname, join, resolve, sep, dirname } from "node:path"
+import { existsSync, cpSync, rmSync, mkdirSync, writeFileSync } from "node:fs"
+import { join, resolve, dirname } from "node:path"
 import { spawnSync, spawn, execFileSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { homedir } from "node:os"
-import { RULES, dirSize, kb, listTree, scanLeaks, stripReviews, summariseTree } from "./lib/publish-check.mjs"
+import { RULES, createDistServer, dirSize, kb, listenLocal, listTree, scanLeaks, scanWarnings, stripReviews, summariseTree } from "./lib/publish-check.mjs"
 
 const argv = process.argv.slice(2)
 const OWN = new Set(["--build", "--dist", "--base", "--port", "--allow"])
@@ -47,9 +50,10 @@ const port = Number(opt("--port", 4179))
 const skipBuild = argv.includes("--skip-build")
 const fromCache = argv.includes("--from-cache")
 const includeReviews = argv.includes("--include-reviews")
+const stripChanges = argv.includes("--strip-changes")
 const dryRun = argv.includes("--dry-run")
 const allow = argv.flatMap((a, i) => (a === "--allow" && argv[i + 1] ? [argv[i + 1]] : []))
-const passThrough = argv.filter((a, i) => !OWN.has(a) && !OWN.has(argv[i - 1]) && !["--skip-build", "--from-cache", "--include-reviews", "--dry-run"].includes(a))
+const passThrough = argv.filter((a, i) => !OWN.has(a) && !OWN.has(argv[i - 1]) && !["--skip-build", "--from-cache", "--include-reviews", "--strip-changes", "--dry-run"].includes(a))
 
 const say = (s) => console.log(`publish: ${s}`)
 
@@ -68,15 +72,22 @@ const gitOut = (...args) => {
   }
 }
 
-/** Remove review history from the build (unless asked to keep it) and scan it; exits non-zero on a leak. */
-function checkBuild({ dry }) {
-  const { removed, kept } = stripReviews(dist, { include: includeReviews, dryRun: dry })
+/** Remove review history from the build (unless asked to keep it). Safe to call twice. */
+function strip({ dry }) {
+  const r = stripReviews(dist, { include: includeReviews, dryRun: dry, stripChanges })
   const verb = dry ? "would remove" : "removed"
-  if (includeReviews) say("--include-reviews: review history (rounds/, log/, changes/*.md) stays in the build")
-  else if (removed.length) say(`${verb} review history from stavy-content/: ${removed.length} file(s), ${kb(dirSize(removed))} (rounds/, log/, changes/*.md). Keep it with --include-reviews.`)
+  if (includeReviews) say("--include-reviews: review history (rounds/, log/, comments.json, changes/*.md) stays in the build")
+  else if (r.removed.length) say(`${verb} review history from stavy-content/: ${r.removed.length} file(s), ${kb(dirSize(r.removed))} (rounds/, log/, comments.json, changes/*.md${stripChanges ? ", changes/, build.json" : ""}). Keep it with --include-reviews.`)
   else say("no review history in stavy-content/ to remove")
+  return r
+}
+
+/** Scan the stripped build; exits non-zero on a leak. */
+function checkBuild({ dry, removed, kept }) {
   const keptShown = summariseTree(kept).map((e) => `${e.name} ${e.files} file(s) ${kb(e.bytes)}`)
   if (keptShown.length) say(`stavy-content/ keeps: ${keptShown.join("; ")}`)
+  if (!stripChanges && kept.some((f) => /^stavy-content\/(changes\/|build\.json$)/i.test(f.path)))
+    say("kept on purpose and public if you deploy this: changes/*.json (commit ids, tag, hashes), the checkpoint pictures in changes/<name>/ (screenshots of every changed state) and build.json (branch name). Drop them with --strip-changes.")
   if (dry) {
     const gone = new Set(removed.map((f) => f.path))
     const tree = listTree(dist).filter((f) => !gone.has(f.path))
@@ -84,6 +95,7 @@ function checkBuild({ dry }) {
     for (const e of summariseTree(tree)) console.log(`  ${e.name.padEnd(28)} ${String(e.files).padStart(5)} file(s)  ${kb(e.bytes)}`)
   }
   const ctx = { name: gitOut("config", "user.name"), email: gitOut("config", "user.email"), home: homedir(), cwd: process.cwd() }
+  for (const w of scanWarnings(ctx)) say(`warning: ${w}`)
   const leaks = scanLeaks(dist, ctx, allow).filter((l) => !(dry && removed.some((r) => r.path === l.file)))
   if (leaks.length) {
     console.error(`publish: the build is not safe to deploy. The leak scan found ${leaks.length} thing(s):`)
@@ -101,7 +113,7 @@ if (dryRun) {
     process.exit(0)
   }
   say(`--dry-run: nothing is built, written or removed. Listing the existing ${dist}.`)
-  checkBuild({ dry: true })
+  checkBuild({ dry: true, ...strip({ dry: true }) })
   process.exit(0)
 }
 
@@ -110,6 +122,8 @@ if (!skipBuild) {
   const r = spawnSync(buildCmd, { shell: true, stdio: "inherit" })
   if (r.status !== 0) process.exit(r.status ?? 1)
 }
+// Review history goes first, before anything is served or captured: from here on no step can leave it in dist/.
+if (existsSync(dist)) strip({ dry: false })
 const manifest = join(dist, "stavy.json")
 if (!existsSync(manifest)) {
   console.error(`publish: ${manifest} not found — is --dist right, and does the build copy public/ (stavy.json, stavy/, stavy-content/)?`)
@@ -118,7 +132,7 @@ if (!existsSync(manifest)) {
 
 // Stamp the build with the commit and branch it was made from, so a comment
 // made on the published viewer records the version it was made on.
-{
+if (!stripChanges) {
   const git = (...args) => {
     try {
       return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
@@ -145,42 +159,30 @@ if (fromCache) {
     rmSync(out, { recursive: true, force: true })
     cpSync(cache, out, { recursive: true })
   }
-  checkBuild({ dry: false })
+  checkBuild({ dry: false, ...stripReviews(dist, { include: includeReviews, stripChanges }) })
   say(`copied ${cache} into ${out} — deploy ${dist}. The viewer is at ${base || ""}/stavy/ (read-only there).`)
   process.exit(0)
 }
 
-/* ---------------- a minimal static server for the build ---------------- */
-const TYPES = {
-  ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css",
-  ".json": "application/json", ".md": "text/markdown; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png",
-  ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".ico": "image/x-icon",
-  ".woff": "font/woff", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
-}
-const server = createServer((req, res) => {
-  let path = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname)
-  if (base && path.startsWith(base)) path = path.slice(base.length) || "/"
-  let file = resolve(dist, "." + path)
-  if (file !== dist && !file.startsWith(dist + sep)) return res.writeHead(403).end()
-  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, "index.html")
-  // Client-side routes fall back to the app's index, as a static host's SPA rewrite would.
-  if (!existsSync(file)) file = extname(path) ? "" : join(dist, "index.html")
-  if (!file || !existsSync(file)) return res.writeHead(404).end()
-  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" })
-  createReadStream(file).pipe(res)
-})
-await new Promise((ok) => server.listen(port, ok))
-say(`serving ${dist} at http://localhost:${port}${base || "/"}`)
+/* ---------------- a minimal static server for the build (127.0.0.1 only) ---------------- */
+const server = createDistServer(dist, base)
+await listenLocal(server, port)
+say(`serving ${dist} at http://localhost:${port}${base || "/"} (this computer only)`)
 
 /* ---------------- capture every state into the build ---------------- */
 const here = dirname(fileURLToPath(import.meta.url))
 const scan = existsSync(join(here, "scan.mjs")) ? join(here, "scan.mjs") : resolve("scripts/stavy/scan.mjs")
 const args = [scan, manifest, "--url", `http://localhost:${port}`, ...(base ? ["--app", base] : []), "--out", join(dist, "snapshots"), "--all", ...passThrough]
-const code = await new Promise((ok) => spawn(process.execPath, args, { stdio: "inherit" }).on("close", ok))
-server.close()
+let code
+try {
+  code = await new Promise((ok) => spawn(process.execPath, args, { stdio: "inherit" }).on("close", ok))
+} finally {
+  server.close()
+  stripReviews(dist, { include: includeReviews, stripChanges }) // belt and braces: whatever the capture did, no review history stays
+}
 if (code !== 0) {
   console.error("publish: the capture failed — the build is not ready to deploy")
   process.exit(code ?? 1)
 }
-checkBuild({ dry: false })
+checkBuild({ dry: false, ...stripReviews(dist, { include: includeReviews, stripChanges }) })
 say(`done — deploy ${dist} to any static host. The viewer is at ${base || ""}/stavy/ (read-only there).`)

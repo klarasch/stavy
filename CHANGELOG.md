@@ -74,6 +74,32 @@ anything, they have to do.
   unexpected file types; accept a hit on purpose with `--allow <rule>`.
   `--dry-run` shows the output without building. If you published reviews on
   purpose before, add `--include-reviews`.
+- **Review text printed by `stavy:ls`, `stavy:pick`, `changelog` and `stavy:checkpoint` is cleaned too.**
+  Labels, groups, URLs, notes, state keys and ready names from `stavy.json`
+  now go through the same clean-and-cap step, with the untrusted-text line
+  above them, and `ls` shows the `stavy:pick` command only for a plain group
+  name. Reviewer text in a comment's dimensions is capped before it reaches
+  the log. Run `stavy:update`.
+- **`init` and `stavy:update` refuse to go through a symlink.** If any folder or
+  file Stavy would write or delete under the repo is a link (for example
+  `public/stavy -> somewhere`), or resolves outside the repo, nothing is
+  changed and the path is named. The lock can no longer name another skill's
+  files or your `.stavy/*.local.md`. A Vite `base` with spaces or shell
+  characters is ignored with a note instead of being put in the npm script, and
+  a Stavy folder with a space in its path is quoted.
+- **`stavy:publish` is stricter.** It removes review files (`rounds/`, `log/`,
+  `changes/*.md`, and the old `comments.json`, in any letter case) right after
+  the build, before it serves anything, and again if the capture fails; the
+  capture server listens on `127.0.0.1` only. It flags `.map` files
+  (`--allow sourcemap`), finds more key and token shapes (GitHub fine-grained,
+  Anthropic and `sk-`, Slack, Google, GitLab, npm, bearer headers, connection
+  strings with a password, PGP keys, `password=…`), matches your git name in
+  any case, and warns when it is too short to check. It prints what it keeps
+  on purpose (`changes/*.json`, checkpoint pictures, `build.json`);
+  `--strip-changes` removes those too.
+- **Dependencies.** `npm audit` is down from 8 findings (3 high) to 2 low
+  (`mermaid`'s `katex`, which needs mermaid 12). If you ship the viewer, nothing
+  to do: it is in the release.
 - **Smaller hardening.** A `#round=` link that unpacks to more than 5 MB (or is
   over 2 MB of text) is refused with a message. Home links that are not
   `http(s)` or a `/path` render as text, and `stavy:validate` errors on
