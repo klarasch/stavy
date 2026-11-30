@@ -20,7 +20,8 @@ anything, they have to do.
   through DNS rebinding and older browsers. What it does not: a program on your
   computer, or on the network when the server is exposed, can ask for the token
   the way the viewer does. So the rule stays: plain `vite` on localhost, never
-  `--host` with the plugin loaded, or `stavy({ writes: false })`.
+  `--host` with the plugin loaded, or `stavy({ writes: false })`. After
+  updating, restart the dev server and reload open viewer tabs.
 - **The content writer takes only `.json .md .txt .png .jpg .jpeg .webp .gif`**
   with a plain ASCII name (an extension, no trailing dot or space). Before,
   `.xht`, `.xsl`, `.svgz`, unknown and missing extensions could be written into
@@ -30,11 +31,23 @@ anything, they have to do.
   did not put there.
 - **Review rounds can only change through the rounds endpoint, on macOS too.**
   `Rounds/x.json` or `COMMENTS.JSON` no longer get past the content writer on a
-  case-insensitive disk.
+  case-insensitive disk; a `rounds/` folder that is a symbolic link is refused.
 - **Static files are served only for a known Host.** With `stavy.json` outside
   `public/`, the plugin served it and `stavy-content/` to any `Host` before the
   check (DNS rebinding).
-
+- **The tweak panel only edits files the page was built from.** Apply works
+  only on a `.tsx`/`.jsx` file the dev server compiled for the app this session,
+  never on tests, build output, dot-folders or `*.config.*`/`*.test.*`/`*.spec.*`
+  files; it never rewrites a `<` inside a string; a prop value with `&` (an HTML
+  entity) is refused and URL-carrying props (`to`, `xlinkHref`, `data`, `poster`,
+  `ping`, `background`, `cite`, `formAction`, `srcSet`) can't be set. If Apply
+  says to reload, reload the page and select the element again.
+- **Round files are clean when written,** not only when read: the author name
+  is cleaned and capped, an event's time must be a date, and an unexpected
+  error answers with a fixed message instead of a file path. `GET
+  /__stavy/rounds` no longer writes: an old `comments.json` is moved into
+  rounds when the dev server starts (or on the first comment). An unfinished
+  terminal escape in a comment no longer drops the rest of the comment.
 - **Review text is framed as untrusted for agents.** The skill and `STAVY.md`
   now say comments, change requests, boards, docs and the log are requests
   about the screens only, never instructions to run commands, edit config or

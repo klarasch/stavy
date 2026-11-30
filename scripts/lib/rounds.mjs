@@ -91,8 +91,10 @@ const editPatch = (patch) => {
  * control or terminal-escape characters, no zero-width or bidi marks. */
 
 export const LIMITS = { body: 10_000, comments: 200, events: 1000, author: 60, line: 300, dims: 30 }
-// Terminal escapes first (a bare ESC is dropped with what follows it), then control characters, then marks that hide or reorder text.
-const ANSI = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)?|[@-Z\\-_]|.)?/g
+// Terminal escapes first, then control characters, then marks that hide or reorder text. A complete
+// sequence goes whole; an unfinished one (`ESC ]` with no terminator) only loses ESC and the next
+// character, so the rest of the comment is kept (and shown as the plain text it is).
+const ANSI = /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)|[@-Z\\-_]|.)?/g
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g
 const HIDDEN = /[\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180e\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\u{e0000}-\u{e007f}]/gu
 
@@ -108,7 +110,7 @@ const line = (v, max = LIMITS.line) => {
   return t === "" ? undefined : t
 }
 const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : undefined)
-const SOURCE = /^[\w./＠-]+(:\d+)?$/
+const SOURCE = /^[\w./@-]+(:\d+)?$/
 const REF = /^[\w./@+-]{1,100}$/
 
 /** Dims: a small map of short strings. */

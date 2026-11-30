@@ -20,8 +20,8 @@
 //   PATCH  /__stavy/manifest        { path, value } → set ONE text field of stavy.json (titles, labels, notes;
 //                                   see scripts/lib/patch.mjs for the allowed paths). Read fresh, set, write
 //                                   back only the bytes of that value, so the diff is one line.
-//   GET    /__stavy/rounds          { rounds, bad } every review round (bad: files that could not be read) (stavy-content/rounds/*.json); an old
-//                                   comments.json is moved into rounds first
+//   GET    /__stavy/rounds          { rounds, bad } every review round (bad: files that could not be read) (stavy-content/rounds/*.json).
+//                                   Writes nothing: an old comments.json is moved into rounds at server start or on POST
 //   POST   /__stavy/rounds          { ops: [{ author, date, op }] } → apply comment / event / import operations
 //                                   to the rounds on disk (scripts/lib/rounds.mjs). The only way comments are
 //                                   written: content PUT/DELETE refuses rounds/ and comments.json.
@@ -313,7 +313,7 @@ export default function stavy(opts = {}) {
     if (Date.now() - git.at > 4000) git = { at: Date.now(), info: gitInfo(dirname(manifestPath)) }
     return git.info
   }
-  /** An old comments.json becomes rounds the first time anything asks for them. */
+  /** An old comments.json becomes rounds when the dev server starts, or at the first comment written (never on a read). */
   const migrateComments = () => {
     const r = migrateLegacy(contentDir)
     if (r?.ok) logger.info(`[stavy] moved ${r.comments} comment(s) from ${LEGACY_FILE} into ${r.rounds.length} round file(s) in stavy-content/${ROUNDS_DIR}/`)
@@ -370,6 +370,11 @@ export default function stavy(opts = {}) {
       server.httpServer?.once("close", stopWorker)
       process.once("exit", stopWorker)
       if (auto) watchSource(server)
+      try {
+        migrateComments()
+      } catch (e) {
+        logger.warn(`[stavy] could not move ${LEGACY_FILE} into rounds: ${String(e?.message ?? e)}`)
+      }
       for (const dir of [contentDir, snapshotsDir, dirname(manifestPath)]) {
         try {
           if (existsSync(dir)) watch(dir, { recursive: dir !== dirname(manifestPath) }, (_e, f) => {
@@ -524,7 +529,6 @@ export default function stavy(opts = {}) {
               return json(res, 200, { ok: true, rounds: r.rounds, written: r.written })
             }
             if (req.method !== "GET") return json(res, 405, { ok: false })
-            migrateComments()
             const read = readRounds(contentDir)
             return json(res, 200, { ok: true, rounds: read.rounds, bad: read.bad, ...gitNow() })
           }

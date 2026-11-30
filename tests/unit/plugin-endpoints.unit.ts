@@ -230,3 +230,26 @@ describe("N9: rounds are clean when written, and errors don't leak paths", () =>
     expect(r.text).not.toMatch(/ENOTDIR|EEXIST|\/private\/|\/var\//)
   })
 })
+
+describe("N13: GET /__stavy/rounds writes nothing", () => {
+  const legacy = JSON.stringify({ comments: [{ id: "c1", author: "Dana", body: "old", createdAt: 1, page: "p" }] })
+  it("a GET leaves an old comments.json where it is; a POST moves it", async () => {
+    writeFileSync(join(h.dir, "stavy-content/comments.json"), legacy)
+    const r = await h.send("GET", "/__stavy/rounds", { headers: { "sec-fetch-site": "cross-site" } })
+    expect(r.status).toBe(200)
+    expect(existsSync(join(h.dir, "stavy-content/comments.json"))).toBe(true)
+    expect(existsSync(join(h.dir, "stavy-content/rounds"))).toBe(false)
+    expect((await h.viewer("POST", "/__stavy/rounds", { ops: [] })).status).toBe(200)
+    expect(existsSync(join(h.dir, "stavy-content/comments.json"))).toBe(false)
+    expect(JSON.parse((await h.send("GET", "/__stavy/rounds")).text).rounds[0].comments[0].body).toBe("old")
+  })
+  it("the old file is moved when the dev server starts", async () => {
+    const s = await startPlugin({}, "outside-public", {}, (c) => writeFileSync(join(c, "comments.json"), legacy))
+    try {
+      expect(existsSync(join(s.dir, "stavy-content/comments.json"))).toBe(false)
+      expect(existsSync(join(s.dir, "stavy-content/rounds"))).toBe(true)
+    } finally {
+      await s.close()
+    }
+  })
+})

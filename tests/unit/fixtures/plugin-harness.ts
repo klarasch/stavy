@@ -20,11 +20,12 @@ export type Harness = {
   token: () => Promise<string>
 }
 
-export async function startPlugin(opts: Record<string, unknown> = {}, layout: "outside-public" | "public" = "outside-public", serverConfig: Record<string, unknown> = {}): Promise<Harness> {
+export async function startPlugin(opts: Record<string, unknown> = {}, layout: "outside-public" | "public" = "outside-public", serverConfig: Record<string, unknown> = {}, before?: (contentDir: string) => void): Promise<Harness> {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "stavy-plugin-")))
   const root = layout === "public" ? join(dir, "public") : dir
   mkdirSync(join(root, "stavy-content"), { recursive: true })
   writeFileSync(join(root, "stavy.json"), JSON.stringify({ pages: [] }))
+  before?.(join(root, "stavy-content"))
   const prev = process.cwd()
   process.chdir(dir)
   let middleware: any
