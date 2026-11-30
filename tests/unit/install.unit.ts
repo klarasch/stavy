@@ -8,7 +8,11 @@ import {
   apply,
   composeRules,
   composeSkill,
+  detectBase,
   detectEdits,
+  initPathOf,
+  updateScript,
+  quoteArg,
   LOCK,
   ownedPath,
   plan,
@@ -269,11 +273,27 @@ describe("a hostile lock", () => {
   const sha = (t: string) => createHash("sha256").update(t).digest("hex")
 
   it("ownedPath accepts only what Stavy writes", () => {
-    for (const ok of ["STAVY.md", "docs/STAVY-SPEC.md", "public/stavy/index.html", "scripts/stavy/lib/x.mjs", ".claude/skills/stavy/SKILL.md", ".stavy/SKILL.local.md"])
+    for (const ok of ["STAVY.md", "docs/STAVY-SPEC.md", "public/stavy/index.html", "scripts/stavy/lib/x.mjs", ".claude/skills/stavy/SKILL.md", ".stavy/lock.json"])
       expect(ownedPath(ok), ok).toBe(true)
-    for (const bad of ["../x", "a/../../b", "/etc/passwd", "C:\\x", "public/stavy/../../x", "package.json", "src/App.tsx", "public/other/x", "docs/guide.md", "docs/STAVY-/x", ".claude/skills/../x", ".claude/settings.json", "public/stavy", "scripts/stavy/", "STAVY.md/../package.json"])
+    for (const bad of ["../x", "a/../../b", "/etc/passwd", "C:\\x", "public/stavy/../../x", "package.json", "src/App.tsx", "public/other/x", "docs/guide.md", "docs/STAVY-/x", ".claude/skills/../x", ".claude/settings.json", "public/stavy", "scripts/stavy/", "STAVY.md/../package.json", ".stavy/SKILL.local.md", ".stavy/RULES.local.md", ".stavy/x.LOCAL.MD", ".claude/skills/other-skill/SKILL.md"])
       expect(ownedPath(bad), bad).toBe(false)
     expect(ownedPath("public/web/index.html", "web")).toBe(true)
+  })
+
+  it("ownedPath allows .claude/skills only for the skill name in use", () => {
+    expect(ownedPath(".claude/skills/design-review/SKILL.md", "stavy", "design-review")).toBe(true)
+    expect(ownedPath(".claude/skills/stavy/SKILL.md", "stavy", "design-review")).toBe(false)
+    expect(ownedPath(".claude/skills/someone-elses/SKILL.md", "stavy", "design-review")).toBe(false)
+  })
+
+  it("a lock cannot make an update delete another skill's file or the local layer", () => {
+    put(target, ".claude/skills/other/SKILL.md", victimText)
+    put(target, ".stavy/RULES.local.md", victimText)
+    put(target, ".stavy/lock.json", JSON.stringify({ dir: "stavy", files: { ".claude/skills/other/SKILL.md": sha(victimText), ".stavy/RULES.local.md": sha(victimText) } }))
+    const r = update()
+    expect(r.pruned).toEqual([])
+    expect(read(".claude/skills/other/SKILL.md")).toBe(victimText)
+    expect(read(".stavy/RULES.local.md")).toBe(victimText)
   })
 
   it("safeDir takes one plain segment", () => {
@@ -434,5 +454,26 @@ describe("nightly versions", () => {
     expect(r.unreleased).toBeNull()
     // nightly built toward 0.4.0 (before the bump), then stable 0.4.0
     expect(v(changelogForUpdate(text, "0.4.0-nightly.20261001.aaaaaaa", "0.4.0"))).toEqual(["0.4.0"])
+  })
+})
+
+describe("text that goes into package.json scripts (N13)", () => {
+  it("takes a plain base path and refuses one with a space, a quote or a shell character", () => {
+    expect(detectBase('export default { base: "/my-proto/" }')).toEqual({ base: "/my-proto/" })
+    expect(detectBase("export default { basePath: '/a.b_c' }")).toEqual({ base: "/a.b_c" })
+    expect(detectBase('export default { base: "/" }')).toBe(null)
+    for (const bad of ["/a b/", "/x;rm -rf ~", "/x$(id)", "/x`id`", "/x&y", "/x|y", "/x\\y"]) expect(detectBase(`export default { base: "${bad}" }`), bad).toEqual({ base: null })
+    expect(detectBase("export default { base: process.env.BASE }")).toEqual({ base: null })
+    expect(detectBase("export default {}")).toBe(null)
+  })
+
+  it("quotes a folder path with a space and reads it back", () => {
+    expect(updateScript("../stavy/scripts/init.mjs")).toBe("node ../stavy/scripts/init.mjs .")
+    const q = updateScript("../my tools/stavy/scripts/init.mjs")
+    expect(q).toBe('node "../my tools/stavy/scripts/init.mjs" .')
+    expect(initPathOf(q)).toBe("../my tools/stavy/scripts/init.mjs")
+    expect(initPathOf("node ../stavy/scripts/init.mjs .")).toBe("../stavy/scripts/init.mjs")
+    expect(initPathOf("npm test")).toBeUndefined()
+    expect(quoteArg("a$b`c\"d")).toBe('"a\\$b\\`c\\"d"')
   })
 })
