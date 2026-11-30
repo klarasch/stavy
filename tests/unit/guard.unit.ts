@@ -65,3 +65,19 @@ describe("hostAllowed (Vite checks Host after this plugin's middleware has run)"
     expect(hostAllowed("box.acme.test", { host: "box.acme.test" })).toBe(true)
   })
 })
+
+describe("write token", () => {
+  it("is 128 random bits and differs each time", async () => {
+    // @ts-expect-error plain ES modules shipped to adopters as-is
+    const { newToken, tokenMatches, mayHaveToken } = await import("../../scripts/lib/guard.mjs")
+    const a = newToken()
+    expect(a).toMatch(/^[0-9a-f]{32}$/)
+    expect(newToken()).not.toBe(a)
+    expect(tokenMatches({ headers: { "x-stavy-token": a } }, a)).toBe(true)
+    for (const g of [undefined, "", a.toUpperCase(), a + "0", a.slice(1), ["x"]]) expect(tokenMatches({ headers: { "x-stavy-token": g } }, a)).toBe(false)
+    expect(tokenMatches({ headers: { "x-stavy-token": "" } }, "")).toBe(false)
+    expect(tokenMatches({ headers: { "x-stavy-token": "x" } }, null)).toBe(false)
+    expect(mayHaveToken({ headers: { "sec-fetch-site": "same-origin" } })).toBe(true)
+    for (const s of [undefined, "none", "same-site", "cross-site"]) expect(mayHaveToken({ headers: { "sec-fetch-site": s } })).toBe(false)
+  })
+})

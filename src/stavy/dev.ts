@@ -26,6 +26,8 @@ type Health = {
   refreshing?: boolean
   /** When the app's source last changed (ISO), if it did since the server started */
   sourceChangedAt?: string | null
+  /** The write token, given to this page only (kept out of the shared state) */
+  token?: string
 }
 
 let health: Health | null = null
@@ -34,6 +36,44 @@ const emit = () => listeners.forEach((l) => l())
 
 function api(path: string) {
   return `${workspaceBase || appBase}/__stavy/${path}`
+}
+
+/**
+ * The dev server's write token (scripts/lib/guard.mjs): a random value made
+ * when the server starts, handed out by /__stavy/health only to a page of the
+ * server itself, and required on every write. Fetched once; fetched again when
+ * a write is refused for it (the server restarted).
+ */
+let token: string | null = null
+let tokenWait: Promise<string | null> | null = null
+function writeToken(): Promise<string | null> {
+  if (token) return Promise.resolve(token)
+  tokenWait ??= fetch(api("health"), { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((h) => (token = typeof h?.token === "string" ? h.token : null))
+    .catch(() => null)
+    .finally(() => (tokenWait = null))
+  return tokenWait
+}
+
+/** The headers every write to the dev endpoint carries. */
+export async function writeHeaders(extra: Record<string, string> = {}): Promise<Record<string, string>> {
+  const t = await writeToken()
+  return { ...extra, ...(t ? { "x-stavy-token": t } : {}) }
+}
+
+/** A write to the dev endpoint, with the token; once more with a fresh token if the server restarted since. */
+async function send(path: string, init: RequestInit & { headers?: Record<string, string> }): Promise<Response> {
+  const go = async () => fetch(api(path), { ...init, headers: await writeHeaders(init.headers) })
+  const r = await go()
+  if (r.status !== 403) return r
+  const why = await r
+    .clone()
+    .json()
+    .catch(() => null)
+  if (why?.code !== "token") return r
+  token = null
+  return go()
 }
 
 let polling = false
@@ -53,6 +93,8 @@ export function startDevPolling(intervalMs = 1500) {
       next = null
     }
     if (next?.ok) {
+      if (typeof next.token === "string") token = next.token
+      delete next.token
       seen = true
       misses = 0
       const changed = JSON.stringify(next) !== JSON.stringify(health)
@@ -106,12 +148,12 @@ export function useContentRev(): number {
 export async function writeContent(rel: string, data: unknown): Promise<void> {
   const body =
     typeof data === "string" || data instanceof Blob ? data : isBoardPath(rel) ? formatBoard(data) : JSON.stringify(data, null, 2) + "\n"
-  const r = await fetch(api(`content/${rel.replace(/^\/+/, "")}`), { method: "PUT", body })
+  const r = await send(`content/${rel.replace(/^\/+/, "")}`, { method: "PUT", body })
   if (!r.ok) throw new Error(`save ${rel} → ${r.status} ${await r.text()}`)
 }
 
 export async function deleteContent(rel: string): Promise<void> {
-  const r = await fetch(api(`content/${rel.replace(/^\/+/, "")}`), { method: "DELETE" })
+  const r = await send(`content/${rel.replace(/^\/+/, "")}`, { method: "DELETE" })
   if (!r.ok) throw new Error(`delete ${rel} → ${r.status}`)
 }
 
@@ -129,13 +171,13 @@ export async function fetchRounds(): Promise<{ rounds: unknown[]; bad: string[] 
 
 /** Apply comment operations to the rounds on disk (scripts/lib/rounds.mjs). The only way the viewer writes comments. */
 export async function postRoundOps(ops: unknown[]): Promise<void> {
-  const r = await fetch(api("rounds"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ops }) })
+  const r = await send("rounds", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ops }) })
   if (!r.ok) throw new Error(`save comments → ${r.status} ${await r.text()}`)
 }
 
 /** Ask for fresh snapshots of these states (instance keys), or of everything. */
 export async function requestScan(keys: string[] | "all"): Promise<void> {
-  const r = await fetch(api("scan"), {
+  const r = await send("scan", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(keys === "all" ? { all: true } : { keys }),
@@ -145,7 +187,7 @@ export async function requestScan(keys: string[] | "all"): Promise<void> {
 
 /** Tell the dev server which cards are on screen, so a refresh captures them first. */
 export async function postVisible(keys: string[]): Promise<void> {
-  await fetch(api("visible"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ keys }) })
+  await send("visible", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ keys }) })
 }
 
 /** A text field of stavy.json the viewer may edit (see scripts/lib/patch.mjs for the allowed paths). */
@@ -153,7 +195,7 @@ export type ManifestPath = (string | number)[]
 
 /** Set one text field of stavy.json through the dev endpoint, then re-read the manifest. */
 export async function patchManifest(path: ManifestPath, value: string): Promise<void> {
-  const r = await fetch(api("manifest"), {
+  const r = await send("manifest", {
     method: "PATCH",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ path, value }),
@@ -202,7 +244,7 @@ export async function postTweak(body: { op: "plan" | "apply"; file: string; line
   { ok: true; file?: string; line?: number; before?: string; after?: string; canUndo?: boolean; undone?: string } | { ok: false; code: string; reason: string }
 > {
   try {
-    const r = await fetch(api("tweak"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+    const r = await send("tweak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
     return await r.json()
   } catch (e) {
     return { ok: false, code: "network", reason: String(e) }

@@ -302,8 +302,15 @@ instead of searching the repo.
 
 The viewer's editing (comments, titles, boards, the tweak panel) works through
 endpoints on your dev server, `/__stavy/*`, that write files in your repo. They
-only exist under `vite` (never in a build or a published viewer), and they only
-accept requests that come from a page of that same server.
+only exist under `vite` (never in a build or a published viewer).
+
+What protects them: a write must carry the browser's same-origin headers, a
+`Host` the dev server knows, and a random token made when the server starts,
+which `/__stavy/health` hands only to a page of that server. That stops **other
+web pages** (another tab, an ad, a DNS-rebinding page). It does **not** stop a
+**program**: anything that can reach the port (a process on your computer, or a
+machine on your network if the server listens beyond localhost) can send the
+same headers, ask for the token and write. So:
 
 - **Never use `--host`**, `server.host: true`, `allowedHosts: true`, a
   Docker/devcontainer/Codespaces public port or a tunnel with Stavy's plugin

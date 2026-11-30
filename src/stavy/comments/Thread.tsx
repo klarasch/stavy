@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Check, RotateCcw, Trash2, X, CornerDownRight } from "../icons"
 import { PsButton } from "../chrome"
 import { initials, timeAgo, useComments, type Comment } from "./store"
+import { writeHeaders } from "../dev"
 
 /* The composer and the thread card, shared by every comment layer (player, boards, map, docs). */
 
@@ -34,7 +35,7 @@ const canWriteAnnotations = import.meta.env.DEV
 async function saveAnnotation(pageId: string, target: string, title: string, note: string) {
   const res = await fetch("/__stavy/annotation", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: await writeHeaders({ "content-type": "application/json" }),
     body: JSON.stringify({ page: pageId, target, title, note }),
   })
   if (!res.ok) throw new Error(await res.text())

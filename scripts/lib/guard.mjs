@@ -1,12 +1,26 @@
 // Who may call the dev plugin's writing endpoints (/__stavy/*, not GET).
 //
-// The endpoints change files, so a request must come from a page of this very
-// dev server, not from another site the developer has open, and not from a
-// script that merely knows the port. Browsers always send `Sec-Fetch-Site` and,
-// for any non-GET fetch, `Origin`, and page script can not forge either. So a
-// write passes only when `Sec-Fetch-Site` (if sent) says same-origin and
-// `Origin` (if sent) is this server's own host; a request with neither header
-// (curl, a local process, a LAN peer) is refused.
+// What this stops: other web pages. The endpoints change files, so a write must
+// come from a page of this very dev server, not from another site the developer
+// has open. Browsers always send `Sec-Fetch-Site` and, for any non-GET fetch,
+// `Origin`, and page script can not forge either. So a write passes only when
+// `Sec-Fetch-Site` (if sent) says same-origin, `Origin` (if sent) is this
+// server's own host, at least one of them is there, the Host is one the server
+// knows (hostAllowed, against DNS rebinding), and it carries the write token.
+//
+// The token is random, made when the dev server starts, kept in memory, given by
+// GET /__stavy/health only to a request with `Sec-Fetch-Site: same-origin` (a
+// page of this server), and compared in constant time. A custom header also
+// makes any cross-origin fetch need a preflight, which the plugin never grants.
+//
+// What this does NOT stop: a program. curl, a local process, or a machine on
+// the network when the server listens beyond localhost can send the same
+// headers a browser does, ask /health for the token, and write. Headers only
+// tell browsers apart; nothing here authenticates a person. Hence: plain
+// `vite` on localhost, never `--host` with the plugin loaded, or
+// `stavy({ writes: false })` (exposureWarning says so at startup).
+
+import { randomBytes, timingSafeEqual } from "node:crypto"
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "::1", "[::1]"])
 
@@ -42,6 +56,26 @@ export function guardWrite(req, kind = "json") {
     return deny(415, "type", "unsupported content type")
   return null
 }
+
+/** A fresh write token: 128 random bits, hex. One per dev server start, kept in memory only. */
+export const newToken = () => randomBytes(16).toString("hex")
+
+/** Does the request carry this server's write token (`x-stavy-token`)? Compared in constant time. */
+export function tokenMatches(req, token) {
+  const given = req.headers["x-stavy-token"]
+  if (typeof given !== "string" || typeof token !== "string" || !token) return false
+  const a = Buffer.from(given)
+  const b = Buffer.from(token)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+/**
+ * May this GET /__stavy/health be given the token? Only a fetch from a page of
+ * this very server: a browser sends `Sec-Fetch-Site: same-origin` on its own and
+ * page script on another site can not set it. (The Host was checked before.)
+ * A request without the header (curl, a script) is not given it.
+ */
+export const mayHaveToken = (req) => req.headers["sec-fetch-site"] === "same-origin"
 
 /** Is the dev server reachable from other machines, or does it accept any Host? Returns a one-line warning, or null. */
 export function exposureWarning(serverConfig = {}, address = null) {

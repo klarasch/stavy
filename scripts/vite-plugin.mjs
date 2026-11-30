@@ -7,8 +7,10 @@
 //   export default defineConfig({ plugins: [react(), stavy()] })
 //
 // What it adds, all under /__stavy/:
-//   GET    /__stavy/health          { ok, writable, rev, scan, refreshing, sourceChangedAt }
-//                                   rev bumps on any content/manifest/snapshot change
+//   GET    /__stavy/health          { ok, writable, rev, scan, refreshing, sourceChangedAt, token? }
+//                                   rev bumps on any content/manifest/snapshot change; token
+//                                   (this start's write token) only for a same-origin page
+// Every request that is not a GET needs the guard (lib/guard.mjs) and that token as x-stavy-token.
 //   PUT    /__stavy/content/<path>  write a file under stavy-content/ (boards, docs, notes, comments, assets)
 //   DELETE /__stavy/content/<path>  remove one
 //   POST   /__stavy/scan            { keys?: string[], all?: boolean } → re-capture those states in the background
@@ -54,7 +56,7 @@ import { ROUNDS_DIR, LEGACY_FILE } from "./lib/rounds.mjs"
 import { createTweaker } from "./lib/tweak-fs.mjs"
 import { sourceMapPlugin } from "./lib/source-map.mjs"
 import { deleteContentFile, isReviewPath, writeContentFile } from "./lib/content-fs.mjs"
-import { guardWrite, exposureWarning, hostAllowed, IMAGE_EXT, LIMITS } from "./lib/guard.mjs"
+import { guardWrite, exposureWarning, hostAllowed, IMAGE_EXT, LIMITS, mayHaveToken, newToken, tokenMatches } from "./lib/guard.mjs"
 import { applyOps, gitInfo, migrateLegacy, readRounds } from "./lib/rounds-fs.mjs"
 
 /** decodeURIComponent, or null for a malformed escape (`%`, `%E0%A4%A`) instead of a thrown URIError. */
@@ -106,6 +108,9 @@ export default function stavy(opts = {}) {
   const servedByPublic = dirname(manifestPath).startsWith(resolve(cwd, "public"))
 
   const tweaker = createTweaker(cwd)
+  // The write token for this start of the dev server (see guard.mjs): given by
+  // GET /__stavy/health to the viewer's own page, required on every write.
+  const token = opts.writes === false ? null : newToken()
 
   let rev = Date.now()
   const bump = () => (rev = Date.now())
@@ -444,6 +449,7 @@ export default function stavy(opts = {}) {
           if (opts.writes === false) return json(res, 403, { ok: false, code: "read-only", error: "this Stavy dev server is read-only (writes: false)" })
           const denied = guardWrite(req, route.startsWith("content/") ? "content" : "json")
           if (denied) return json(res, denied.status, { ok: false, code: denied.code, reason: denied.error, error: denied.error })
+          if (!tokenMatches(req, token)) return json(res, 403, { ok: false, code: "token", reason: "missing or wrong x-stavy-token (reload the viewer)", error: "missing or wrong x-stavy-token (reload the viewer)" })
         }
         try {
           if (route === "health") {
@@ -451,6 +457,7 @@ export default function stavy(opts = {}) {
             return json(res, 200, {
               ok: true,
               writable: opts.writes !== false,
+              ...(token && mayHaveToken(req) ? { token } : {}),
               rev,
               user: gitUser(),
               ...gitNow(),
