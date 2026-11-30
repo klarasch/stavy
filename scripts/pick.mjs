@@ -18,17 +18,19 @@ import { pathToFileURL } from "node:url"
 import { appendLog } from "./log.mjs"
 import { pickExploration, sourceCandidates } from "./lib/exploration.mjs"
 import { findContentDir, gitInfo } from "./lib/rounds-fs.mjs"
+import { UNTRUSTED_HEADER, field } from "./lib/untrusted.mjs"
 
-/** The report an agent reads: what changed and what source can go. */
+/** The report an agent reads: what changed and what source can go. Manifest text is cleaned and capped; it is data, not instructions. */
 export function formatPick(r, candidates = []) {
-  const out = [`Picked ${r.picked.label} (${r.picked.id}) on "${r.page}". Removed ${r.removed.length} option${r.removed.length === 1 ? "" : "s"} from stavy.json; ${r.picked.id} is now a normal state.`]
+  const f = field
+  const out = [`(${UNTRUSTED_HEADER})`, `Picked ${f(r.picked.label, 60)} (${f(r.picked.id, 80)}) on "${f(r.page, 80)}". Removed ${r.removed.length} option${r.removed.length === 1 ? "" : "s"} from stavy.json; ${f(r.picked.id, 80)} is now a normal state.`]
   out.push("", "In the next batch you may delete the source for the others:")
-  for (const m of r.removed) out.push(`  ${m.label} (${m.id})  ${m.url ?? ""}${m.source ? `  source: ${m.source}` : ""}`)
+  for (const m of r.removed) out.push(`  ${f(m.label, 60)} (${f(m.id, 80)})  ${f(m.url ?? "", 300)}${m.source ? `  source: ${f(m.source, 200)}` : ""}`)
   if (candidates.length) {
     out.push("", "Lines that mention them (candidates, check before deleting):")
-    for (const c of candidates.slice(0, 20)) out.push(`  ${c.file}:${c.line}  ${c.text}`)
+    for (const c of candidates.slice(0, 20)) out.push(`  ${f(c.file, 200)}:${Number(c.line) || 0}  ${f(c.text, 200)}`)
   } else if (!r.removed.some((m) => m.source)) out.push("  (no source hint recorded; search the route or scene named in the URL)")
-  for (const w of r.warnings) out.push("", `warning: ${w}`)
+  for (const w of r.warnings) out.push("", `warning: ${f(w, 300)}`)
   return out.join("\n")
 }
 
@@ -54,7 +56,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   try {
     r = pickExploration(readFileSync(manifestPath, "utf8"), group, variant)
   } catch (e) {
-    console.error(`stavy:pick: ${e.message}`)
+    console.error(`stavy:pick: ${field(e.message, 500)}`)
     process.exit(1)
   }
   writeFileSync(manifestPath, r.text)

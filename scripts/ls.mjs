@@ -14,7 +14,7 @@ import { dirname, join, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
 import { explorationGroups } from "./lib/exploration.mjs"
 import { findSnapshotsDir, readCheckpoints, readSnapshots, readyStatus } from "./lib/checkpoint.mjs"
-import { clean } from "./lib/untrusted.mjs"
+import { UNTRUSTED_HEADER, field } from "./lib/untrusted.mjs"
 import { STATE_DIM, instanceKey, normalizeManifest, resolveDims, statePath } from "./lib/model.mjs"
 
 /** The instances a screen shows: its pinned ones, or its default state when none are pinned. */
@@ -88,33 +88,35 @@ export function showPage(raw, id) {
 /** Text for `ls` with no screen. */
 export function formatList(rows) {
   if (!rows.length) return "No screens registered."
-  const w = Math.max(...rows.map((r) => r.id.length), 6)
+  const w = Math.max(...rows.map((r) => field(r.id, 80).length), 6)
   const lines = rows.map((r) =>
-    [r.id.padEnd(w), (r.fidelity ?? "-").padEnd(11), `${r.states} state${r.states === 1 ? "" : "s"}`.padEnd(10), (r.group ?? "").padEnd(14), r.url ?? "", r.explorations ? `[exploring: ${r.explorations.join(", ")}]` : ""]
-      .concat(r.ready ? [`ready since ${r.ready.since}${r.ready.changed ? " (changed since)" : ""}`] : [])
+    [field(r.id, 80).padEnd(w), field(r.fidelity ?? "-", 20).padEnd(11), `${r.states} state${r.states === 1 ? "" : "s"}`.padEnd(10), field(r.group ?? "", 60).padEnd(14), field(r.url ?? "", 300), r.explorations ? `[exploring: ${r.explorations.map((g) => field(g, 60)).join(", ")}]` : ""]
+      .concat(r.ready ? [`ready since ${field(r.ready.since, 80)}${r.ready.changed ? " (changed since)" : ""}`] : [])
       .join("  ")
       .trimEnd()
   )
-  return [...lines, "", `${rows.length} screen${rows.length === 1 ? "" : "s"}. Details: npm run stavy:ls -- <screen>`].join("\n")
+  return [`(${UNTRUSTED_HEADER})`, ...lines, "", `${rows.length} screen${rows.length === 1 ? "" : "s"}. Details: npm run stavy:ls -- <screen>`].join("\n")
 }
 
-/** Text for `ls <screen>`. */
+/** Text for `ls <screen>`. Every manifest string goes through `field`; the pick command is shown only for a plain group name. */
 export function formatPage(d) {
-  const out = [`${d.id}${d.label ? ` — ${clean(d.label).slice(0, 200)}` : ""}${d.group ? `  (${d.group})` : ""}`, `fidelity: ${d.fidelity ?? "not set"}`]
-  if (d.url) out.push(`url: ${d.url}`)
-  if (d.dimensions && Object.keys(d.dimensions).length) out.push(`dimensions: ${Object.entries(d.dimensions).map(([k, v]) => `${k} = ${v.join(" | ")}`).join("; ")}`)
+  const f = (s, n = 200) => field(s, n)
+  const out = [`(${UNTRUSTED_HEADER})`, `${f(d.id, 80)}${d.label ? ` — ${f(d.label)}` : ""}${d.group ? `  (${f(d.group, 60)})` : ""}`, `fidelity: ${f(d.fidelity ?? "not set", 20)}`]
+  if (d.url) out.push(`url: ${f(d.url, 300)}`)
+  if (d.dimensions && Object.keys(d.dimensions).length) out.push(`dimensions: ${Object.entries(d.dimensions).map(([k, v]) => `${f(k, 60)} = ${v.map((x) => f(x, 60)).join(" | ")}`).join("; ")}`)
   out.push("", `states (${d.states.length}):`)
   for (const s of d.states) {
-    const name = s.id ?? (Object.entries(s.dims ?? {}).map(([k, v]) => `${k}=${v}`).join(" ") || "default")
-    out.push(`  ${name}  ${s.url ?? "(no url)"}${s.note ? `  — ${clean(s.note).slice(0, 300)}` : ""}`)
-    out.push(`    scan key: ${s.key}`)
+    const name = s.id != null ? f(s.id, 80) : Object.entries(s.dims ?? {}).map(([k, v]) => `${f(k, 60)}=${f(v, 60)}`).join(" ") || "default"
+    out.push(`  ${name}  ${s.url != null ? f(s.url, 300) : "(no url)"}${s.note ? `  — ${f(s.note, 300)}` : ""}`)
+    out.push(`    scan key: ${f(s.key, 200)}`)
   }
   for (const g of d.explorations ?? []) {
-    out.push(`exploration "${g.group}" (temporary, pick one: npm run stavy:pick -- ${g.group} <variant> "<why>"):`)
-    for (const o of g.options) out.push(`  ${o.label}  ${o.id}${o.crop ? `  crop ${o.crop}` : ""}`)
+    const how = /^[\w.-]+$/.test(g.group) ? `pick one: npm run stavy:pick -- ${g.group} <variant> "<why>"` : "pick one with stavy:pick (this group's name has unusual characters, so no command is shown)"
+    out.push(`exploration "${f(g.group, 60)}" (temporary, ${how}):`)
+    for (const o of g.options) out.push(`  ${f(o.label, 60)}  ${f(o.id, 80)}${o.crop ? `  crop ${f(o.crop, 60)}` : ""}`)
   }
-  if (d.hidden) out.push(`hidden states: ${d.hidden.join(", ")}`)
-  out.push(`flows: ${d.flows.length ? d.flows.join(", ") : "none"}`)
+  if (d.hidden) out.push(`hidden states: ${d.hidden.map((x) => f(x, 80)).join(", ")}`)
+  out.push(`flows: ${d.flows.length ? d.flows.map((x) => f(x, 80)).join(", ") : "none"}`)
   return out.join("\n")
 }
 
@@ -141,7 +143,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   } else {
     const d = showPage(raw, id)
     if (!d) {
-      console.error(`stavy:ls: no screen "${id}". Screens: ${listPages(raw).map((r) => r.id).join(", ")}`)
+      console.error(`stavy:ls: no screen "${field(id, 80)}". Screens: ${listPages(raw).map((r) => field(r.id, 80)).join(", ")}`)
       process.exit(1)
     }
     console.log(json ? JSON.stringify(d, null, 2) : formatPage(d))

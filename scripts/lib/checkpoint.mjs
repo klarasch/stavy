@@ -10,7 +10,7 @@
 // Snapshots are compared by the SHA-256 of their bytes. Only a picture that
 // first appears in this version is copied, so an unchanged state costs one hash
 // line and a repo grows by the changes, not by the number of versions.
-import { UNTRUSTED_HEADER, clean, isSnapshotFile, quoted } from "./untrusted.mjs"
+import { UNTRUSTED_HEADER, clean, field, isSnapshotFile, quoted } from "./untrusted.mjs"
 import { createHash } from "node:crypto"
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs"
 import { join, resolve } from "node:path"
@@ -177,9 +177,11 @@ export function draftNote({ name, since, commit, date, cmp, ready, log }) {
 /** What changed, in words, for a terminal. */
 export function summary({ since, sinceCommit, cmp, log, ready }) {
   const n = (k) => `${cmp[k].length} ${k}`
-  const out = [since ? `Since ${since}${sinceCommit ? ` (${sinceCommit})` : ""}: ${n("changed")}, ${n("new")}, ${n("removed")}, ${n("same")}.` : `No earlier checkpoint: ${cmp.new.length} states, all new.`]
-  for (const k of ["changed", "new", "removed"]) if (cmp[k].length) out.push(`  ${k}: ${cmp[k].map(label).join(", ")}`)
-  if (ready?.length) out.push(`  ready for dev: ${ready.join(", ")}`)
+  const keys = (a) => a.map((k) => field(label(k), 120)).join(", ")
+  const out = [since ? `Since ${field(since, 80)}${sinceCommit ? ` (${field(sinceCommit, 12)})` : ""}: ${n("changed")}, ${n("new")}, ${n("removed")}, ${n("same")}.` : `No earlier checkpoint: ${cmp.new.length} states, all new.`]
+  for (const k of ["changed", "new", "removed"]) if (cmp[k].length) out.push(`  ${k}: ${keys(cmp[k])}`)
+  if (cmp.changed.length + cmp.new.length + cmp.removed.length || ready?.length) out.push(`  (${UNTRUSTED_HEADER})`)
+  if (ready?.length) out.push(`  ready for dev: ${ready.map((s) => field(s, 80)).join(", ")}`)
   out.push(`${log.length} log line${log.length === 1 ? "" : "s"} since.`)
   if (log.length) out.push(`  (${UNTRUSTED_HEADER})`)
   for (const l of log) out.push(`  ${clean(l.date).slice(0, 10)} ${quoted(l.line, 500)}`)
