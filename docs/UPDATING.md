@@ -112,12 +112,14 @@ prebuilt. It needs no `npm install`, no build and no git, so it works behind
 a locked-down registry. From your repo:
 
 ```bash
-V=v0.5.0   # the release you chose, from the Releases page: use its tag, not "latest"
+cd ..                                    # download next to your repo, never inside it
+V=v0.5.0   # the release you are installing: its tag from the Releases page, not "latest"
 curl -fLO https://github.com/klarasch/stavy/releases/download/$V/stavy.tgz
 curl -fLO https://github.com/klarasch/stavy/releases/download/$V/stavy.tgz.sha256
 shasum -a 256 -c stavy.tgz.sha256        # must print: stavy.tgz: OK
 tar -tzf stavy.tgz | head                # every path starts with stavy/, none with / or ..
-rm -rf ../stavy && mkdir ../stavy && tar -xzf stavy.tgz -C ../stavy --strip-components=1 --no-same-owner
+rm -rf stavy && mkdir stavy && tar -xzf stavy.tgz -C stavy --strip-components=1 --no-same-owner
+cd -                                     # back in your repo
 npm run stavy:update            # = node ../stavy/scripts/init.mjs .
 ```
 
@@ -213,11 +215,16 @@ It is not a release and can break. It is a prerelease on GitHub, so
 `releases/latest` never serves it.
 
 ```bash
-# Testing only. The nightly is replaced every night: check the hash against the release page.
-curl -fL -o stavy-nightly.tgz https://github.com/klarasch/stavy/releases/download/nightly/stavy.tgz
-shasum -a 256 stavy-nightly.tgz   # compare with the SHA-256 in the nightly's release notes
-mkdir stavy-nightly && tar -xzf stavy-nightly.tgz -C stavy-nightly
-node stavy-nightly/stavy/scripts/init.mjs .      # from your repo; installs or updates
+# Testing only. The nightly is replaced every night: the same steps as above, with V=nightly.
+cd ..                                    # download next to your repo, never inside it
+V=nightly
+curl -fLO https://github.com/klarasch/stavy/releases/download/$V/stavy.tgz
+curl -fLO https://github.com/klarasch/stavy/releases/download/$V/stavy.tgz.sha256
+shasum -a 256 -c stavy.tgz.sha256        # must print: stavy.tgz: OK; then compare the hash with the nightly's release notes
+tar -tzf stavy.tgz | head                # every path starts with stavy/, none with / or ..
+rm -rf stavy && mkdir stavy && tar -xzf stavy.tgz -C stavy --strip-components=1 --no-same-owner
+cd -                                     # back in your repo
+node ../stavy/scripts/init.mjs .         # installs or updates
 ```
 
 `init` says `nightly build <version> — not a release` and prints the

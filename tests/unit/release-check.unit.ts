@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { createHash } from "node:crypto"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -38,5 +38,20 @@ describe("release integrity", () => {
     expect(n).toContain("/releases/download/v0.5.0/stavy.tgz")
     expect(n).toContain("shasum -a 256 -c")
     expect(verifyBlock({ version: "0.5.0-nightly.1.x", hash: "h", nightly: true })).toContain("/download/nightly/stavy.tgz")
+  })
+})
+
+describe("download snippets in the docs", () => {
+  const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8")
+  it("never download into the app repo, and show the nightly variant", () => {
+    for (const f of ["README.md", "docs/ADOPTION.md", "docs/MONDAY.md", "docs/UPDATING.md"]) {
+      const text = read(f)
+      for (const block of text.match(/```bash\n[\s\S]*?```/g) ?? []) {
+        if (!block.includes("curl -fL")) continue
+        expect(block, f).toMatch(/cd \.\.|not inside the repo/)
+        expect(block, f).not.toMatch(/-o stavy-nightly/)
+      }
+      expect(text, f).toMatch(/V=nightly/)
+    }
   })
 })

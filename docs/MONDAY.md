@@ -19,15 +19,20 @@ machine downloads it; it never builds Stavy.
 
 ```bash
 cd ~/work/prototype && git checkout -b stavy
-V=v0.5.0   # the release you chose, from the Releases page: use its tag, not "latest"
+cd ..                                    # download next to the repo, never inside it
+V=v0.5.0   # the release you are installing: its tag from the Releases page, not "latest"
 curl -fLO https://github.com/klarasch/stavy/releases/download/$V/stavy.tgz
 curl -fLO https://github.com/klarasch/stavy/releases/download/$V/stavy.tgz.sha256
 shasum -a 256 -c stavy.tgz.sha256        # must print: stavy.tgz: OK
 tar -tzf stavy.tgz | head                # every path starts with stavy/, none with / or ..
-mkdir ../stavy && tar -xzf stavy.tgz -C ../stavy --strip-components=1 --no-same-owner
+mkdir stavy && tar -xzf stavy.tgz -C stavy --strip-components=1 --no-same-owner
+cd -                                     # back in the repo
 node ../stavy/scripts/init.mjs .
 npm i -D playwright ajv@8.12.0 ajv-formats@2.1.1 && npx playwright install chromium
 ```
+
+Testing a nightly instead? Use the same lines with `V=nightly` (not a release, replaced every night). The hash
+is still verified from the `.sha256` next to it, and you compare it with the one in the nightly's release notes.
 
 (Those exact ajv versions install cleanly on a locked-down/corporate
 registry — see docs/ADOPTION.md, "Locked-down registries".)

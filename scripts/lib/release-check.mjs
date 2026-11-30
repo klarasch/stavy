@@ -32,6 +32,7 @@ export function verifyBlock({ version, hash, nightly, repo = "klarasch/stavy" })
     `SHA-256 of \`stavy.tgz\`: \`${hash}\``,
     "",
     "```bash",
+    "# run these in the folder that holds your repo, not inside the repo",
     `curl -fLO ${base}/stavy.tgz`,
     `curl -fLO ${base}/stavy.tgz.sha256`,
     "shasum -a 256 -c stavy.tgz.sha256   # must print: stavy.tgz: OK",
