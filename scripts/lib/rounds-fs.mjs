@@ -4,7 +4,7 @@
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs"
 import { join, resolve, sep } from "node:path"
 import { execFileSync } from "node:child_process"
-import { ROUNDS_DIR, ROUNDS_INDEX, LEGACY_FILE, applyOp, asRound, legacyToRounds, localDate, mergeRounds, reservedRoundId, serializeRound } from "./rounds.mjs"
+import { ROUNDS_DIR, ROUNDS_INDEX, LEGACY_FILE, LIMITS, applyOp, asRound, cleanText, legacyToRounds, localDate, mergeRounds, reservedRoundId, serializeRound } from "./rounds.mjs"
 
 const roundFiles = (dir) =>
   existsSync(dir)
@@ -84,7 +84,9 @@ export function applyOps(contentDir, items, ctx = {}) {
   let rounds = before
   const written = new Set()
   for (const it of items) {
-    const c = { ...ctx, ...(it.author != null ? { author: it.author } : {}), ...(it.date ? { date: it.date } : {}) }
+    // The author names a file and is read by people and agents: a string, cleaned and capped like every other field.
+    if (it.author != null && typeof it.author !== "string") throw new Error("author must be a string")
+    const c = { ...ctx, ...(it.author != null ? { author: cleanText(it.author, LIMITS.author).trim() } : {}), ...(it.date ? { date: it.date } : {}) }
     // The date ends up in a file name: only a plain calendar date is taken, anything else is today.
     const date = typeof c.date === "string" && DATE.test(c.date) ? c.date : localDate()
     const r = applyOp(rounds, { ...c, date, avoid: bad }, it.op)

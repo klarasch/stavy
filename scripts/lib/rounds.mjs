@@ -40,7 +40,13 @@ export const roundId = (author, date) => `${date}-${slugAuthor(author)}`
 
 export const newId = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4)
 
-const iso = (t) => (typeof t === "number" ? new Date(t).toISOString() : typeof t === "string" && !Number.isNaN(Date.parse(t)) ? t : new Date().toISOString())
+const ISO = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:?\d{2})?)?$/
+/** A time as an ISO string: an ISO string is kept as written, a number or another short date string is converted, anything else is now. */
+const iso = (t) => {
+  if (typeof t === "string" && ISO.test(t) && !Number.isNaN(Date.parse(t))) return t
+  const ms = typeof t === "number" ? t : typeof t === "string" && t.length <= 64 ? Date.parse(t) : NaN
+  return Number.isFinite(ms) && Math.abs(ms) < 8.64e15 ? new Date(ms).toISOString() : new Date().toISOString()
+}
 const ms = (t) => (typeof t === "number" ? t : Date.parse(String(t)) || 0)
 
 /** What a comment carries in a round file: everything but the derived conversation state. */
@@ -164,7 +170,7 @@ const cleanEvent = (e) => {
   if (!id || !thread) return null
   if (!["reply", "status", "edit", "remove"].includes(e.type)) return null
   const out = { id, thread, type: e.type }
-  if (e.at !== undefined) out.at = e.at
+  if (e.at !== undefined) out.at = iso(e.at)
   const author = line(e.author, LIMITS.author)
   if (author) out.author = author
   if (e.body != null) out.body = cleanText(e.body, LIMITS.body, true)

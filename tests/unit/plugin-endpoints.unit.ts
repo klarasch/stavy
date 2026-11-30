@@ -1,6 +1,6 @@
 // The dev plugin's middleware over real HTTP, with the requests R3 used to break it.
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { startPlugin, type Harness } from "./fixtures/plugin-harness"
 
@@ -195,5 +195,38 @@ describe("N7: the tweak endpoint edits only app files the dev server compiled, a
     compile("src/app.tsx", 2, 1)
     expect((await tweak("plan", "src/app.tsx", 1, 1)).json).toMatchObject({ ok: false, code: "position" })
     expect((await tweak("plan", "src/app.tsx", 2, 1)).json).toMatchObject({ ok: true })
+  })
+})
+
+describe("N9: rounds are clean when written, and errors don't leak paths", () => {
+  const roundsOnDisk = () => {
+    const dir = join(h.dir, "stavy-content/rounds")
+    return existsSync(dir) ? readdirSync(dir).filter((f: string) => f !== "index.json").map((f: string) => JSON.parse(readFileSync(join(dir, f), "utf8"))) : []
+  }
+  const op = (author: unknown) => ({ ops: [{ author, date: "2026-11-29", op: { op: "comment", comment: { id: "c1", body: "hi", page: "p" } } }] })
+  it("cleans and caps the author before it is stored", async () => {
+    expect((await h.viewer("POST", "/__stavy/rounds", op("\u001b[31mred‮" + "x".repeat(5000)))).status).toBe(200)
+    const [r] = roundsOnDisk()
+    expect(r.author).toMatch(/^redx+$/)
+    expect(r.author.length).toBeLessThanOrEqual(60)
+  })
+  it("refuses an author that is not a string (no object stored)", async () => {
+    const r = await h.viewer("POST", "/__stavy/rounds", op({ evil: "x".repeat(100) }))
+    expect(r.status).toBe(400)
+    expect(roundsOnDisk()).toEqual([])
+  })
+  it("an imported event's `at` must be a date", async () => {
+    const round = { id: "2026-11-01-z", author: "z", date: "2026-11-01", comments: [{ id: "c9", body: "b" }], events: [{ id: "e1", thread: "c9", type: "reply", body: "r", at: { long: "x".repeat(1000) } }, { id: "e2", thread: "c9", type: "reply", body: "r", at: "2026-11-01T10:00:00Z" }] }
+    expect((await h.viewer("POST", "/__stavy/rounds", { ops: [{ author: "z", op: { op: "import", round } }] })).status).toBe(200)
+    const ev = roundsOnDisk().flatMap((r: any) => r.events)
+    for (const e of ev) expect(typeof e.at === "string" && !Number.isNaN(Date.parse(e.at)) && e.at.length < 40).toBe(true)
+    expect(ev.find((e: any) => e.id === "e2").at).toBe("2026-11-01T10:00:00Z")
+  })
+  it("an unexpected error answers a fixed message, without a path", async () => {
+    writeFileSync(join(h.dir, "stavy-content/boards"), "a file where a folder is expected")
+    const r = await h.viewer("PUT", "/__stavy/content/boards/a.json", {})
+    expect(r.status).toBe(400)
+    expect(r.text).not.toContain(h.dir)
+    expect(r.text).not.toMatch(/ENOTDIR|EEXIST|\/private\/|\/var\//)
   })
 })

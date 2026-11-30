@@ -150,6 +150,21 @@ export default function stavy(opts = {}) {
     const p = resolve(contentDir, d.replace(/^\/+/, ""))
     return p === contentDir || p.startsWith(contentDir + sep) ? p : null
   }
+  /**
+   * What a caller is told when a request fails. Our own refusals say why; a
+   * system error (a file name too long, a folder that is a file) or anything
+   * else unexpected gets a fixed message, and the details go to the terminal,
+   * so no absolute path or internal text reaches the page.
+   */
+  const publicError = (e) => {
+    if (e instanceof SyntaxError) return "the request body is not valid JSON"
+    const msg = typeof e?.message === "string" ? e.message : ""
+    if (!(e instanceof Error) || e.code || !msg || msg.includes(cwd) || /^[A-Z]+:|\/(Users|home|private|var|tmp)\//.test(msg)) {
+      logger.warn?.(`[stavy] request failed: ${String(e?.stack ?? e)}`)
+      return "the dev server could not do that (details are in its terminal)"
+    }
+    return msg.slice(0, 300)
+  }
   /** Stream a file; a read error ends the response instead of reaching the process. */
   const sendFile = (res, file) => {
     res.setHeader("content-type", TYPES[extname(file).toLowerCase()] ?? "application/octet-stream")
@@ -561,7 +576,7 @@ export default function stavy(opts = {}) {
           }
           return json(res, 404, { ok: false })
         } catch (e) {
-          return json(res, 400, { ok: false, error: String(e?.message ?? e) })
+          return json(res, 400, { ok: false, error: publicError(e) })
         }
       }
     },
