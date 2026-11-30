@@ -1,6 +1,10 @@
 // Tweak on disk: the dev server's side of "Apply" (see tweak.mjs for the rewrite).
-// Writes only to a .jsx/.tsx file inside the project root (symlinks resolved),
-// never under node_modules or .git, and only what planTweak accepts. Every
+// Writes only to a .jsx/.tsx file inside the project root (symlinks resolved)
+// that the dev server compiled for the app this session, and only at a place
+// an element was compiled at (source-map.mjs keeps both); never under
+// node_modules, .git, a dot-folder, tests, build output, or a config, test or
+// spec file; and only what planTweak accepts. Plan answers with the line before
+// and after only for such a place, so it reads nothing else of any file. Every
 // write is kept so it can be undone, as long as the file is still exactly as
 // the write left it.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
@@ -9,8 +13,15 @@ import { planTweak } from "./tweak.mjs"
 
 const MAX_UNDO = 20
 
-/** @param {string} root the project root */
-export function createTweaker(root) {
+/** Folders and names that are never the app's screens, even when compiled. */
+const NOT_APP_DIR = /^(\..*|node_modules|tests?|__tests__|e2e|dist.*|build|coverage)$/i
+const NOT_APP_FILE = /\.(config|test|spec)\.[^/]*$/i
+
+/**
+ * @param {string} root the project root
+ * @param {{ places?: Map<string, Set<string>> }} [opts] the files and "line:col" places the dev server compiled (source-map.mjs); nothing else is edited
+ */
+export function createTweaker(root, { places = new Map() } = {}) {
   const realRoot = realpathSync(resolve(root))
   /** @type {{ file: string, before: string, after: string, summary: string }[]} */
   const undo = []
@@ -24,8 +35,10 @@ export function createTweaker(root) {
     const rel = relative(realRoot, real)
     if (rel.startsWith("..") || isAbsolute(rel)) return { ok: false, code: "path", reason: "outside the project" }
     const parts = rel.split(sep)
-    if (parts.includes("node_modules") || parts.includes(".git")) return { ok: false, code: "path", reason: "not the app's own file" }
+    if (parts.slice(0, -1).some((d) => NOT_APP_DIR.test(d)) || parts.at(-1).startsWith(".") || NOT_APP_FILE.test(parts.at(-1)))
+      return { ok: false, code: "path", reason: "not the app's own file (tests, build output, configs and dot-folders are never edited)" }
     if (![".tsx", ".jsx"].includes(extname(real))) return { ok: false, code: "path", reason: "only .tsx and .jsx files are rewritten" }
+    if (!places.has(real)) return { ok: false, code: "path", reason: "not a file this page was built from — reload the page" }
     return { ok: true, real, rel: rel.split(sep).join("/") }
   }
 
@@ -35,6 +48,7 @@ export function createTweaker(root) {
       const at = locate(file)
       if (!at.ok) return at
       if (!Number.isInteger(line) || !Number.isInteger(col) || line < 1 || col < 1) return { ok: false, code: "position", reason: "no position" }
+      if (!places.get(at.real)?.has(`${line}:${col}`)) return { ok: false, code: "position", reason: "no element was built from that place — reload the page and select again" }
       const text = readFileSync(at.real, "utf8")
       const plan = planTweak(text, { line, col, tag }, edit)
       if (!plan.ok) return plan

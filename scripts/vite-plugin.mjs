@@ -107,7 +107,9 @@ export default function stavy(opts = {}) {
   const workerScript = join(dirname(scanScript), "capture-worker.mjs")
   const servedByPublic = dirname(manifestPath).startsWith(resolve(cwd, "public"))
 
-  const tweaker = createTweaker(cwd)
+  // Files and element places the dev server compiled this session: the only ones a tweak edits.
+  const places = new Map()
+  const tweaker = createTweaker(cwd, { places })
   // The write token for this start of the dev server (see guard.mjs): given by
   // GET /__stavy/health to the viewer's own page, required on every write.
   const token = opts.writes === false ? null : newToken()
@@ -564,5 +566,5 @@ export default function stavy(opts = {}) {
       }
     },
   }
-  return [main, sourceMapPlugin()]
+  return [main, sourceMapPlugin({ places })]
 }

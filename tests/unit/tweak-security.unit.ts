@@ -94,3 +94,11 @@ describe("N6: entity-encoded URLs and URL-carrying props", () => {
     expect(plan('<div className="p-2">x</div>', { type: "class", remove: [], add: ["[&_svg]:size-4"] }).ok).toBe(true)
   })
 })
+
+describe("N7: a < inside a string is not an element", () => {
+  it("refuses the R3 string", () => {
+    refused(plan(`const s = "<div className='a'>"`, { type: "class", remove: ["a"], add: ["b"] }, { line: 1, col: 12 }))
+    refused(plan("const s = `<div className='a'>`", { type: "class", remove: ["a"], add: ["b"] }, { line: 1, col: 12 }))
+    refused(plan(`const s = '<div className="a">'`, { type: "class", remove: ["a"], add: ["b"] }, { line: 1, col: 12 }))
+  })
+})

@@ -235,6 +235,8 @@ export function planTweak(text, at, edit) {
   if (bad) return bad
   const off = offsetOf(text, at.line, at.col)
   if (off < 0 || text[off] !== "<") return refuse("position", "the source moved since this page loaded — reload and select again")
+  // A `<` right after a quote is text in a string, not an element.
+  if (off > 0 && /["'`]/.test(text[off - 1])) return refuse("position", "that place is inside a string, not an element")
   const tag = readTag(text, off)
   if ("error" in tag) return refuse("position", tag.error)
   if (at.tag && tag.name !== at.tag) return refuse("position", `expected <${at.tag} at that position, found <${tag.name}>`)

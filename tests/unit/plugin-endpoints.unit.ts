@@ -145,3 +145,55 @@ describe("N5: every write needs the per-start token, which only the viewer's own
     }
   })
 })
+
+describe("N7: the tweak endpoint edits only app files the dev server compiled, at places it compiled", () => {
+  const SRC = '<div className="gap-2">x</div>\n'
+  const edit = { type: "class", remove: ["gap-2"], add: ["gap-4"] }
+  /** what Vite's transform would see for this file: a jsxDEV call with its source position */
+  const compile = (rel: string, line = 1, col = 1) =>
+    h.transform(`import { jsxDEV } from "react/jsx-dev-runtime";\njsxDEV("div", {}, void 0, false, { fileName: ${JSON.stringify(join(h.dir, rel))}, lineNumber: ${line}, columnNumber: ${col} }, this)`, join(h.dir, rel))
+  const put = (rel: string, text = SRC) => {
+    mkdirSync(join(h.dir, rel, ".."), { recursive: true })
+    writeFileSync(join(h.dir, rel), text)
+  }
+  const tweak = (op: string, rel: string, line = 1, col = 1) => h.viewer("POST", "/__stavy/tweak", { op, file: join(h.dir, rel), line, col, edit })
+
+  it.each(["tests/zz/x.test.tsx", "dist-zz/gen.tsx", ".stavy/zz/h.tsx", "vite.zz.config.tsx", "src/a.test.tsx", "src/a.spec.jsx", "test/b.tsx", "src/.hidden/c.tsx"])("refuses %s even when compiled", async (rel) => {
+    put(rel)
+    compile(rel)
+    for (const op of ["plan", "apply"]) {
+      const r = await tweak(op, rel)
+      expect(r.json).toMatchObject({ ok: false, code: "path" })
+      expect(r.json.before).toBeUndefined()
+    }
+    expect(readFileSync(join(h.dir, rel), "utf8")).toBe(SRC)
+  })
+  it("refuses an app file the dev server never compiled, and says nothing about its text", async () => {
+    put("src/never.tsx")
+    const r = await tweak("plan", "src/never.tsx")
+    expect(r.json).toMatchObject({ ok: false, code: "path" })
+    expect(JSON.stringify(r.json)).not.toContain("gap-2")
+  })
+  it("refuses a place in a compiled file that no element was compiled at (no read oracle)", async () => {
+    put("src/app.tsx", 'const secret = "<b className=\\"k\\">"\n' + SRC)
+    compile("src/app.tsx", 2, 1)
+    const r = await tweak("plan", "src/app.tsx", 1, 16)
+    expect(r.json).toMatchObject({ ok: false, code: "position" })
+    expect(JSON.stringify(r.json)).not.toContain("secret")
+  })
+  it("plans and applies at a compiled place", async () => {
+    put("src/app.tsx")
+    compile("src/app.tsx")
+    const p = await tweak("plan", "src/app.tsx")
+    expect(p.json).toMatchObject({ ok: true, before: '<div className="gap-2">x</div>', after: '<div className="gap-4">x</div>' })
+    expect((await tweak("apply", "src/app.tsx")).json).toMatchObject({ ok: true })
+    expect(readFileSync(join(h.dir, "src/app.tsx"), "utf8")).toContain("gap-4")
+  })
+  it("a file compiled again keeps only its new places", async () => {
+    put("src/app.tsx", "\n" + SRC)
+    compile("src/app.tsx", 1, 1)
+    compile("src/app.tsx", 2, 1)
+    expect((await tweak("plan", "src/app.tsx", 1, 1)).json).toMatchObject({ ok: false, code: "position" })
+    expect((await tweak("plan", "src/app.tsx", 2, 1)).json).toMatchObject({ ok: true })
+  })
+})

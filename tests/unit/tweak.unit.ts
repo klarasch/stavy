@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { mkdtempSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { editClasses, planTweak, readTag } from "../../scripts/lib/tweak.mjs"
@@ -95,10 +95,12 @@ describe("tweak on disk", () => {
     return root
   }
   const req = (file: string) => ({ file, ...at(2, "div"), edit: cls(["gap-2"], ["gap-4"]) })
+  /** what the source-map plugin records when the dev server compiles src/a.tsx */
+  const compiled = (root: string) => new Map([[realpathSync(join(root, "src/a.tsx")), new Set([`${at(2).line}:${at(2).col}`])]])
 
   it("plans without writing, applies, and undoes", () => {
     const root = setup()
-    const t = createTweaker(root)
+    const t = createTweaker(root, { places: compiled(root) })
     const file = join(root, "src/a.tsx")
     expect(t.run(req(file), true)).toMatchObject({ ok: true, file: "src/a.tsx" })
     expect(readFileSync(file, "utf8")).toBe(src)
@@ -110,7 +112,7 @@ describe("tweak on disk", () => {
   })
   it("won't undo over an edit made since", () => {
     const root = setup()
-    const t = createTweaker(root)
+    const t = createTweaker(root, { places: compiled(root) })
     const file = join(root, "src/a.tsx")
     t.run(req(file), false)
     writeFileSync(file, readFileSync(file, "utf8") + "\n// mine")
