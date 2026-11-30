@@ -389,14 +389,11 @@ team. Tick it once per repo, and again on each update.
 
 - [ ] Start the app with the plain dev server on localhost. Do **not** use
       `--host`, `host: true`, `allowedHosts: true`, a Docker/VM/Codespaces port
-      forward or a tunnel while Stavy's plugin is loaded. The request guard
-      stops other **web pages**, not programs: anything that can reach the port
-      (another program on your computer, or anyone on the network when the
-      server is exposed) can write rounds and content and apply tweaks. If the
-      server must be reachable, use `stavy({ writes: false })`.
-      <!-- For the merger: when the dev-endpoint token from the F3a branch is in this tree, replace the
-           previous sentence with "dev endpoints require a per-session token and refuse web pages; still
-           keep the server on localhost" and delete the "programs" caveat. -->
+      forward or a tunnel while Stavy's plugin is loaded. Writes need a
+      per-session token that only the viewer page in your browser is given, so
+      other web pages and other computers are refused. A program on your own
+      computer that imitates the viewer's request can still get the token. If
+      the server must be reachable by anyone else, use `stavy({ writes: false })`.
 - [ ] Treat other programs on your machine as able to write through the dev
       endpoints. Review `git status` and `git diff` before every commit: look
       for new files in `stavy-content/` with no extension or an unusual one,
