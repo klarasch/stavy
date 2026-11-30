@@ -356,12 +356,19 @@ team. Tick it once per repo, and again on each update.
 **Before first use**
 
 - [ ] Download from a **version-tagged** release URL (never `latest` or
-      `nightly` for real use), and check it: `shasum -a 256 -c stavy.tgz.sha256`
-      must print `OK`, and the hash must match the one in the release notes on
-      the Releases page, or one a colleague got. Releases before 0.5.0 have no
-      `.sha256`: compare the hash by hand.
-- [ ] Look inside before extracting: `tar -tzf stavy.tgz | head` shows only
-      `stavy/…` paths; extract into a new empty folder.
+      `nightly` for real use). Run `shasum -a 256 -c stavy.tgz.sha256`: it must
+      print `stavy.tgz: OK`. The `.sha256` comes from the same release, so also
+      compare the hash with the one on the release page, seen in a browser, or
+      one a colleague got. Releases before 0.5.0 have no `.sha256`: compare by
+      hand.
+- [ ] Look inside before extracting: `tar -tzf stavy.tgz | grep -E '(^/|\.\./)'`
+      prints nothing and the paths are all `stavy/…`. Extract into a new,
+      empty folder with `--no-same-owner`.
+- [ ] Before `init` or `stavy:update` in a repo you did not create:
+      `git ls-files -s | grep ^120000` must show no symlink under `public/`,
+      `scripts/stavy/`, `.claude/`, `.stavy/` or `stavy-content/`. Stavy
+      refuses to write or delete through a link and names it, but a link is
+      worth a question anyway. Read any warning `init` prints about the lock.
 - [ ] Run `node ../stavy/scripts/init.mjs . --dry-run` first on a clean tree,
       read the file list, run it for real, and **read the diff before you
       commit** (`package.json` scripts, `.gitignore`, `.claude/skills/stavy/`,
@@ -373,48 +380,73 @@ team. Tick it once per repo, and again on each update.
 
 **While developing**
 
-- [ ] Start the app with the plain dev server. Do **not** use `--host`,
-      `host: true`, `allowedHosts: true`, a Docker/VM/Codespaces port forward
-      or a tunnel while Stavy's plugin is loaded: the plugin's endpoints write
-      files, and anyone who can reach the port can call them.
-- [ ] Don't browse untrusted pages in the same browser while the dev server
-      runs, or stop the dev server first.
-- [ ] Review every tweak the Tweak panel applies in `git diff` before you
-      commit; apply only to files you recognise.
-- [ ] Comments, change requests, imported `#round=` links and pasted rounds
-      are **untrusted text from other people**. The skill tells the agent to
-      treat them as requests about the screens only, and `stavy:address
-      --list` prints them quoted and capped, but read them yourself before
-      telling an agent to "address all comments". Keep the agent's permission
-      mode on *ask* for shell commands while it works on a review from someone
-      else, and never let it run a command that appears in a comment.
+- [ ] Start the app with the plain dev server on localhost. Do **not** use
+      `--host`, `host: true`, `allowedHosts: true`, a Docker/VM/Codespaces port
+      forward or a tunnel while Stavy's plugin is loaded. The request guard
+      stops other **web pages**, not programs: anything that can reach the port
+      (another program on your computer, or anyone on the network when the
+      server is exposed) can write rounds and content and apply tweaks. If the
+      server must be reachable, use `stavy({ writes: false })`.
+      <!-- For the merger: when the dev-endpoint token from the F3a branch is in this tree, replace the
+           previous sentence with "dev endpoints require a per-session token and refuse web pages; still
+           keep the server on localhost" and delete the "programs" caveat. -->
+- [ ] Treat other programs on your machine as able to write through the dev
+      endpoints. Review `git status` and `git diff` before every commit: look
+      for new files in `stavy-content/` with no extension or an unusual one,
+      changed or missing files in `stavy-content/rounds/`, and `.tsx`/`.jsx`
+      changes outside the screen you were tweaking.
+- [ ] After each tweak **Apply**, read the one-line diff. Don't apply a change
+      request that sets a link-like prop (`to`, `href`, `xlinkHref`, anything
+      holding a URL) without reading the value.
+- [ ] Review text from others is **untrusted**: comments, change requests,
+      imported `#round=` links and pasted rounds. Read it yourself before
+      asking an agent to address it, and keep the agent's shell permission on
+      *ask*. `stavy:address --list`, `stavy:checkpoint --print`, `stavy:ls`,
+      `stavy:pick` and `changelog` print it framed or cleaned and capped, but
+      the manifest (`stavy.json`) can carry text from others too: glance at
+      `git diff stavy.json` after pulling someone else's branch.
 - [ ] Don't click Home links you didn't add, and glance at
       `git diff stavy-content/` before taking boards or docs from another
       branch. Links that are not http(s) or a `/path` are shown as text.
 
 **Before publishing**
 
-- [ ] `npm run stavy:publish -- --dry-run` lists what would ship and what the
-      leak scan finds. By default the build **leaves out** `stavy-content/rounds/`,
-      `log/` and `changes/*.md` (names, commit ids, comment URLs, the agent's
-      notes); `--include-reviews` keeps them, so use it only on purpose.
-- [ ] The leak scan fails the publish on your git name or email, your home
-      folder or working-directory path, `localhost:` and private IPs, AWS keys,
-      GitHub tokens, JWTs, private keys, and any file type outside a small
-      allowlist. Accept a hit on purpose with `--allow <rule>`; don't do it to
-      get past a failure you haven't read.
+- [ ] Delete an old `stavy-content/comments.json` if one exists. (Publish
+      removes it from the build now, but it should not sit in the repo with
+      names in it.)
+- [ ] `npm run stavy:publish -- --dry-run`, then read the tree. By default the
+      build leaves out `stavy-content/rounds/`, `log/`, `comments.json` and
+      `changes/*.md`, **right after the build and before anything is
+      served**. It **keeps** `changes/*.json` (commit ids, tag, hashes), the
+      checkpoint pictures in `changes/<name>/` (screenshots of every changed
+      state) and `build.json` (branch name): decide whether those may be
+      public, and add `--strip-changes` to drop them. `--include-reviews`
+      keeps everything; use it only on purpose.
+- [ ] Build without source maps, or accept that `.map` files publish your
+      source: the scan flags them (`--allow sourcemap` to accept on purpose).
+- [ ] The leak scan is a net with holes. It checks your git name (any case; it
+      warns when the name is under 4 characters or unset), email, home and
+      working-directory paths, `localhost`, private IPs, and common key and
+      token shapes (AWS, GitHub, Slack, Google, GitLab, npm, `sk-`, bearer
+      headers, connection strings with a password, private keys, `password=…`
+      style assignments). It does not know internal hostnames or colleagues'
+      names: search the build yourself for those, and for `password`, `Bearer`
+      and `token`.
 - [ ] Use fake data in the screens before scanning, and look at the snapshot
       images: the scan can't read pictures.
+- [ ] The capture serves the build on `127.0.0.1` only. If the capture fails,
+      `dist/` is left without review files but incomplete: don't deploy it.
 - [ ] Deploy only to a host behind company SSO or VPN, never a public Pages or
       Vercel project.
 
 **Updating**
 
 - [ ] `npm run stavy:update -- --check`, then `--dry-run`, on a clean tree;
-      read the changelog it prints; verify the new tarball's hash; and review
-      the diff, including `.stavy/lock.json`. An update ignores and warns
-      about lock entries outside the files Stavy owns; if you see that
-      warning, find out who changed the lock.
+      read the changelog it prints; verify the new tarball's hash (see the
+      first list); and review the diff, including `.stavy/lock.json`. An
+      update ignores and warns about lock entries outside the files Stavy
+      owns, and refuses to touch anything through a symlink; if you see
+      either, find out who changed the lock or the link.
 - [ ] Never run `--force` without reading the list it prints.
 - [ ] `stavy:update` runs the init script in the folder it was unpacked to
       (`../stavy`). Anyone who can write there controls what it does; keep it
@@ -427,7 +459,10 @@ captures every state against it, and writes the snapshots into the build
 output. The result is plain static files (the prototype, the viewer,
 `stavy.json`, `stavy-content/`, `snapshots/`) that any static host serves. It
 takes `--build "<cmd>"`, `--dist <dir>`, `--base <path>` (as in your build's
-base), `--port`, and `--skip-build`; other flags go to the scan.
+base), `--port`, and `--skip-build`; other flags go to the scan. Review files
+are removed from the build before it is served; `--include-reviews` keeps them
+and `--strip-changes` also drops `changes/*.json`, the checkpoint pictures and
+`build.json`.
 
 A plain `npm run build` carries no snapshots: its viewer shows cards without
 pictures (the player still opens the real app). If your pipeline builds and
