@@ -68,3 +68,29 @@ describe("tweak: what is allowed still works, and the tag is checked after the r
     expect(r.before.length).toBeLessThanOrEqual(201)
   })
 })
+
+describe("N6: entity-encoded URLs and URL-carrying props", () => {
+  // @ts-expect-error plain ES modules shipped to adopters as-is
+  const lib = import("../../scripts/lib/tweak.mjs")
+  it("refuses the two R3 payloads", () => {
+    refused(plan("<a>x</a>", { type: "prop", name: "xlinkHref", from: null, to: "java&#115;cript:alert(1)" }))
+    refused(plan("<Link>x</Link>", { type: "prop", name: "to", from: null, to: "javascript&colon;alert(document.domain)" }))
+  })
+  it("refuses & in any prop value, on any prop", () => {
+    for (const to of ["java&#115;cript:x", "&#106;avascript:x", "a&amp;b", "&colon;", "x&"]) refused(plan('<div variant="a">x</div>', { type: "prop", name: "variant", from: "a", to }))
+  })
+  it("refuses URL-carrying names whatever the value", () => {
+    for (const name of ["xlinkHref", "xlink:href", "XLINKHREF", "to", "data", "poster", "ping", "background", "cite", "formaction", "formAction"])
+      refused(plan("<div>x</div>", { type: "prop", name, from: null, to: "safe" }))
+  })
+  it("the scheme test runs on the decoded value", async () => {
+    const { validPropValue, decodeEntities } = await lib
+    expect(decodeEntities("java&#115;cript&colon;x")).toBe("javascript:x")
+    expect(decodeEntities("&#x6A;ava")).toBe("java")
+    expect(validPropValue("outline")).toBe(true)
+    expect(validPropValue("data-x")).toBe(true)
+  })
+  it("Tailwind's & in class tokens still works", () => {
+    expect(plan('<div className="p-2">x</div>', { type: "class", remove: [], add: ["[&_svg]:size-4"] }).ok).toBe(true)
+  })
+})

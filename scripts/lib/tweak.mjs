@@ -143,13 +143,31 @@ const MAX_TOKEN = 100
 /** A class token or a prop value: no whitespace, quotes, backtick, `$`, backslash, braces or angle brackets (Tailwind's `:[]/%#.!()_,` are fine). */
 export const TOKEN = /^[^\s"'`$\\{}<>]+$/
 const ATTR_NAME = /^[A-Za-z][\w:-]*$/
-/** Attributes that are code or load things: never written by a tweak. */
-const FORBIDDEN_ATTR = /^(on.*|ref|key|dangerouslySetInnerHTML|style|href|src|srcDoc|action|formAction)$/i
+/** Attributes that are code or load things (URLs included, e.g. a router's `to`): never written by a tweak. */
+const FORBIDDEN_ATTR = /^(on.*|ref|key|dangerouslySetInnerHTML|style|href|src|srcDoc|srcSet|action|formAction|xlinkHref|xlink:href|to|data|poster|ping|background|cite)$/i
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:/i
 
+const NAMED = { colon: ":", tab: "\t", newline: "\n", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", sol: "/", bsol: "\\", lpar: "(", rpar: ")", period: ".", comma: "," }
+/** HTML entities decoded as JSX decodes them in a string attribute (numeric, and the names that matter for a scheme test). */
+export function decodeEntities(s) {
+  return String(s).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);?/gi, (m, e) => {
+    if (e[0] === "#") {
+      const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)
+      return Number.isFinite(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m
+    }
+    return NAMED[e.toLowerCase()] ?? m
+  })
+}
+
 export const validToken = (t) => typeof t === "string" && t.length > 0 && t.length <= MAX_TOKEN && TOKEN.test(t)
-/** A prop value a tweak may write: one token, and not a URL with a scheme. */
-export const validPropValue = (t) => validToken(t) && !URL_SCHEME.test(t)
+/**
+ * A prop value a tweak may write: one token, no `&` (JSX decodes HTML entities in
+ * string attributes, so `java&#115;cript:` would become a URL), and not a URL
+ * with a scheme, tested again after decoding and dropping control characters
+ * and spaces, as a browser would read it.
+ */
+export const validPropValue = (t) =>
+  validToken(t) && !t.includes("&") && !URL_SCHEME.test(t) && !URL_SCHEME.test(decodeEntities(t).replace(/[\u0000-\u0020\u007f-\u009f]/g, ""))
 export const validAttrName = (n) => typeof n === "string" && n.length <= 60 && ATTR_NAME.test(n) && !FORBIDDEN_ATTR.test(n)
 
 /** The shape of an edit, nothing about the source. Returns a refusal or null. */
