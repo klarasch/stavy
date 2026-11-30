@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFil
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 // @ts-expect-error plain ES modules shipped to adopters as-is
-import { blockedExt, deleteContentFile, writeContentFile } from "../../scripts/lib/content-fs.mjs"
+import { allowedName, deleteContentFile, writeContentFile } from "../../scripts/lib/content-fs.mjs"
 
 let root: string, content: string, outside: string
 beforeEach(() => {
@@ -19,13 +19,38 @@ describe("content writer", () => {
     writeContentFile(content, join(content, "boards/a.json"), "{}")
     expect(readFileSync(join(content, "boards/a.json"), "utf8")).toBe("{}")
   })
-  it("refuses extensions a browser would run", () => {
-    for (const n of ["x.html", "x.HTM", "x.js", "x.mjs", "x.cjs", "x.xml", "x.xhtml", "x.svg", "x.SVG"]) {
-      expect(blockedExt(n)).toBe(true)
-      expect(() => writeContentFile(content, join(content, n), "<script>")).toThrow(/can not be written/)
-      expect(existsSync(join(content, n))).toBe(false)
-    }
-    for (const n of ["a.json", "a.md", "a.png", "a.webp", "a"]) expect(blockedExt(n)).toBe(false)
+  it("takes only data and raster-image names (an allowlist on the last segment)", () => {
+    for (const n of ["a.json", "a.md", "a.txt", "a.png", "a.jpg", "a.JPEG", "a.webp", "a.gif", "boards/x-1_2.json", "My notes.md"]) expect(allowedName(n)).toBe(true)
+  })
+  // R3 N2: each of these was accepted by the old denylist, and the browser ran script from most of them.
+  it.each([
+    ["x.xht", "served as application/xhtml+xml"],
+    ["x.xsl", "served as application/xml"],
+    ["x.xslt", "served as application/xml"],
+    ["x.svgz", "served as image/svg+xml"],
+    ["x.html ", "trailing space, served as text/html"],
+    ["noext", "no type, sniffed"],
+    ["x.mht", "unknown type, sniffed"],
+    ["x.shtml", "served as text/html"],
+    ["x.html.", "trailing dot"],
+    ["x.ｈtml", "full-width letter"],
+    ["x.pdf", "not data"],
+    ["x.wasm", "not data"],
+    ["x.css", "not data"],
+    ["x.jsx", "not data"],
+    ["x.html", "old denylist"],
+    ["x.svg", "old denylist"],
+    ["x.js", "old denylist"],
+    [".json", "no name, only a dot"],
+    ["a..json", "two dots"],
+    ["a\u0007.json", "control character"],
+    ["ä.json", "non-ASCII"],
+    ["x.json\u200b", "zero-width after the extension"],
+  ])("refuses %j (%s)", (n) => {
+    const name = n
+    expect(allowedName(name)).toBe(false)
+    expect(() => writeContentFile(content, join(content, name), "<script>alert(1)</script>")).toThrow(/can not be written/)
+    expect(existsSync(join(content, name))).toBe(false)
   })
   it("refuses to write through a symlinked folder", () => {
     symlinkSync(outside, join(content, "boards"))

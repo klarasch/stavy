@@ -36,3 +36,19 @@ describe("N4: the Host check runs before any file is served", () => {
     expect((await h.send("GET", "/__stavy/health", { headers: { host: "evil.com" } })).status).toBe(403)
   })
 })
+
+describe("N2: the content writer takes only data and raster images", () => {
+  it.each(["x.xht", "x.xsl", "x.xslt", "x.svgz", "x.html%20", "noext", "x.mht", "x.shtml", "x.html.", "x.%EF%BD%88tml", "x.pdf", "x.wasm", "x.css", "x.jsx", "x.svg"])("PUT /__stavy/content/%s → refused, nothing written", async (name) => {
+    const r = await h.viewer("PUT", `/__stavy/content/${name}`, "<script>alert(1)</script>", { "content-type": "text/plain" })
+    expect(r.status).toBe(400)
+    expect(existsSync(join(h.dir, "stavy-content", decodeURIComponent(name)))).toBe(false)
+  })
+  it("PUT of a board and a doc still works", async () => {
+    expect((await h.viewer("PUT", "/__stavy/content/boards/a.json", { items: [] })).status).toBe(200)
+    expect((await h.viewer("PUT", "/__stavy/content/docs/a.md", "# hi", { "content-type": "text/markdown" })).status).toBe(200)
+  })
+  it("everything the plugin answers carries nosniff", async () => {
+    writeFileSync(join(h.dir, "stavy-content/a.json"), "{}")
+    for (const p of ["/stavy.json", "/stavy-content/a.json", "/__stavy/health", "/__stavy/nope", "/%E0%A4%A"]) expect((await h.send("GET", p)).headers["x-content-type-options"]).toBe("nosniff")
+  })
+})

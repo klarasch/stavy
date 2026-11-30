@@ -75,6 +75,7 @@ const TYPES = {
   ".webp": "image/webp",
   ".gif": "image/gif",
   ".svg": "image/svg+xml",
+  ".txt": "text/plain; charset=utf-8",
 }
 
 /**
@@ -117,6 +118,7 @@ export default function stavy(opts = {}) {
     res.statusCode = code
     res.setHeader("content-type", "application/json")
     res.setHeader("cache-control", "no-store")
+    res.setHeader("x-content-type-options", "nosniff")
     res.end(JSON.stringify(body))
   }
   const readBody = (req, max = LIMITS.json) =>
@@ -143,6 +145,11 @@ export default function stavy(opts = {}) {
   }
   /** Stream a file; a read error ends the response instead of reaching the process. */
   const sendFile = (res, file) => {
+    res.setHeader("content-type", TYPES[extname(file).toLowerCase()] ?? "application/octet-stream")
+    res.setHeader("cache-control", "no-store")
+    res.setHeader("x-content-type-options", "nosniff")
+    // Opened on its own (not as an <img> or a fetch), a file served here runs no script.
+    res.setHeader("content-security-policy", "sandbox")
     const s = createReadStream(file)
     s.on("error", () => res.destroy())
     return s.pipe(res)
@@ -393,11 +400,13 @@ export default function stavy(opts = {}) {
             if (dir.startsWith(resolve(cwd, "public") + sep) && existsSync(join(dir, "VERSION")) && existsSync(index)) {
               if (!path.endsWith("/")) {
                 res.statusCode = 302
+                res.setHeader("x-content-type-options", "nosniff")
                 res.setHeader("location", `${path}/${url.search}`)
                 return res.end()
               }
               res.setHeader("content-type", "text/html; charset=utf-8")
               res.setHeader("cache-control", "no-store")
+              res.setHeader("x-content-type-options", "nosniff")
               return res.end(readFileSync(index))
             }
           }
@@ -408,9 +417,6 @@ export default function stavy(opts = {}) {
             if (si !== -1 && rel === null) return json(res, 400, { ok: false, error: "malformed URL" })
             const file = rel !== null ? join(snapshotsDir, rel) : null
             if (file && file.startsWith(snapshotsDir + sep) && existsSync(file) && statSync(file).isFile()) {
-              res.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream")
-              res.setHeader("cache-control", "no-store")
-              res.setHeader("x-content-type-options", "nosniff")
               return sendFile(res, file)
             }
           }
@@ -425,9 +431,6 @@ export default function stavy(opts = {}) {
             if (ci !== -1 && safeDecode(path.slice(ci)) === null) return json(res, 400, { ok: false, error: "malformed URL" })
             const file = ci !== -1 ? contentPath(path.slice(ci + "/stavy-content/".length)) : null
             if (file && file.startsWith(contentDir) && existsSync(file) && statSync(file).isFile()) {
-              res.setHeader("content-type", TYPES[extname(file)] ?? "application/octet-stream")
-              res.setHeader("cache-control", "no-store")
-              res.setHeader("x-content-type-options", "nosniff")
               return sendFile(res, file)
             }
           }
