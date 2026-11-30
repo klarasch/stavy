@@ -355,9 +355,28 @@ export default function stavy(opts = {}) {
     server.watcher.on("unlink", changed)
   }
 
+  /**
+   * Why a /__stavy/* request may not go on, or null when it may: a foreign Host
+   * (any method), and for anything that is not a read the read-only switch, the
+   * guard (lib/guard.mjs) and this start's write token. → { status, body } | null
+   */
+  const refusal = (req, serverConfig, kind = "json") => {
+    if (!hostAllowed(req.headers.host, serverConfig))
+      return { status: 403, body: { ok: false, code: "host", error: `host "${String(req.headers.host).slice(0, 80)}" is not allowed (server.allowedHosts)` } }
+    if (req.method === "GET" || req.method === "HEAD") return null
+    if (opts.writes === false) return { status: 403, body: { ok: false, code: "read-only", error: "this Stavy dev server is read-only (writes: false)" } }
+    const denied = guardWrite(req, kind)
+    if (denied) return { status: denied.status, body: { ok: false, code: denied.code, reason: denied.error, error: denied.error } }
+    if (!tokenMatches(req, token)) return { status: 403, body: { ok: false, code: "token", reason: "missing or wrong x-stavy-token (reload the viewer)", error: "missing or wrong x-stavy-token (reload the viewer)" } }
+    return null
+  }
+
   const main = {
     name: "stavy",
     apply: "serve",
+    // For another dev plugin that adds its own /__stavy/* endpoint (this repo's
+    // demo config does): run the same checks, with the same token, before acting.
+    api: { refusal },
     // A one-line hook at the top of the app's <head>: inside a Stavy frame it
     // lets the viewer hold a tour step's spinner or toast from the first timer
     // (see lib/gate.mjs). Outside a frame it does nothing.
@@ -464,15 +483,8 @@ export default function stavy(opts = {}) {
           return next()
         }
         const route = path.slice(at + "/__stavy/".length)
-        if (!hostOk)
-          return json(res, 403, { ok: false, code: "host", error: `host "${String(req.headers.host).slice(0, 80)}" is not allowed (server.allowedHosts)` })
-        // Anything that is not a read: refused when the plugin is read-only, and otherwise only from the viewer itself.
-        if (req.method !== "GET" && req.method !== "HEAD") {
-          if (opts.writes === false) return json(res, 403, { ok: false, code: "read-only", error: "this Stavy dev server is read-only (writes: false)" })
-          const denied = guardWrite(req, route.startsWith("content/") ? "content" : "json")
-          if (denied) return json(res, denied.status, { ok: false, code: denied.code, reason: denied.error, error: denied.error })
-          if (!tokenMatches(req, token)) return json(res, 403, { ok: false, code: "token", reason: "missing or wrong x-stavy-token (reload the viewer)", error: "missing or wrong x-stavy-token (reload the viewer)" })
-        }
+        const refused = refusal(req, server.config.server, route.startsWith("content/") ? "content" : "json")
+        if (refused) return json(res, refused.status, refused.body)
         try {
           if (route === "health") {
             const r = refresher.status()
