@@ -20,7 +20,7 @@ import { pathToFileURL } from "node:url"
 import { CONTENT_DIR, STATE_DIM, instanceKey, normalizeManifest, resolveDims } from "./lib/model.mjs"
 import { loadBoards, walkItems, defaultSnapshotsDir } from "./lib/collect.mjs"
 import { explorationWarnings } from "./lib/exploration.mjs"
-import { field } from "./lib/untrusted.mjs"
+import { UNTRUSTED_HEADER, field } from "./lib/untrusted.mjs"
 
 // Core checking logic, importable so it can be unit tested without spawning a
 // process: takes the parsed manifest object and the directory it lives in
@@ -110,7 +110,7 @@ function validateContent(m, root, { err, warn, validateBoard }) {
     for (const it of all) {
       const iw = `${w} item "${it.id ?? "?"}"`
       if (it.id) {
-        if (seen.has(it.id)) warn(`${w}: duplicate item id "${it.id}"`)
+        if (seen.has(it.id)) err(`${w}: duplicate item id "${it.id}" (ids must be unique on one board; rename one)`)
         seen.add(it.id)
       }
       if (!BOARD_TYPES.includes(it.type)) {
@@ -238,6 +238,14 @@ export async function validate(m, root, flags = { coverage: false }) {
   const templateIndex = new Map((m.templates ?? []).map((t) => [t.id, t]))
   const pageIndex = new Map(m.pages.map((p) => [p.id, p]))
   const scenarioIndex = new Map(m.scenarios.map((s) => [s.id, s]))
+  // A merge of two branches that both added the same id leaves both: one would silently shadow the other.
+  for (const [kind, list] of [["screen", m.pages], ["scenario", m.scenarios]]) {
+    const seenIds = new Set()
+    for (const x of list) {
+      if (x?.id && seenIds.has(x.id)) err(`duplicate ${kind} id "${x.id}" (rename one; \`npm run stavy:doctor\` lists every duplicate)`)
+      seenIds.add(x?.id)
+    }
+  }
 
   function checkDims(where, page, dims) {
     for (const [d, v] of Object.entries(dims ?? {})) {
@@ -283,7 +291,7 @@ export async function validate(m, root, flags = { coverage: false }) {
         warn(`${w}: a state has no id`)
         continue
       }
-      if (seenStates.has(st.id)) warn(`${w}: duplicate state id "${st.id}"`)
+      if (seenStates.has(st.id)) err(`${w}: duplicate state id "${st.id}" (rename one; two states with one id cannot both be shown)`)
       seenStates.add(st.id)
       if (!st.url && !page.url) warn(`${w} state "${st.id}": no url, and the page has none to fill`)
       else if (st.url && !/^(\/|[a-z]+:\/\/)/i.test(st.url)) warn(`${w} state "${st.id}": url should start with "/" (or be absolute): "${st.url}"`)
@@ -497,6 +505,8 @@ async function main() {
   // ---- report (the schema-not-checked warning, when present, is pushed
   // first in validate() so it prints as the very first line here — loud on
   // purpose, per README feedback item 4)
+  // What is printed below quotes names and ids from files other people edit: say so once, only when there is something to print.
+  if (warnings.length || errors.length) console.log(UNTRUSTED_HEADER)
   for (const w of warnings) console.log(`  warn  ${field(w, 500)}`)
   for (const e of errors) console.log(`  ERROR ${field(e, 500)}`)
   console.log(`\n${fidelitySummary(m.pages)}`)

@@ -57,8 +57,8 @@ builds the viewer itself.) Init copies:
 | `.stavy/lock.json` | which of these Stavy owns, with hashes; commit it |
 
 It adds `.stavy/snapshots/` to `.gitignore`, and adds `stavy:validate`,
-`stavy:scan`, `stavy:migrate`, `stavy:format`, `stavy:publish`, `stavy:tests` and
-`stavy:update` to `package.json` when absent. `stavy:scan` picks up a Vite
+`stavy:scan`, `stavy:migrate`, `stavy:format`, `stavy:publish`, `stavy:doctor`,
+`stavy:tests` and `stavy:update` to `package.json` when absent. `stavy:scan` picks up a Vite
 `base` or Next `basePath` from your config file at install time and bakes it
 in as `--app` (best-effort; see the base-path note below if it isn't
 detected). Everything except `public/stavy.json`, `public/stavy-content/` and
@@ -413,7 +413,7 @@ team. Tick it once per repo, and again on each update.
       imported `#round=` links and pasted rounds. Read it yourself before
       asking an agent to address it, and keep the agent's shell permission on
       *ask*. `stavy:address --list`, `stavy:checkpoint --print`, `stavy:ls`,
-      `stavy:pick` and `changelog` print it framed or cleaned and capped, but
+      `stavy:pick`, `stavy:doctor` and `changelog` print it framed or cleaned and capped, but
       the manifest (`stavy.json`) can carry text from others too: glance at
       `git diff stavy.json` after pulling someone else's branch.
 - [ ] Don't click Home links you didn't add, and glance at

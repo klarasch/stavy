@@ -175,6 +175,12 @@ already there. Never edit an older note. To only read the comparison:
 `npm run stavy:checkpoint -- --print [--since <name>]`. Mark screens ready
 later with `-- --mark-ready <name> <screen>`.
 
+## After a merge or an update
+
+`npm run stavy:doctor` (read-only; `-- --json` for scripts) says in plain words
+what a merge broke: conflict markers, duplicate or dangling ids, unreadable
+rounds, a stale lock. Run it before anything else when screens look blank.
+
 ## Don't write these unless asked
 
 Docs, boards, `decisions/`, the changelog and handover notes, and local
