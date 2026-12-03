@@ -160,7 +160,8 @@ export function diagnose({ manifestPath, cwd = process.cwd(), snapshots } = {}) 
     const versionFile = [join(root, dir, "VERSION"), join(cwd, "public", dir, "VERSION")].find((p) => existsSync(p))
     const installed = versionFile ? (readText(versionFile) ?? "").trim().split(/\s+/)[0] : ""
     const locked = lock.upstream?.version
-    if (installed && typeof locked === "string" && installed !== locked)
+    // A checkout that is not a release writes a commit id as its VERSION: nothing to compare then.
+    if (/^\d+\.\d+/.test(installed) && typeof locked === "string" && installed !== locked)
       add("warn", "version", `.stavy/lock.json says Stavy ${field(locked, 60)}, but the viewer in ${rel(dirname(versionFile))} is ${field(installed, 60)}. Usually one branch updated Stavy and another did not.`, "Run `npm run stavy:update` (running it again is safe), then commit.", lockFile)
   }
 

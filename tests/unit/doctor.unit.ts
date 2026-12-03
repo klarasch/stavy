@@ -127,6 +127,8 @@ describe("doctor", () => {
     expect(f).toHaveLength(1)
     expect(f[0]).toMatchObject({ level: "warn", group: "version" })
     expect(f[0].next).toContain("stavy:update")
+    put("stavy/VERSION", "8c7d6f305075\n")
+    expect(run().findings).toEqual([])
     put("stavy/VERSION", "0.5.0 (abc)\n")
     expect(run().findings).toEqual([])
     put(".stavy/lock.json", "<<<<<<< a\n=======\n>>>>>>> b\n")
