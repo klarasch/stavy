@@ -12,23 +12,52 @@ line into a decision entry or a note in the doc. Then load `docs.md` or
 
 ## Changelog
 
-After each change the person would want to know about, add to
-`stavy-content/changelog.md` (newest first, under today's date or the current
-version, `## 2026-10-20`): what changed on the map (screens, states, flows,
-boards) and *why*, in one line each, from the conversation. Skip pure
-refactors. Home shows the latest entries.
+After each change the person would want to know about, add one file
+`stavy-content/changelog/<YYYY-MM-DD>-<slug>.md` (today's date, a lowercase
+hyphenated slug of the title, at most 60 characters; if that name exists add
+`-` and 4 random characters; never a number). One entry per file, so branches
+never conflict:
+
+```md
+# Approval story board added
+
+- **Approval story** board: the manager's queue to approved. Why: the review asked how an expense moves.
+- Expense detail gained a **Changes requested** state.
+```
+
+What changed on the map (screens, states, flows, boards) and *why*, one line
+each, from the conversation. Skip pure refactors. Home shows the newest
+entries. An old `stavy-content/changelog.md` is still read, shown after these;
+never add to it (`npm run stavy:migrate -- --changelog` splits it on request).
 
 ## Decision log
 
-When the person makes a design decision in conversation, record it in
-`stavy-content/decisions.md`, newest first:
+When the person makes a design decision in conversation, record it with the
+script, one file per decision (no numbering, so branches never conflict):
 
-```md
-## 2026-10-20 — Rejecting an expense always asks for a reason
-**Why:** what made this the choice, in their words.
-**Alternatives:** what else was on the table.
-**Status:** decided
+```
+npm run stavy:decide -- "<title>" --why "<their reason, in their words>" \
+  [--alternatives "<what else was on the table>"] \
+  [--status decided|open|superseded] [--superseded-by <file-name-without-.md>]
 ```
 
-Status is `decided`, `open` or `superseded`. Record only what the person
-actually decided; never invent a decision or its reasons, and ask if unsure.
+It writes `stavy-content/decisions/<YYYY-MM-DD>-<slug>.md` and prints the path;
+it never overwrites. The file is `# Title`, then `**Why:**`, `**Alternatives:**`,
+`**Status:**` lines. To change a decision's status, edit that line in its file.
+An old `stavy-content/decisions.md` is still read and shown after these;
+never add to it or rewrite it (`npm run stavy:migrate -- --decisions` splits it
+when the person asks).
+
+A decision's id is its file name without `.md` (`<date>-<slug>`); it never
+changes, so a later title edit keeps the id (never rename the file). Refer to
+one by id, or by the bare slug when only one file has it, in `--superseded-by`,
+docs and notes (`?doc=decisions#<id>`). A slug that fits several files shows
+them all; use the full id then.
+
+To read the whole log or changelog as one document, newest first with the old
+single file under "Earlier": `npm run stavy:compose -- decisions|changelog`
+(prints; `--out <file>` writes a new file; `--ref <id|slug>` prints one entry).
+It writes nothing into the repo by default.
+
+Record only what the person actually decided; never invent a decision or its
+reasons, and ask if unsure.

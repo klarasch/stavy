@@ -234,7 +234,9 @@ export function BoardView() {
 
           {!hidden && (
             <>
-              <div className="ps ps-glass absolute top-4 left-4 z-20 rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
+              <div className="ps-topstack">
+              <div className="ps-topbar">
+              <div className="ps ps-glass ps-bar-title rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
                 <Layers className="size-4" style={{ color: "var(--ps-muted)" }} />
                 <span className="font-semibold text-[13px]">Stavy</span>
                 <span style={{ color: "var(--ps-faint)" }}>/</span>
@@ -261,7 +263,7 @@ export function BoardView() {
                 )}
               </div>
 
-              <div className="ps ps-glass absolute top-4 right-4 z-20 rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
+              <div className="ps ps-glass ps-bar-tools rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
                 {writable && (
                   <>
                     <PsButton active={editMode} tip="Edit this board" keys={["E"]} tipBelow onClick={() => setFlag("e", !editMode)}>
@@ -322,6 +324,8 @@ export function BoardView() {
                 <PsDivider />
                 <ThemeToggle tipBelow />
                 <HelpButton tipBelow />
+              </div>
+              </div>
               </div>
 
               <ShortcutsSheet

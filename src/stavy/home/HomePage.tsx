@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import { BookOpen, ChevronDown, ExternalLink, FileText, Globe, Layers, Link as LinkIcon, Map as MapIcon, Pencil, Plus, Presentation, Trash2 } from "../icons"
 import { cn } from "../cn"
-import { manifest, loadBoard, loadText, useManifestRev, pageUrl, contentUrl } from "../manifest"
+import { manifest, loadBoard, useManifestRev, pageUrl, contentUrl } from "../manifest"
 import { StatusControl, statusLabel } from "../status"
 import { fetchCommits, useContentRev, useDev, type RepoCommit } from "../dev"
 import { HelpButton, ShortcutsSheet, ThemeToggle, cycleTheme, useChrome, useHotkeys } from "../chrome"
@@ -12,13 +12,15 @@ import { PageSwitcher } from "../boards/PageSwitcher"
 import { boardHref, docHref, mapHref, saveLinks, useContentIndex, useSnapshotsRev } from "../boards/store"
 import { boardCover } from "../boards/resolve"
 import type { BoardFile, BoardItem, ContentLink, ReadyMark } from "../types"
-import { parseDecision, relativeDate, splitSections, type Section } from "./sections"
+import { parseDecision, relativeDate, type Section } from "./sections"
+import { allSections, useLogEntries } from "./useLog"
 
 /**
  * Home: the front page of a workspace. What this is, where its work lives
  * elsewhere (links), the boards and docs, what changed lately and what was
- * decided. Everything is read from stavy-content/ — index.json, changelog.md,
- * decisions.md — so an agent keeps it current by editing files.
+ * decided. Everything is read from stavy-content/ — index.json, the entries in
+ * changelog/ and decisions/ (one file each; the old changelog.md and decisions.md
+ * are still read, after them) — so an agent keeps it current by editing files.
  */
 export function HomePage() {
   const index = useContentIndex()
@@ -26,10 +28,10 @@ export function HomePage() {
   const { hidden, theme, setTheme } = useChrome()
   useManifestRev()
   useHotkeys({ t: () => setTheme(cycleTheme(theme)) })
-  const changelog = useText("changelog.md")
-  const decisions = useText("decisions.md")
-  const changes = useMemo(() => (changelog ? splitSections(changelog).slice(0, 3) : []), [changelog])
-  const decided = useMemo(() => (decisions ? splitSections(decisions).slice(0, 4).map(parseDecision) : []), [decisions])
+  const changelog = useLogEntries("changelog", 3)
+  const decisions = useLogEntries("decisions", 4)
+  const changes = useMemo(() => allSections(changelog.files, changelog.legacy).slice(0, 3), [changelog])
+  const decided = useMemo(() => allSections(decisions.files, decisions.legacy).slice(0, 4).map(parseDecision), [decisions])
   const commits = useCommits()
   const boards = index.boards ?? []
   const docs = index.docs ?? []
@@ -38,8 +40,8 @@ export function HomePage() {
   return (
     <div className="ps h-screen flex flex-col" style={{ background: "var(--ps-canvas-bg)" }} data-testid="home">
       {!hidden && (
-        <div className="flex items-center justify-between gap-3 p-4 pb-0">
-          <div className="ps-glass rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
+        <div className="ps-topbar-flow">
+          <div className="ps-glass ps-bar-title rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
             <Layers className="size-4" style={{ color: "var(--ps-muted)" }} />
             <span className="font-semibold text-[13px]">Stavy</span>
             <span style={{ color: "var(--ps-faint)" }}>/</span>
@@ -47,7 +49,7 @@ export function HomePage() {
             <span style={{ color: "var(--ps-faint)" }}>/</span>
             <PageSwitcher current={{ kind: "home" }} />
           </div>
-          <div className="ps-glass rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
+          <div className="ps-glass ps-bar-tools rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
             <ThemeToggle tipBelow />
             <HelpButton tipBelow />
           </div>
@@ -95,8 +97,14 @@ export function HomePage() {
                   <Link key={d.id} to={docHref(d.id)} className="ps-home-card ps-home-doc">
                     <FileText className="ps-home-doc-icon" />
                     <div>
-                      <div className="ps-home-card-title">{d.title}</div>
-                      {d.description && <div className="ps-sub">{d.description}</div>}
+                      <div className="ps-home-card-title ps-clamp ps-clamp-2" title={d.title}>
+                        {d.title}
+                      </div>
+                      {d.description && (
+                        <div className="ps-sub ps-clamp ps-clamp-3" title={d.description}>
+                          {d.description}
+                        </div>
+                      )}
                     </div>
                   </Link>
                 ))}
@@ -110,8 +118,8 @@ export function HomePage() {
                 What changed <Link to={docHref("changelog")} className="ps-home-more">All changes</Link>
               </h2>
               <div className="ps-home-changes">
-                {changes.map((c) => (
-                  <ChangeEntry key={c.title} section={c} />
+                {changes.map((c, i) => (
+                  <ChangeEntry key={`${i}-${c.title}`} section={c} />
                 ))}
               </div>
             </section>
@@ -126,13 +134,35 @@ export function HomePage() {
                 {decided.map((d, i) => (
                   <article key={i} className="ps-home-decision">
                     <div className="ps-home-decision-h">
-                      <span className="ps-home-decision-t">{d.title}</span>
-                      {d.status && <span className={cn("ps-chip ps-chip-sm", `ps-status-${d.status.toLowerCase().split(/\W/)[0]}`)}>{d.status}</span>}
+                      <span className="ps-home-decision-t ps-clamp ps-clamp-3" title={d.title}>
+                        {d.title}
+                      </span>
+                      {d.status && (
+                        <span className={cn("ps-chip ps-chip-sm", `ps-status-${d.status.toLowerCase().split(/\W/)[0]}`)} title={d.status}>
+                          {d.status}
+                        </span>
+                      )}
                     </div>
-                    {d.date && <div className="ps-sub">{d.date}</div>}
-                    {d.why && <p>{d.why}</p>}
+                    {(d.date || d.supersededBy) && (
+                      <div className="ps-sub">
+                        {d.date}
+                        {d.supersededBy && (
+                          <>
+                            {d.date ? " · " : ""}replaced by{" "}
+                            <Link to={`${docHref("decisions")}#${encodeURIComponent(d.supersededBy)}`} title={d.supersededBy}>
+                              {d.supersededBy}
+                            </Link>
+                          </>
+                        )}
+                      </div>
+                    )}
+                    {d.why && (
+                      <p className="ps-clamp ps-clamp-6" title={d.why}>
+                        {d.why}
+                      </p>
+                    )}
                     {d.alternatives && (
-                      <p className="ps-sub">
+                      <p className="ps-sub ps-clamp ps-clamp-3" title={d.alternatives}>
                         <span className="ps-home-k">Instead of</span> {d.alternatives}
                       </p>
                     )}
@@ -164,23 +194,6 @@ export function HomePage() {
   )
 }
 
-/** A Markdown file in stavy-content, live-reloaded in dev; null until loaded or when absent. */
-function useText(file: string): string | null {
-  const rev = useContentRev()
-  const [text, setText] = useState<string | null>(null)
-  useEffect(() => {
-    let off = false
-    loadText(file).then(
-      (t) => !off && setText(t),
-      () => !off && setText(null)
-    )
-    return () => {
-      off = true
-    }
-  }, [file, rev])
-  return text
-}
-
 function useCommits(): RepoCommit[] | null {
   const rev = useContentRev()
   const [rows, setRows] = useState<RepoCommit[] | null>(null)
@@ -197,7 +210,7 @@ function useCommits(): RepoCommit[] | null {
 function ChangeEntry({ section }: { section: Section }) {
   return (
     <article className="ps-home-change">
-      <h3>{section.title}</h3>
+      <h3 title={section.title}>{section.title}</h3>
       <Markdown md={section.body} className="ps-home-md" embedWidth={240} />
     </article>
   )
@@ -233,10 +246,16 @@ function BoardCardLink({ id, title, description }: { id: string; title: string; 
       </div>
       <div className="ps-home-card-body">
         <div className="ps-home-card-h">
-          <span className="ps-home-card-title">{board?.title ?? title}</span>
+          <span className="ps-home-card-title ps-clamp ps-clamp-2" title={board?.title ?? title}>
+            {board?.title ?? title}
+          </span>
           {status && <StatusControl status={status} ready={board?.ready} />}
         </div>
-        {(board?.description ?? description) && <div className="ps-sub">{board?.description ?? description}</div>}
+        {(board?.description ?? description) && (
+          <div className="ps-sub ps-clamp ps-clamp-3" title={board?.description ?? description}>
+            {board?.description ?? description}
+          </div>
+        )}
       </div>
     </Link>
   )

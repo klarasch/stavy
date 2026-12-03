@@ -18,7 +18,7 @@ lands in `STAVY.md`:
 - Fixtures and scenes: `src/mocks/fixtures.ts`; scenes registered in `src/mocks/scenes.ts`
 - App shell (nav, layout): `src/app/Shell.tsx`
 - Kit: `@acme/ui`, docs in `node_modules/@acme/ui/README.md`
-- Ignore: `docs/`, `src/generated/`, `stavy-content/decisions.md`
+- Ignore: `docs/`, `src/generated/`, `stavy-content/decisions/`
 ```
 
 Paths only, about ten lines. Correct a line when you find it's wrong;
@@ -177,7 +177,7 @@ later with `-- --mark-ready <name> <screen>`.
 
 ## Don't write these unless asked
 
-Docs, boards, `decisions.md`, the changelog and handover notes, and local
+Docs, boards, `decisions/`, the changelog and handover notes, and local
 rules other than "Where things live" (first recipe). They belong to a checkpoint or handover, not to iterating. When someone asks
 for one of them, load the matching file from the skill's table first.
 

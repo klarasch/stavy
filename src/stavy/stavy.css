@@ -892,41 +892,61 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 
 /* Home */
 .ps-home { max-width: 980px; margin: 0 auto; padding: 40px 24px 96px; display: flex; flex-direction: column; gap: 44px; }
+/* Nothing on Home may be wider than its card: grid tracks can shrink, long words break, long text is cut with a tooltip */
+.ps-home > *, .ps-home-sec { min-width: 0; }
+.ps-home-sec h2 { flex-wrap: wrap; }
 .ps-home-head h1 { font-size: 34px; line-height: 1.15; font-weight: 650; letter-spacing: -0.02em; margin: 0 0 10px; }
 .ps-home-head p { font-size: 16px; line-height: 1.55; color: var(--ps-muted); max-width: 640px; margin: 0; }
 .ps-home-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 .ps-home-sec h2 { display: flex; align-items: baseline; gap: 12px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ps-muted); margin: 0 0 14px; }
 .ps-home-more { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; color: var(--ps-muted); }
 .ps-home-more:hover { color: var(--ps-fg); }
-.ps-home-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; }
-.ps-home-link { display: grid; grid-template-columns: 18px 1fr; column-gap: 10px; align-items: center; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--ps-border); background: var(--ps-glass-strong); color: var(--ps-fg); text-decoration: none; }
+.ps-home-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 8px; }
+.ps-home-link { min-width: 0; overflow: hidden; display: grid; grid-template-columns: 18px 1fr; column-gap: 10px; align-items: center; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--ps-border); background: var(--ps-glass-strong); color: var(--ps-fg); text-decoration: none; }
 .ps-home-link:hover { border-color: var(--ps-faint); }
 .ps-home-link-icon { width: 16px; height: 16px; color: var(--ps-muted); grid-row: span 2; }
-.ps-home-link-t { font-size: 13.5px; font-weight: 550; }
-.ps-home-link .ps-sub { grid-column: 2; }
-.ps-home-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.ps-home-link-t { font-size: 13.5px; font-weight: 550; min-width: 0; overflow-wrap: anywhere; }
+.ps-home-link .ps-sub { grid-column: 2; min-width: 0; overflow-wrap: anywhere; }
+.ps-home-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 14px; }
+.ps-home-card { min-width: 0; }
+.ps-clamp { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
+.ps-clamp-2 { -webkit-line-clamp: 2; line-clamp: 2; }
+.ps-clamp-3 { -webkit-line-clamp: 3; line-clamp: 3; }
+.ps-clamp-6 { -webkit-line-clamp: 6; line-clamp: 6; }
 .ps-home-card { display: flex; flex-direction: column; border-radius: 14px; border: 1px solid var(--ps-border); background: var(--ps-glass-strong); color: var(--ps-fg); text-decoration: none; overflow: hidden; transition: transform .15s, border-color .15s; }
 .ps-home-card:hover { transform: translateY(-1px); border-color: var(--ps-faint); }
 .ps-home-thumb { aspect-ratio: 16 / 9; background: var(--ps-area-bg); display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--ps-faint); }
 .ps-home-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top left; display: block; }
 .ps-home-thumb img.is-contain { object-fit: contain; object-position: center; padding: 12px; }
-.ps-home-card-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; }
-.ps-home-card-h { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
-.ps-home-card-title { font-size: 14px; font-weight: 600; }
+.ps-home-card-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ps-home-card-body .ps-sub { overflow-wrap: anywhere; }
+.ps-home-card-h { display: flex; align-items: center; gap: 8px; justify-content: space-between; min-width: 0; }
+.ps-home-card-h > :not(.ps-home-card-title) { flex-shrink: 0; }
+.ps-home-card-title { font-size: 14px; font-weight: 600; min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
 .ps-home-cards-docs { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.ps-home-doc > div { min-width: 0; flex: 1; }
+.ps-home-doc .ps-sub { overflow-wrap: anywhere; }
 .ps-home-doc { flex-direction: row; gap: 10px; padding: 11px 14px; align-items: flex-start; }
 .ps-home-doc-icon { width: 16px; height: 16px; margin-top: 2px; color: var(--ps-muted); flex-shrink: 0; }
-.ps-home-changes { display: flex; flex-direction: column; gap: 22px; border-left: 2px solid var(--ps-border); padding-left: 20px; }
+.ps-home-changes { display: flex; flex-direction: column; gap: 22px; border-left: 2px solid var(--ps-border); padding-left: 20px; min-width: 0; }
+.ps-home-change { min-width: 0; overflow-wrap: anywhere; }
 .ps-home-change h3 { font-size: 13px; font-weight: 600; margin: 0 0 6px; }
 .ps-home-md { font-size: 13.5px; line-height: 1.6; color: var(--ps-fg); }
 .ps-home-md ul { margin: 0; padding-left: 18px; }
-.ps-home-decisions { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
-.ps-home-decision { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--ps-border); background: var(--ps-glass-strong); }
-.ps-home-decision-h { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
-.ps-home-decision-t { font-size: 14px; font-weight: 600; }
+.ps-home-md img, .ps-home-md svg, .ps-home-md pre, .ps-home-md table { max-width: 100%; }
+.ps-home-md pre { overflow-x: auto; }
+.ps-home-decisions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.ps-home-decision { min-width: 0; overflow: hidden; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--ps-border); background: var(--ps-glass-strong); }
+.ps-home-decision-h { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; min-width: 0; }
+.ps-home-decision-t { font-size: 14px; font-weight: 600; min-width: 0; flex: 1 1 auto; }
+/* a status can be a sentence ("open: waiting on the review"): one line, cut with an ellipsis, full text in the tooltip */
+.ps-home-decision-h .ps-chip { flex: 0 0 auto; display: block; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; height: auto; line-height: 17px; }
+.ps-home-decision .ps-sub { overflow-wrap: anywhere; }
 .ps-home-decision p { font-size: 13px; line-height: 1.55; margin: 8px 0 0; }
 .ps-home-k { font-weight: 600; }
 .ps-home-ready { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ps-home-ready li > * { min-width: 0; }
+.ps-home-ready-t, .ps-home-ready li .ps-sub { overflow-wrap: anywhere; }
 .ps-home-ready li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 8px 0; border-bottom: 1px solid var(--ps-border); font-size: 13px; }
 .ps-home-ready-t { font-weight: 500; color: var(--ps-fg); text-decoration: none; }
 .ps-home-ready-t:hover { text-decoration: underline; }
@@ -962,3 +982,36 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 /* An exploration: temporary options of one component, side by side. Dashed, so it never reads as a finished screen. */
 .ps-explo { padding: 14px 16px 16px; border-radius: 12px; border: 1.5px dashed var(--ps-note-line); background: color-mix(in srgb, var(--ps-note-bg) 35%, transparent); }
 .ps-explo .ps-card-frame { outline: 1.5px dashed var(--ps-note-line); outline-offset: 2px; }
+
+/* ---- top chrome: the title pill and the toolbar share a row that wraps; nothing is laid over anything else ---- */
+.ps-topstack { position: absolute; top: 16px; left: 16px; right: 16px; bottom: 64px; z-index: 20; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+.ps-topstack > * { pointer-events: auto; }
+.ps-topbar { width: 100%; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; }
+.ps-topbar > * { pointer-events: auto; position: relative; }
+.ps-topbar-flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 16px 16px 0; }
+.ps-bar-title { min-width: 0; max-width: 100%; }
+.ps-bar-tools { margin-left: auto; max-width: 100%; }
+.ps-topnotice { margin: -2px 0 -2px 8px; }
+/* the contents panel takes what is left under the bar and scrolls inside it, so it never reaches the hint at the bottom */
+.ps-toptoc { align-self: flex-start; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.ps-toptoc .ps-toc { max-height: none; flex: 1 1 auto; min-height: 0; }
+/* Between the pill and the toolbar a row is enough down to ~900px; below it the toolbar keeps its icons and drops its labels (each has a tooltip) */
+@media (max-width: 900px) {
+  .ps-bar-tools .ps-btn:has(> svg):not(.ps-icon):not(.ps-mono):not(.ps-btn-primary) { font-size: 0; gap: 0; padding: 0 8px; }
+}
+@media (max-width: 640px) {
+  .ps-bar-title { flex-wrap: wrap; row-gap: 4px; }
+  .ps-bar-tools { flex-wrap: wrap; justify-content: flex-end; }
+  /* the keycaps are for a keyboard; the honesty label stays */
+  .ps-topnotice .ps-notice-hint, .ps-topnotice .ps-notice-long { display: none; }
+  .ps-toc { width: min(220px, calc(100vw - 32px)); }
+  .ps-map-hint { max-width: calc(100vw - 72px); flex-wrap: wrap; gap: 2px 12px; }
+  .ps-map-hint span:nth-child(n+2) { display: none; }
+  /* docs: the list of docs sits above the page instead of squeezing it */
+  .ps-docs-layout { flex-direction: column; gap: 8px; padding: 8px 12px 12px; }
+  .ps-docs-nav { width: 100%; max-height: 30vh; flex-shrink: 0; }
+  .ps-docs-page { padding: 24px 18px 40px; border-radius: 14px; }
+  .ps-docs-editor { padding: 18px; }
+}
+.ps-docs-ambiguous { margin: 0 0 20px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--ps-border); background: var(--ps-hover); font-size: 13px; }
+.ps-docs-ambiguous ul { margin: 6px 0 0; padding-left: 18px; }

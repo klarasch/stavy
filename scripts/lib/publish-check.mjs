@@ -38,8 +38,11 @@ export function stripReviews(dist, { include = false, dryRun = false, stripChang
   const content = join(dist, "stavy-content")
   const all = listTree(content).map((f) => ({ ...f, path: `stavy-content/${f.path}` }))
   const removed = include ? [] : all.filter((f) => isReviewFile(f.path, { stripChanges }))
-  const kept = all.filter((f) => !removed.includes(f))
+  // The old decisions.md / changelog.md that stavy:migrate keeps as *.migrated: its entries are public as files now.
+  const backups = all.filter((f) => /^stavy-content\/(decisions|changelog)\.md\.migrated$/i.test(f.path))
+  const kept = all.filter((f) => !removed.includes(f) && !backups.includes(f))
   if (!dryRun) {
+    for (const f of backups) rmSync(join(dist, f.path), { force: true })
     for (const f of removed) rmSync(join(dist, f.path), { force: true })
     if (!include && existsSync(content))
       for (const name of readdirSync(content)) {

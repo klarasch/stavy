@@ -6,6 +6,8 @@ import { manifest } from "../manifest"
 import { useDev, writeContent } from "../dev"
 import { HelpButton, PsButton, PsDivider, ShortcutsSheet, ThemeToggle, cycleTheme, useChrome, useHotkeys } from "../chrome"
 import { Markdown, useMarkdownSource } from "./MarkdownView"
+import { composedMarkdown, useLogEntries } from "../home/useLog"
+import { entryId, resolveEntryRef } from "../../../scripts/lib/entries.mjs"
 import { PageSwitcher } from "./PageSwitcher"
 import { createDoc, docHref, useContentIndex } from "./store"
 import { DocCommentLayer } from "../comments/DocCommentLayer"
@@ -73,17 +75,43 @@ export function DocsView() {
   const id = sp.get("doc") || docs[0]?.id || ""
   const current = docs.find((d) => d.id === id)
   const docComments = comments.filter((c) => c.doc === id && !c.resolved).length
-  const { text, error } = useMarkdownSource(id ? docPath(current, id) : undefined)
+  // The changelog and the decision log are one file per entry (changelog/, decisions/) plus, in older
+  // workspaces, one single file; shown as one document, read-only (each entry is edited as its own file).
+  const logKind = (id === "changelog" || id === "decisions") && (!current?.src || current.src === BUILTIN_DOCS.find((b) => b.id === id)?.src) ? id : null
+  const log = useLogEntries(logKind)
+  const plain = useMarkdownSource(id && !logKind ? docPath(current, id) : undefined)
+  const logText = logKind && log.ready ? composedMarkdown(logKind, log.files, log.legacy) : null
+  const text = logKind ? logText : plain.text
+  const error = logKind ? (log.ready && !logText?.replace(/^#.*$/m, "").trim() ? "No entries yet." : null) : plain.error
   const [saving, setSaving] = useState(false)
   const [newTitle, setNewTitle] = useState<string | null>(null)
   useEffect(() => setEditing(null), [id])
   // Boards link to a doc's section (`?doc=import#errors`): land on that heading.
   const { hash } = useLocation()
+  // In the decision log a section is named by its id (`#2026-10-17-the-slug`) or, when it is the only one, by its bare slug.
+  // A bare slug that fits several decisions lists them instead of picking one.
+  const [ambiguous, setAmbiguous] = useState<{ ref: string; names: string[] } | null>(null)
   useEffect(() => {
+    setAmbiguous(null)
     if (!article || !hash || hash.length < 2) return
-    const el = article.querySelector(`#${CSS.escape(decodeURIComponent(hash.slice(1)))}`)
+    let ref = hash.slice(1)
+    try {
+      ref = decodeURIComponent(ref)
+    } catch {
+      /* use as is */
+    }
+    if (logKind === "decisions") {
+      const names = log.files.map((f) => f.name)
+      const r = resolveEntryRef(ref, names)
+      if (r.kind === "ambiguous") return setAmbiguous({ ref, names: r.names })
+      if (r.kind === "match") {
+        article.querySelectorAll("h2")[names.indexOf(r.name)]?.scrollIntoView({ block: "start" })
+        return
+      }
+    }
+    const el = article.querySelector(`#${CSS.escape(ref)}`)
     el?.scrollIntoView({ block: "start" })
-  }, [article, hash, text])
+  }, [article, hash, text, logKind, log.files])
 
   const save = async () => {
     if (editing == null) return
@@ -102,8 +130,8 @@ export function DocsView() {
     <CanvasInspectContext.Provider value={inspectCtx}>
     <div className="ps h-screen flex flex-col" style={{ background: "var(--ps-canvas-bg)" }}>
       {!hidden && (
-        <div className="flex items-center justify-between gap-3 p-4 pb-0">
-          <div className="ps-glass rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
+        <div className="ps-topbar-flow">
+          <div className="ps-glass ps-bar-title rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
             <Layers className="size-4" style={{ color: "var(--ps-muted)" }} />
             <span className="font-semibold text-[13px]">Stavy</span>
             <span style={{ color: "var(--ps-faint)" }}>/</span>
@@ -111,8 +139,8 @@ export function DocsView() {
             <span style={{ color: "var(--ps-faint)" }}>/</span>
             <PageSwitcher current={{ kind: "docs" }} />
           </div>
-          <div className="ps-glass rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
-            {dev?.writable && current && (
+          <div className="ps-glass ps-bar-tools rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
+            {dev?.writable && current && !logKind && (
               <>
                 {editing == null ? (
                   <PsButton tip="Edit this doc as Markdown" tipBelow onClick={() => setEditing(text ?? "")} disabled={text == null}>
@@ -157,7 +185,7 @@ export function DocsView() {
       )}
       <ShortcutsSheet items={[["Inspect embedded screens", "I"], ["Leave a comment", "M"], ["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"]]} />
 
-      <div className="flex-1 min-h-0 flex gap-4 p-4">
+      <div className="ps-docs-layout flex-1 min-h-0 flex gap-4 p-4">
         <nav className="ps-docs-nav ps-glass rounded-2xl p-1.5 shrink-0" aria-label="Docs">
           <div className="ps-toc-h">Docs</div>
           {docs.map((d) => (
@@ -196,6 +224,18 @@ export function DocsView() {
             id ? <div className="ps-docs-page"><div className="ps-skeleton" style={{ height: 240 }} /></div> : null
           ) : (
             <article ref={setArticle} className={cn("ps-docs-page", placing && "ps-docs-placing")}>
+              {ambiguous && (
+                <div className="ps-docs-ambiguous" role="alert" data-testid="docs-ambiguous">
+                  <b>{ambiguous.ref}</b> matches more than one decision. Open the one you mean:
+                  <ul>
+                    {ambiguous.names.map((n) => (
+                      <li key={n}>
+                        <a href={`${docHref("decisions")}#${entryId(n)}`}>{entryId(n)}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <Markdown md={text} className="ps-docs-md" embedWidth={560} />
             </article>
           )}

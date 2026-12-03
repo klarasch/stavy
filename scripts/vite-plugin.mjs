@@ -10,6 +10,8 @@
 //   GET    /__stavy/health          { ok, writable, rev, scan, refreshing, sourceChangedAt, token? }
 //                                   rev bumps on any content/manifest/snapshot change; token
 //                                   (this start's write token) only for a same-origin page
+//   GET    /stavy-content/entries.json  the names in stavy-content/decisions/ and changelog/ (one file per entry), worked
+//                                   out from the folders; `vite build` and stavy:publish write the same file into dist/
 // Every request that is not a GET needs the guard (lib/guard.mjs) and that token as x-stavy-token.
 //   PUT    /__stavy/content/<path>  write a file under stavy-content/ (boards, docs, notes, comments, assets)
 //   DELETE /__stavy/content/<path>  remove one
@@ -56,6 +58,7 @@ import { ROUNDS_DIR, LEGACY_FILE } from "./lib/rounds.mjs"
 import { createTweaker } from "./lib/tweak-fs.mjs"
 import { sourceMapPlugin } from "./lib/source-map.mjs"
 import { deleteContentFile, isReviewPath, writeContentFile } from "./lib/content-fs.mjs"
+import { buildEntriesIndex } from "./lib/entries-fs.mjs"
 import { guardWrite, exposureWarning, hostAllowed, IMAGE_EXT, LIMITS, mayHaveToken, newToken, tokenMatches } from "./lib/guard.mjs"
 import { applyOps, gitInfo, migrateLegacy, readRounds } from "./lib/rounds-fs.mjs"
 
@@ -491,6 +494,14 @@ export default function stavy(opts = {}) {
               return res.end(readFileSync(index))
             }
           }
+          // The names of the per-entry decision and changelog files (decisions/, changelog/), worked out
+          // from the folders on every request: nothing is committed for it, so branches never conflict on it.
+          if (req.method === "GET" && path.endsWith("/stavy-content/entries.json")) {
+            res.setHeader("content-type", "application/json")
+            res.setHeader("cache-control", "no-store")
+            res.setHeader("x-content-type-options", "nosniff")
+            return res.end(JSON.stringify(buildEntriesIndex(contentDir)))
+          }
           // Snapshots kept outside public/ (the default, .stavy/snapshots) are served from here.
           if (!snapshotsServedByPublic) {
             const si = path.indexOf("/snapshots/")
@@ -632,5 +643,13 @@ export default function stavy(opts = {}) {
       }
     },
   }
-  return [main, sourceMapPlugin({ places })]
+  // A build ships the same listing as a file, next to the entries it names.
+  const entries = {
+    name: "stavy-entries",
+    apply: "build",
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: "stavy-content/entries.json", source: JSON.stringify(buildEntriesIndex(contentDir)) })
+    },
+  }
+  return [main, sourceMapPlugin({ places }), entries]
 }

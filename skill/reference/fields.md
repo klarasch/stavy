@@ -9,8 +9,9 @@ item or `index.json`, or when registering more than a plain screen and state.
 stavy.json                     the screen registry: screens, their states, flows, viewer settings
 stavy-content/
   index.json                   which boards and docs exist, in order; `links` (PRD, tickets, Figma, repo) for Home
-  changelog.md                 what changed on the map, newest first (listed in Docs, shown on Home)
-  decisions.md                 the decision log (listed in Docs, shown on Home)
+  changelog/<YYYY-MM-DD>-<slug>.md   one changelog entry per file (shown on Home, composed in Docs)
+  decisions/<YYYY-MM-DD>-<slug>.md   one decision per file, written by `stavy:decide`
+  changelog.md, decisions.md   the old single files: still read, shown after the entry files, never added to
   log/<YYYY-MM-DD>.md          one line per change, written by `stavy:log`
   changes/                     checkpoints: draft note, facts (.json) and new pictures per version, by `stavy:checkpoint`
   rounds/                      review comments, one file per author per round (never edit by hand)
@@ -96,7 +97,7 @@ Long flows are fine: the board wraps them.
   - `image`: `src`, `alt`?, `callouts`?  ·  `mermaid`: `code`  ·  `arrow`: `from`, `to`, `label`?, `style`?
 - `index.json`: `{ "boards": [{ "id", "title" }], "docs": [{ "id", "title", "src"? }], "links": [...] }`. Entries are objects,
   not bare ids. A doc's file is `docs/<id>.md` unless `src` says otherwise; `changelog` and `decisions` are always
-  in Docs (from `changelog.md` and `decisions.md` at the content root) whether listed or not. Keep each `title` the same as the board file's `title` (Home shows the file's).
+  in Docs (composed from `changelog/` and `decisions/`, then the old `changelog.md` and `decisions.md`) whether listed or not. Keep each `title` the same as the board file's `title` (Home shows the file's).
 - Heading slugs: lowercase, punctuation dropped, spaces → `-` ("Error states" → `error-states`).
 - Doc embeds: `![caption](stavy:page/state)` renders a snapshot card; `[text](stavy:page/state)` links to the player.
 - Scan keys: `--keys contacts` (a screen), `--keys contacts/empty` (a state, with its crops), comma separated.

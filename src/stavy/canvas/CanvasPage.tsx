@@ -1213,7 +1213,10 @@ export function CanvasPage() {
 
       {!hidden && (
         <>
-          <div className="ps ps-glass absolute top-4 left-4 z-20 rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+          {/* One stack for the title pill, the toolbar, the notice and the contents: a row that wraps, so nothing is laid over another at any width */}
+          <div className="ps-topstack">
+          <div className="ps-topbar">
+          <div className="ps ps-glass ps-bar-title rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
             <Layers className="size-4" style={{ color: "var(--ps-muted)" }} />
             <span className="font-semibold text-[13px]">Stavy</span>
             <span style={{ color: "var(--ps-faint)" }}>/</span>
@@ -1239,10 +1242,8 @@ export function CanvasPage() {
               </>
             )}
           </div>
-          <MockNotice className="absolute top-[58px] left-6 z-20" />
-          <CanvasToc className="absolute top-[84px] left-4 z-20" onJump={onJump} wdims={wdims} showMap={showMap} />
 
-          <div className="ps ps-glass absolute top-4 right-4 z-20 rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
+          <div className="ps ps-glass ps-bar-tools rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
             {writable && (
               <>
                 <PsButton active={editMode} tip={editMode ? "Done editing" : "Add and arrange notes, text and images on the map"} keys={["E"]} tipBelow onClick={() => setFlag("e", !editMode)}>
@@ -1316,6 +1317,10 @@ export function CanvasPage() {
             <ThemeToggle tipBelow />
             <HelpButton tipBelow />
           </div>
+          </div>
+          <MockNotice className="ps-topnotice" />
+          <CanvasToc className="ps-toptoc" onJump={onJump} wdims={wdims} showMap={showMap} />
+          </div>
           {commentsOpen && (
             <CommentsPanel
               wireframe={wireframe}
@@ -1336,7 +1341,7 @@ export function CanvasPage() {
             ]}
           />
 
-          <div className="ps ps-glass absolute bottom-4 left-4 z-20 rounded-xl px-3 py-1.5 flex items-center gap-4 text-[11px]" style={{ color: "var(--ps-muted)" }}>
+          <div className="ps ps-glass ps-map-hint absolute bottom-4 left-4 z-20 rounded-xl px-3 py-1.5 flex items-center gap-4 text-[11px]" style={{ color: "var(--ps-muted)" }}>
             <span className="flex items-center gap-1.5"><MessageSquare className="size-3" /> scroll to pan</span>
             <span>pinch to zoom</span>
             <span>click a screen to open it</span>
