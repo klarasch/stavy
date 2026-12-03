@@ -42,7 +42,7 @@ import { useDev } from "./dev"
 import { manifest, pageUrl, stateLabel, STATE_DIM } from "./manifest"
 import { stepUrl } from "./overlays/TourOverlay"
 import { useComments } from "./comments/store"
-import { usePresence } from "./presence"
+import { useDocList } from "./presence"
 import { boardHref, createBoard, docHref, homeHref, mapHref, rememberView, removeBoard, renameBoard, useContentIndex } from "./boards/store"
 import type { BoardFile } from "./types"
 
@@ -227,7 +227,6 @@ function Switcher({
   view: { kind: string; name: string }
 }) {
   const index = useContentIndex()
-  const presence = usePresence()
   const { comments } = useComments()
   const dev = useDev()
   const navigate = useNavigate()
@@ -246,16 +245,7 @@ function Switcher({
   const hasHome = Object.keys(index).length > 0
   const board = current.kind === "board" ? current : null
 
-  const docs = useMemo(() => {
-    const listed = (index.docs ?? []).map((d) => ({ id: d.id, title: d.title }))
-    const has = (id: string) => listed.some((d) => d.id === id)
-    if (presence.decisions && !has("decisions")) listed.push({ id: "decisions", title: "Decisions" })
-    return listed
-  }, [index.docs, presence.decisions])
-  const changes = useMemo(
-    () => [...(presence.changelog ? [{ id: "changelog", title: "Changelog" }] : []), ...presence.changes.map((c) => ({ id: c.id, title: c.title }))],
-    [presence.changelog, presence.changes]
-  )
+  const { docs, changes } = useDocList(index.docs ?? [])
   const openComments = comments.filter((c) => !c.resolved).length
 
   const close = useCallback((refocus: boolean) => {

@@ -65,7 +65,7 @@ test("Home's changelog and decision-log links render even when index.json doesn'
 
 test("a doc that doesn't exist says so instead of rendering the app's index.html", async ({ page }) => {
   await page.goto("/stavy/?doc=nope")
-  await expect(page.locator(".ps-docs-page")).toContainText("No doc")
+  await expect(page.locator(".ps-docs-page")).toContainText("There is no doc here")
   await expect(page.locator(".ps-docs-md")).toHaveCount(0)
 })
 

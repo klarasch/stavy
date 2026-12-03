@@ -75,3 +75,60 @@ export function usePresence(): Presence {
   }, [rev])
   return p
 }
+
+/* ------------------------------------------------------------------ */
+/* The docs that exist                                                  */
+/* ------------------------------------------------------------------ */
+
+export interface DocEntry {
+  id: string
+  title: string
+  src?: string
+  description?: string
+  date?: string
+}
+
+const LOGS = { changelog: ENTRY_KINDS.changelog.legacy, decisions: ENTRY_KINDS.decisions.legacy } as const
+/** A listed doc that is really the decision log or the changelog (read from its entries, not one file). */
+export const logKindOf = (d: { id: string; src?: string }): "changelog" | "decisions" | null =>
+  (d.id === "changelog" || d.id === "decisions") && (!d.src || d.src === LOGS[d.id]) ? d.id : null
+export const docPathOf = (d: { id: string; src?: string }) => d.src ?? (logKindOf(d) ? LOGS[d.id as keyof typeof LOGS] : d.id.startsWith("changes/") ? `${d.id}.md` : `docs/${d.id}.md`)
+
+let missingCache: { key: string; p: Promise<Set<string>> } | null = null
+
+/**
+ * Every doc that can be opened, in two groups: Docs (listed docs whose file is
+ * there, and the decision log when it has entries) and What changed (the
+ * changelog when it has entries, then the checkpoint notes). A doc listed in
+ * index.json whose file is missing is left out, so nothing offers an error.
+ */
+export function useDocList(listed: DocEntry[]): { ready: boolean; docs: DocEntry[]; changes: DocEntry[] } {
+  const presence = usePresence()
+  const rev = useContentRev()
+  const plain = listed.filter((d) => !logKindOf(d))
+  const key = `${rev}|${plain.map(docPathOf).join(",")}`
+  const [missing, setMissing] = useState<{ key: string; set: Set<string> } | null>(null)
+  useEffect(() => {
+    if (!missingCache || missingCache.key !== key)
+      missingCache = { key, p: Promise.all(plain.map((d) => exists(docPathOf(d)).then((ok) => (ok ? null : d.id)))).then((ids) => new Set(ids.filter((x): x is string => !!x))) }
+    let off = false
+    void missingCache.p.then((set) => !off && setMissing({ key, set }))
+    return () => {
+      off = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key])
+  const gone = missing?.set ?? new Set<string>()
+  const docs: DocEntry[] = []
+  const changes: DocEntry[] = []
+  for (const d of listed) {
+    const log = logKindOf(d)
+    if (log === "changelog") presence.changelog && changes.push(d)
+    else if (log === "decisions") presence.decisions && docs.push(d)
+    else if (!gone.has(d.id)) docs.push(d)
+  }
+  if (presence.decisions && !listed.some((d) => d.id === "decisions")) docs.push({ id: "decisions", title: "Decisions" })
+  if (presence.changelog && !listed.some((d) => d.id === "changelog")) changes.unshift({ id: "changelog", title: "Changelog" })
+  for (const c of presence.changes) changes.push({ id: c.id, title: c.title, date: c.date })
+  return { ready: presence.ready && missing?.key === key, docs, changes }
+}

@@ -1075,145 +1075,7 @@ export function CanvasPage() {
     <CanvasViewportContext.Provider value={canvasViewport}>
     <CanvasInspectContext.Provider value={inspectCtx}>
     <div className="h-screen relative overflow-hidden" {...layer.background}>
-      <PanZoom ref={pz} initial={initialT.current} onCommit={setT} onLive={onLive} contentRef={(el) => { contentElRef.current = el; if (el && el !== contentEl) setContentEl(el) }}>
-        <div
-          data-canvas-root
-          className={cn("ps flex flex-col items-start gap-14 p-12", wireframe && "proto-wireframe", inspect && "ps-inspect-on")}
-        >
-          {/* ---- Overview zone: site map, boards and flows side by side ---- */}
-          <div className="flex flex-wrap items-start" style={{ gap: 56, maxWidth: Math.max(shelfW, 2400) }}>
-            {/* ---- Site map: how the screens fit together (arrows from scenarios) ---- */}
-            {showMap && pages.length > 1 && (
-              <Area title="Site map" kind={`${pages.length} screens`} icon={<Waypoints />} tocId="area:map" className="self-start">
-                <SiteMap pages={pages} scenarios={scenarios} wdims={wdims} linkExtra={linkExtra} onJump={onJump} />
-              </Area>
-            )}
-
-            {/* ---- Boards: the workspace's boards as links (they have their own view),
-                 then diagrams and the coverage table, which live only here and open in place. ---- */}
-            {(workspaceBoards.length > 0 || universe.boards.length > 0) && (
-              <Area title="Boards" kind={`${workspaceBoards.length} board${workspaceBoards.length === 1 ? "" : "s"}`} icon={<MapIcon />} tocId="area:boards" className="self-start">
-                {workspaceBoards.length > 0 && (
-                  <div className="flex flex-wrap items-start gap-2.5" style={{ maxWidth: 640 }}>
-                    {workspaceBoards.map((b) => (
-                      <a
-                        key={b.id}
-                        href={`${viewerHref}?b=${encodeURIComponent(b.id)}`}
-                        className="ps-board-chip"
-                        data-board-link={b.id}
-                        title={b.description ?? `Open the board “${b.title}”`}
-                        onClick={(e) => {
-                          if (e.metaKey || e.ctrlKey || e.shiftKey) return
-                          e.preventDefault()
-                          navigate(`${viewerHref}?b=${encodeURIComponent(b.id)}`)
-                        }}
-                      >
-                        <Presentation />
-                        <span className="truncate">{b.title}</span>
-                        <ArrowUpRight className="ps-board-chip-chev" />
-                      </a>
-                    ))}
-                  </div>
-                )}
-                {universe.boards.length > 0 && workspaceBoards.length > 0 && <div className="ps-board-sub">On the map</div>}
-                {universe.boards.length > 0 && (
-                <div className="flex flex-wrap items-start gap-2.5" style={{ maxWidth: 640 }}>
-                  {universe.boards.map((id) => {
-                    const b = standaloneBoards.find((x) => x.id === id)
-                    const open = isOpen(disc, "boards", id)
-                    const Icon = !b ? FileText : b.kind === "image" ? ImageIcon : b.kind === "text" ? FileText : Waypoints
-                    return (
-                      <button
-                        key={id}
-                        type="button"
-                        className="ps-board-chip"
-                        aria-expanded={open}
-                        disabled={editMode}
-                        title={b?.description ?? (open ? "Fold this board" : "Show this board")}
-                        onClick={() => toggle("boards", id, !open)}
-                      >
-                        <Icon />
-                        <span className="truncate">{b?.title ?? id}</span>
-                        <ChevronRight className="ps-board-chip-chev" />
-                      </button>
-                    )
-                  })}
-                </div>
-                )}
-                {universe.boards.some((id) => isOpen(disc, "boards", id)) && (
-                  <div className="flex flex-wrap items-start gap-10 mt-10">
-                    {standaloneBoards.filter((b) => isOpen(disc, "boards", b.id)).map((b) => (
-                      <div key={b.id} data-toc={`board:${b.id}`}>
-                        <BoardCard board={b} />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </Area>
-            )}
-
-            {/* ---- Scenarios: one area, lanes stacked, each folded to a line until opened ---- */}
-            <Area title="Scenarios" kind={`${scenarios.length} walkthrough${scenarios.length === 1 ? "" : "s"}`} icon={<BookOpen />} tocId="area:scenarios" className="self-start">
-              {/* Lane titles keep their size on screen as you zoom out; leave room under the area's own title. */}
-              <div className="flex flex-col gap-6 pt-6">
-                {scenarios.map((sc) => (
-                  <ScenarioLane
-                    key={sc.id}
-                    sc={sc}
-                    wdims={wdims}
-                    linkExtra={linkExtra}
-                    open={isOpen(disc, "lanes", sc.id)}
-                    onToggle={editMode ? undefined : (o) => toggle("lanes", sc.id, o)}
-                  />
-                ))}
-              </div>
-            </Area>
-          </div>
-
-          {/* ---- Screens: one area per screen, clustered by section; sections wrap at the shelf width ---- */}
-          <div className="flex flex-wrap items-start" style={{ columnGap: 72, rowGap: 64, maxWidth: shelfW }}>
-            {screenSections.map((section) => (
-              <div key={section.key} className="flex flex-col gap-5">
-                {section.label && (
-                  <div data-ps-ui>
-                    <span className="ps-group-h" style={{ maxWidth: `calc(${sectionW(section.pages)}px / var(--ps-inv-big, 1))` }}>{section.label}</span>
-                  </div>
-                )}
-                <div className="flex flex-col items-start" style={{ gap: AREA_GAP }}>
-                  {renderScreens(section.pages, section.kind)}
-                </div>
-              </div>
-            ))}
-          </div>
-
-        </div>
-        <div className={cn("ps ps-board-root ps-map-layer", editMode && "is-editing", wireframe && "proto-wireframe")} data-map-layer>
-          {layer.layer}
-        </div>
-        {/* Old stavy.json notes still show until `stavy:migrate` turns them into map stickies. */}
-        {contentEl && manifest.notes && manifest.notes.length > 0 && (
-          <CanvasNotes notes={manifest.notes} root={contentEl} getScale={getScale} />
-        )}
-        {contentEl && pointing.length > 0 && <MapPointers items={pointing} root={contentEl} getScale={getScale} />}
-        {contentEl?.parentElement && inspect && !hidden && (
-          <Inspector host={contentEl.parentElement} hit={hit} onClose={() => setFlag("i", false)} onPinChange={setHold} />
-        )}
-      </PanZoom>
-      {layer.marqueeEl}
-      <SurfaceCommentLayer
-        surface={MAP_BOARD}
-        itemSelector="[data-instance]"
-        itemIdOf={instanceIdOf}
-        placing={placing}
-        onPlaced={() => setPlacing(false)}
-        openId={openCommentId}
-        onOpenChange={setCommentParam}
-        reveal={(x, y) => {
-          const k = Math.max(pz.current?.get().k ?? 0.5, 0.5)
-          pz.current?.set({ k, x: window.innerWidth / 2 - x * k, y: window.innerHeight / 2 - y * k }, true)
-        }}
-      />
-
+      {/* The chrome comes first in the DOM: Tab reaches the nav and the toolbar before the canvas. */}
       {!hidden && (
         <>
           {/* One stack for the title pill, the toolbar, the notice and the contents: a row that wraps, so nothing is laid over another at any width */}
@@ -1354,6 +1216,145 @@ export function CanvasPage() {
           </div>
         </>
       )}
+      <PanZoom ref={pz} initial={initialT.current} onCommit={setT} onLive={onLive} contentRef={(el) => { contentElRef.current = el; if (el && el !== contentEl) setContentEl(el) }}>
+        <div
+          data-canvas-root
+          className={cn("ps flex flex-col items-start gap-14 p-12", wireframe && "proto-wireframe", inspect && "ps-inspect-on")}
+        >
+          {/* ---- Overview zone: site map, boards and flows side by side ---- */}
+          <div className="flex flex-wrap items-start" style={{ gap: 56, maxWidth: Math.max(shelfW, 2400) }}>
+            {/* ---- Site map: how the screens fit together (arrows from scenarios) ---- */}
+            {showMap && pages.length > 1 && (
+              <Area title="Site map" kind={`${pages.length} screens`} icon={<Waypoints />} tocId="area:map" className="self-start">
+                <SiteMap pages={pages} scenarios={scenarios} wdims={wdims} linkExtra={linkExtra} onJump={onJump} />
+              </Area>
+            )}
+
+            {/* ---- Boards: the workspace's boards as links (they have their own view),
+                 then diagrams and the coverage table, which live only here and open in place. ---- */}
+            {(workspaceBoards.length > 0 || universe.boards.length > 0) && (
+              <Area title="Boards" kind={`${workspaceBoards.length} board${workspaceBoards.length === 1 ? "" : "s"}`} icon={<MapIcon />} tocId="area:boards" className="self-start">
+                {workspaceBoards.length > 0 && (
+                  <div className="flex flex-wrap items-start gap-2.5" style={{ maxWidth: 640 }}>
+                    {workspaceBoards.map((b) => (
+                      <a
+                        key={b.id}
+                        href={`${viewerHref}?b=${encodeURIComponent(b.id)}`}
+                        className="ps-board-chip"
+                        data-board-link={b.id}
+                        title={b.description ?? `Open the board “${b.title}”`}
+                        onClick={(e) => {
+                          if (e.metaKey || e.ctrlKey || e.shiftKey) return
+                          e.preventDefault()
+                          navigate(`${viewerHref}?b=${encodeURIComponent(b.id)}`)
+                        }}
+                      >
+                        <Presentation />
+                        <span className="truncate">{b.title}</span>
+                        <ArrowUpRight className="ps-board-chip-chev" />
+                      </a>
+                    ))}
+                  </div>
+                )}
+                {universe.boards.length > 0 && workspaceBoards.length > 0 && <div className="ps-board-sub">On the map</div>}
+                {universe.boards.length > 0 && (
+                <div className="flex flex-wrap items-start gap-2.5" style={{ maxWidth: 640 }}>
+                  {universe.boards.map((id) => {
+                    const b = standaloneBoards.find((x) => x.id === id)
+                    const open = isOpen(disc, "boards", id)
+                    const Icon = !b ? FileText : b.kind === "image" ? ImageIcon : b.kind === "text" ? FileText : Waypoints
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        className="ps-board-chip"
+                        aria-expanded={open}
+                        disabled={editMode}
+                        title={b?.description ?? (open ? "Fold this board" : "Show this board")}
+                        onClick={() => toggle("boards", id, !open)}
+                      >
+                        <Icon />
+                        <span className="truncate">{b?.title ?? id}</span>
+                        <ChevronRight className="ps-board-chip-chev" />
+                      </button>
+                    )
+                  })}
+                </div>
+                )}
+                {universe.boards.some((id) => isOpen(disc, "boards", id)) && (
+                  <div className="flex flex-wrap items-start gap-10 mt-10">
+                    {standaloneBoards.filter((b) => isOpen(disc, "boards", b.id)).map((b) => (
+                      <div key={b.id} data-toc={`board:${b.id}`}>
+                        <BoardCard board={b} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Area>
+            )}
+
+            {/* ---- Scenarios: one area, lanes stacked, each folded to a line until opened ---- */}
+            <Area title="Scenarios" kind={`${scenarios.length} walkthrough${scenarios.length === 1 ? "" : "s"}`} icon={<BookOpen />} tocId="area:scenarios" className="self-start">
+              {/* Lane titles keep their size on screen as you zoom out; leave room under the area's own title. */}
+              <div className="flex flex-col gap-6 pt-6">
+                {scenarios.map((sc) => (
+                  <ScenarioLane
+                    key={sc.id}
+                    sc={sc}
+                    wdims={wdims}
+                    linkExtra={linkExtra}
+                    open={isOpen(disc, "lanes", sc.id)}
+                    onToggle={editMode ? undefined : (o) => toggle("lanes", sc.id, o)}
+                  />
+                ))}
+              </div>
+            </Area>
+          </div>
+
+          {/* ---- Screens: one area per screen, clustered by section; sections wrap at the shelf width ---- */}
+          <div className="flex flex-wrap items-start" style={{ columnGap: 72, rowGap: 64, maxWidth: shelfW }}>
+            {screenSections.map((section) => (
+              <div key={section.key} className="flex flex-col gap-5">
+                {section.label && (
+                  <div data-ps-ui>
+                    <span className="ps-group-h" style={{ maxWidth: `calc(${sectionW(section.pages)}px / var(--ps-inv-big, 1))` }}>{section.label}</span>
+                  </div>
+                )}
+                <div className="flex flex-col items-start" style={{ gap: AREA_GAP }}>
+                  {renderScreens(section.pages, section.kind)}
+                </div>
+              </div>
+            ))}
+          </div>
+
+        </div>
+        <div className={cn("ps ps-board-root ps-map-layer", editMode && "is-editing", wireframe && "proto-wireframe")} data-map-layer>
+          {layer.layer}
+        </div>
+        {/* Old stavy.json notes still show until `stavy:migrate` turns them into map stickies. */}
+        {contentEl && manifest.notes && manifest.notes.length > 0 && (
+          <CanvasNotes notes={manifest.notes} root={contentEl} getScale={getScale} />
+        )}
+        {contentEl && pointing.length > 0 && <MapPointers items={pointing} root={contentEl} getScale={getScale} />}
+        {contentEl?.parentElement && inspect && !hidden && (
+          <Inspector host={contentEl.parentElement} hit={hit} onClose={() => setFlag("i", false)} onPinChange={setHold} />
+        )}
+      </PanZoom>
+      {layer.marqueeEl}
+      <SurfaceCommentLayer
+        surface={MAP_BOARD}
+        itemSelector="[data-instance]"
+        itemIdOf={instanceIdOf}
+        placing={placing}
+        onPlaced={() => setPlacing(false)}
+        openId={openCommentId}
+        onOpenChange={setCommentParam}
+        reveal={(x, y) => {
+          const k = Math.max(pz.current?.get().k ?? 0.5, 0.5)
+          pz.current?.set({ k, x: window.innerWidth / 2 - x * k, y: window.innerHeight / 2 - y * k }, true)
+        }}
+      />
+
     </div>
     </CanvasInspectContext.Provider>
     </CanvasViewportContext.Provider>

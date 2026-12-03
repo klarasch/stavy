@@ -185,6 +185,8 @@ export const InstanceCard = memo(function InstanceCard({
             <button
               type="button"
               className="ps-card-refresh"
+              // One per card: kept out of the Tab order (40 stops before the toolbar); "Refresh all snapshots" is in the toolbar.
+              tabIndex={-1}
               data-ps-ui
               data-busy={scan.busy ? "true" : undefined}
               title={scan.busy ? "Capturing a fresh snapshot…" : "Refresh this snapshot"}

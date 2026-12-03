@@ -8,6 +8,7 @@ import { StatusControl, statusLabel } from "../status"
 import { fetchCommits, useContentRev, useDev, type RepoCommit } from "../dev"
 import { ShortcutsSheet, cycleTheme, useChrome, useHotkeys } from "../chrome"
 import { NAV_SHORTCUTS, NavPill, TopBar, useChromeItems } from "../nav"
+import { usePresence, useDocList } from "../presence"
 import { DesignFile } from "../mark"
 import { Markdown } from "../boards/MarkdownView"
 import { boardHref, docHref, mapHref, saveLinks, useContentIndex, useSnapshotsRev } from "../boards/store"
@@ -31,11 +32,21 @@ export function HomePage() {
   useHotkeys({ t: () => setTheme(cycleTheme(theme)) })
   const changelog = useLogEntries("changelog", 3)
   const decisions = useLogEntries("decisions", 4)
-  const changes = useMemo(() => allSections(changelog.files, changelog.legacy).slice(0, 3), [changelog])
+  const presence = usePresence()
+  // The changelog's entries and the checkpoint notes (changes/*.md), newest first: a note reads as its title and
+  // first paragraph, with a link to the whole note in Docs.
+  const changes = useMemo(() => {
+    const logged = allSections(changelog.files, changelog.legacy).map((c) => ({ ...c, date: /^(\d{4}-\d{2}-\d{2})/.exec(c.title)?.[1] ?? "", href: undefined as string | undefined }))
+    const notes = presence.changes.map((n) => ({ title: `${n.date} — ${n.title}`, body: excerpt(n.body), date: n.date, href: docHref(n.id) }))
+    return [...notes, ...logged].sort((a, b) => (b.date || "0").localeCompare(a.date || "0")).slice(0, 3)
+  }, [changelog, presence.changes])
+  const changesHref = presence.changes.length && !presence.changelog ? docHref(presence.changes[0].id) : docHref("changelog")
   const decided = useMemo(() => allSections(decisions.files, decisions.legacy).slice(0, 4).map(parseDecision), [decisions])
   const commits = useCommits()
   const boards = index.boards ?? []
-  const docs = index.docs ?? []
+  const { docs: allDocs } = useDocList(index.docs ?? [])
+  // Home's Docs are the written docs; the logs have their own sections below.
+  const docs = allDocs.filter((d) => d.id !== "decisions")
   const product = manifest.product
   const chromeItems = useChromeItems()
 
@@ -102,7 +113,7 @@ export function HomePage() {
           {changes.length > 0 && (
             <section className="ps-home-sec" data-testid="home-changes">
               <h2>
-                What changed <Link to={docHref("changelog")} className="ps-home-more">All changes</Link>
+                What changed <Link to={changesHref} className="ps-home-more">All changes</Link>
               </h2>
               <div className="ps-home-changes">
                 {changes.map((c, i) => (
@@ -124,11 +135,7 @@ export function HomePage() {
                       <span className="ps-home-decision-t ps-clamp ps-clamp-3" title={d.title}>
                         {d.title}
                       </span>
-                      {d.status && (
-                        <span className={cn("ps-chip ps-chip-sm", `ps-status-${d.status.toLowerCase().split(/\W/)[0]}`)} title={d.status}>
-                          {d.status}
-                        </span>
-                      )}
+                      {d.status && <DecisionStatus status={d.status} />}
                     </div>
                     {(d.date || d.supersededBy) && (
                       <div className="ps-sub">
@@ -194,13 +201,24 @@ function useCommits(): RepoCommit[] | null {
   return rows
 }
 
-function ChangeEntry({ section }: { section: Section }) {
+function ChangeEntry({ section }: { section: Section & { href?: string } }) {
   return (
     <article className="ps-home-change">
-      <h3 title={section.title}>{section.title}</h3>
+      <h3 title={section.title}>{section.href ? <Link to={section.href}>{section.title}</Link> : section.title}</h3>
       <Markdown md={section.body} className="ps-home-md" embedWidth={240} />
+      {section.href && (
+        <Link to={section.href} className="ps-home-more ps-home-readmore">
+          Read the note
+        </Link>
+      )}
     </article>
   )
+}
+
+/** The first paragraph of a note (its intro), or its first list, for Home. */
+function excerpt(body: string): string {
+  const blocks = body.split(/\n\s*\n/).map((b) => b.trim()).filter((b) => b && !/^#/.test(b))
+  return blocks[0] ?? ""
 }
 
 /* ---------------- boards ---------------- */
@@ -444,6 +462,28 @@ function LinksEditor({ links, onDone }: { links: ContentLink[]; onDone: () => vo
           {busy ? "Saving…" : "Save"}
         </button>
       </div>
+    </div>
+  )
+}
+
+/**
+ * A decision's status as one of three words (decided, open, superseded), the
+ * same chip for every author; whatever the author wrote after it ("open:
+ * waiting on legal") is a quiet line under the title, never inside the chip.
+ */
+function DecisionStatus({ status }: { status: string }) {
+  const m = /^\s*(decided|open|superseded|proposed|accepted|rejected|replaced)\b[\s:,;—–-]*(.*)$/i.exec(status)
+  const word = m ? m[1].toLowerCase() : null
+  const kind = word === "accepted" ? "decided" : word === "proposed" ? "open" : word === "replaced" || word === "rejected" ? "superseded" : word
+  const rest = m ? m[2].trim() : status.trim()
+  return (
+    <div className="ps-home-decision-status" data-status={kind ?? "other"}>
+      {kind && <span className={cn("ps-chip ps-chip-sm ps-decision-chip", `ps-status-${kind}`)}>{kind}</span>}
+      {rest && (
+        <span className="ps-sub ps-clamp ps-clamp-2" title={status}>
+          {rest}
+        </span>
+      )}
     </div>
   )
 }

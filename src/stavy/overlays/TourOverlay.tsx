@@ -151,18 +151,25 @@ export function TourOverlay({
     // Keep observing the frame's CURRENT document for the target mounting —
     // never a captured `doc`, which can lag a same-document (pushState) tour
     // navigation or point at a document a hard reload has since replaced.
-    const observe = (d: Document) => {
+    // A document that is still being replaced (the swap between states, a narrow window's slower boot) can
+    // have no root yet, or belong to a frame already gone: not observable yet, so the next poke tries again.
+    const observe = (d: Document): boolean => {
+      const root = d.documentElement
+      if (!root) return false
       mo?.disconnect()
-      mo = new MutationObserver(check)
-      mo.observe(d.documentElement, { childList: true, subtree: true, attributes: true })
+      try {
+        mo = new MutationObserver(check)
+        mo.observe(root, { childList: true, subtree: true, attributes: true })
+        return true
+      } catch {
+        mo = null
+        return false
+      }
     }
     const check = () => {
       const d = frameDoc(iframe)
       if (!d) return
-      if (d !== observedDoc) {
-        observedDoc = d
-        observe(d)
-      }
+      if (d !== observedDoc && observe(d)) observedDoc = d
       const el = findTarget(d, step.target!)
       if (!el) {
         setRect(null)

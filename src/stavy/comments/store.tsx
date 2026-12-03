@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { manifest, getPage, valueLabel, dimensionLabel, pageUrl, canvasUrl, contentUrl, contentIndex, targetsById } from "../manifest"
+import { manifest, getPage, valueLabel, dimensionLabel, stateLabel, STATE_DIM, pageUrl, canvasUrl, contentUrl, contentIndex, targetsById } from "../manifest"
 import { fetchRounds, postRoundOps, useContentRev, useDev } from "../dev"
 import { adapterSetting, loadAdapterModule, resolveMode, type CommentsAdapter, type CommentsMode } from "./adapter"
 import { relocate, type AnchorEl, type ElementAnchor, type FracBox } from "./anchor"
@@ -637,11 +637,15 @@ export function describeAnchor(c: Comment): string {
       return `Board: ${boardTitle(c.board!)}${c.item ? ` @${c.item}` : ""}`
     default: {
       const page = getPage(c.page ?? "")
+      // A named state is the page's own (ids such as "default" repeat across pages): "Contacts · Contacts list".
+      const st = c.dims?.[STATE_DIM]
+      const state = st ? (page ? stateLabel(page, st) : st) : null
       const dims = Object.entries(c.dims ?? {})
+        .filter(([d]) => d !== STATE_DIM)
         .map(([d, v]) => `${dimensionLabel(d)} ${valueLabel(d, v)}`)
         .join(", ")
       const what = c.target ? ` @${c.target}` : c.snippet ? ` “${short(c.snippet, 30)}”` : ""
-      return `${page?.label ?? c.page}${dims ? ` (${dims})` : ""}${c.url ? ` at ${c.url}` : ""}${what}`
+      return `${page?.label ?? c.page}${state ? ` · ${state}` : ""}${dims ? ` (${dims})` : ""}${c.url ? ` at ${c.url}` : ""}${what}`
     }
   }
 }

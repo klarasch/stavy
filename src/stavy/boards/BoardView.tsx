@@ -181,60 +181,7 @@ export function BoardView() {
     <CanvasViewportContext.Provider value={canvasViewport}>
       <CanvasInspectContext.Provider value={inspectCtx}>
         <div className="h-screen relative overflow-hidden" {...background}>
-          <PanZoom ref={pz} initial={initialT.current} onCommit={setT} onLive={onLive} contentRef={(el) => {
-            contentElRef.current = el
-            if (el?.parentElement && el.parentElement !== viewportEl) setViewportEl(el.parentElement)
-          }}>
-            <div data-canvas-root className={cn("ps ps-board-root", wireframe && "proto-wireframe", editMode && "is-editing", inspect && "ps-inspect-on")} style={{ width: bbox.x + bbox.w, height: bbox.y + bbox.h }}>
-              {board && (
-                <BoardHeading board={board} x={bbox.x} y={bbox.y} editMode={editMode} onPatch={(p) => commit({ ...board, ...p })} />
-              )}
-              {layer}
-            </div>
-          </PanZoom>
-          {board && (
-            <SurfaceCommentLayer
-              surface={id}
-              itemSelector="[data-item-id]"
-              itemIdOf={itemIdOf}
-              itemLabel={(iid) => {
-                const it = findItem(board.items, iid) as { title?: string } | undefined
-                return it?.title
-              }}
-              placing={placing}
-              onPlaced={() => setPlacing(false)}
-              openId={openCommentId}
-              onOpenChange={(cid) => setParam("c", cid)}
-              reveal={(x, y) => {
-                const k = Math.max(pz.current?.get().k ?? 0.5, 0.5)
-                pz.current?.set({ k, x: window.innerWidth / 2 - x * k, y: window.innerHeight / 2 - y * k }, true)
-              }}
-            />
-          )}
-          {inspect && !hidden && viewportEl && <Inspector host={viewportEl} hit={cardHit} onClose={() => setFlag("i", false)} onPinChange={setHold} />}
-
-          {marqueeEl}
-
-          {(error || empty) && (
-            <div className="ps ps-glass-strong ps-board-empty" data-ps-ui>
-              {error ? (
-                <>
-                  <div className="font-semibold mb-1">This board could not be loaded</div>
-                  <div className="ps-sub">{error}</div>
-                </>
-              ) : (
-                <>
-                  <div className="font-semibold mb-1">An empty board</div>
-                  <div className="ps-sub">
-                    {writable
-                      ? "Add a screen, a flow, a note or some Markdown with “Add”, or ask an agent to compose it."
-                      : `Agents write boards to stavy-content/boards/${id}.json; run the prototype's dev server to edit here.`}
-                  </div>
-                </>
-              )}
-            </div>
-          )}
-
+          {/* The chrome comes first in the DOM: Tab reaches the nav and the toolbar before the board. */}
           {!hidden && (
             <>
               <div className="ps-topstack">
@@ -369,6 +316,60 @@ export function BoardView() {
               )}
             </>
           )}
+          <PanZoom ref={pz} initial={initialT.current} onCommit={setT} onLive={onLive} contentRef={(el) => {
+            contentElRef.current = el
+            if (el?.parentElement && el.parentElement !== viewportEl) setViewportEl(el.parentElement)
+          }}>
+            <div data-canvas-root className={cn("ps ps-board-root", wireframe && "proto-wireframe", editMode && "is-editing", inspect && "ps-inspect-on")} style={{ width: bbox.x + bbox.w, height: bbox.y + bbox.h }}>
+              {board && (
+                <BoardHeading board={board} x={bbox.x} y={bbox.y} editMode={editMode} onPatch={(p) => commit({ ...board, ...p })} />
+              )}
+              {layer}
+            </div>
+          </PanZoom>
+          {board && (
+            <SurfaceCommentLayer
+              surface={id}
+              itemSelector="[data-item-id]"
+              itemIdOf={itemIdOf}
+              itemLabel={(iid) => {
+                const it = findItem(board.items, iid) as { title?: string } | undefined
+                return it?.title
+              }}
+              placing={placing}
+              onPlaced={() => setPlacing(false)}
+              openId={openCommentId}
+              onOpenChange={(cid) => setParam("c", cid)}
+              reveal={(x, y) => {
+                const k = Math.max(pz.current?.get().k ?? 0.5, 0.5)
+                pz.current?.set({ k, x: window.innerWidth / 2 - x * k, y: window.innerHeight / 2 - y * k }, true)
+              }}
+            />
+          )}
+          {inspect && !hidden && viewportEl && <Inspector host={viewportEl} hit={cardHit} onClose={() => setFlag("i", false)} onPinChange={setHold} />}
+
+          {marqueeEl}
+
+          {(error || empty) && (
+            <div className="ps ps-glass-strong ps-board-empty" data-ps-ui>
+              {error ? (
+                <>
+                  <div className="font-semibold mb-1">This board could not be loaded</div>
+                  <div className="ps-sub">{error}</div>
+                </>
+              ) : (
+                <>
+                  <div className="font-semibold mb-1">An empty board</div>
+                  <div className="ps-sub">
+                    {writable
+                      ? "Add a screen, a flow, a note or some Markdown with “Add”, or ask an agent to compose it."
+                      : `Agents write boards to stavy-content/boards/${id}.json; run the prototype's dev server to edit here.`}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
         </div>
       </CanvasInspectContext.Provider>
     </CanvasViewportContext.Provider>

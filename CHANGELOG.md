@@ -158,6 +158,28 @@ anything, they have to do.
   match. Docs below 1024 px: the list of docs folds into a disclosure above the
   page, the page takes the full width, wide tables scroll inside it and
   embedded screens are never wider than the page. **What you do:** nothing.
+- **Docs never open an error.** Docs, Home and the switcher list only docs
+  that exist: the Decisions and Changelog entries appear when there is
+  something in them, and a doc listed in `index.json` whose file is missing is
+  left out. A link to a doc that is not there says so in words, with the docs
+  that are.
+- **Checkpoint notes are "What changed".** A written note in
+  `stavy-content/changes/<date>-<name>.md` shows on Home under What changed
+  (its first paragraph, "Read the note"), in Docs under What changed with the
+  changelog, and in the switcher. It needs a dev server or build that lists
+  them in `entries.json` (older ones show nothing extra).
+- **Decision cards keep their status inside the card.** The status is one of
+  three chips (decided, open, superseded); whatever the author wrote after it
+  ("waiting on legal") is a quiet line under the title.
+- **The comments panel opens on what its badge counts**: on Open when
+  something is open, otherwise on Addressed or All, never on "Nothing here."
+  A comment on a named state reads "Contacts · Contacts list" (it named a
+  state of another screen when two screens shared a state id).
+- **Keyboard:** Tab reaches the navigation and the toolbar before the map's
+  or a board's cards, and the per-card "Refresh this snapshot" is no longer a
+  Tab stop (Refresh all snapshots is in the toolbar).
+- A tour no longer risks a console error while the next state's page is
+  still being replaced.
 - **Decisions and changelog entries no longer conflict between branches.** Each
   one is its own small file, `stavy-content/decisions/<date>-<slug>.md` and
   `stavy-content/changelog/<date>-<slug>.md` (no numbers anywhere: the name is the

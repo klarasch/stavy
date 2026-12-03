@@ -5,6 +5,8 @@ import { cn } from "../cn"
 import { useDev, writeContent } from "../dev"
 import { PsButton, PsDivider, ShortcutsSheet, cycleTheme, useChrome, useHotkeys } from "../chrome"
 import { NAV_SHORTCUTS, NavPill, TopBar, moreItem, useChromeItems } from "../nav"
+import { useDocList } from "../presence"
+import { Changes } from "../mark"
 import { Markdown, useMarkdownSource } from "./MarkdownView"
 import { composedMarkdown, useLogEntries } from "../home/useLog"
 import { entryId, resolveEntryRef } from "../../../scripts/lib/entries.mjs"
@@ -28,7 +30,8 @@ const BUILTIN_DOCS = [
   { id: "changelog", title: "Changelog", src: "changelog.md" },
   { id: "decisions", title: "Decisions", src: "decisions.md" },
 ]
-const docPath = (d: { src?: string } | undefined, id: string) => d?.src ?? BUILTIN_DOCS.find((b) => b.id === id)?.src ?? `docs/${id}.md`
+const docPath = (d: { src?: string } | undefined, id: string) =>
+  d?.src ?? BUILTIN_DOCS.find((b) => b.id === id)?.src ?? (id.startsWith("changes/") ? `${id}.md` : `docs/${id}.md`)
 
 export function DocsView() {
   const [sp, setSp] = useSearchParams()
@@ -71,9 +74,9 @@ export function DocsView() {
     },
   })
   const listed = index.docs ?? []
-  const docs = [...listed, ...BUILTIN_DOCS.filter((b) => !listed.some((d) => d.id === b.id))]
-  const id = sp.get("doc") || docs[0]?.id || ""
-  const current = docs.find((d) => d.id === id)
+  const { docs, changes } = useDocList(listed)
+  const id = sp.get("doc") || docs[0]?.id || changes[0]?.id || ""
+  const current = [...docs, ...changes].find((d) => d.id === id) ?? listed.find((d) => d.id === id) ?? BUILTIN_DOCS.find((b) => b.id === id)
   const docComments = comments.filter((c) => c.doc === id && !c.resolved).length
   // The changelog and the decision log are one file per entry (changelog/, decisions/) plus, in older
   // workspaces, one single file; shown as one document, read-only (each entry is edited as its own file).
@@ -82,7 +85,7 @@ export function DocsView() {
   const plain = useMarkdownSource(id && !logKind ? docPath(current, id) : undefined)
   const logText = logKind && log.ready ? composedMarkdown(logKind, log.files, log.legacy) : null
   const text = logKind ? logText : plain.text
-  const error = logKind ? (log.ready && !logText?.replace(/^#.*$/m, "").trim() ? "No entries yet." : null) : plain.error
+  const error = logKind ? (log.ready && !logText?.replace(/^#.*$/m, "").trim() ? "empty" : null) : plain.error
   const [saving, setSaving] = useState(false)
   const [newTitle, setNewTitle] = useState<string | null>(null)
   // Below 1024 the list of docs folds into a disclosure above the page, closed once a doc is picked.
@@ -206,11 +209,21 @@ export function DocsView() {
         <nav id="ps-docs-list" className="ps-docs-nav ps-glass rounded-2xl p-1.5 shrink-0" aria-label="Docs" data-open={listOpen ? "true" : undefined}>
           <div className="ps-toc-h">Docs</div>
           {docs.map((d) => (
-            <button key={d.id} type="button" className={cn("ps-toc-item", d.id === id && "is-on")} onClick={() => navigate(docHref(d.id))}>
+            <button key={d.id} type="button" className={cn("ps-toc-item", d.id === id && "is-on")} aria-current={d.id === id ? "page" : undefined} onClick={() => navigate(docHref(d.id))}>
               <FileText className="size-3.5 shrink-0" /> <span className="truncate">{d.title}</span>
             </button>
           ))}
           {!docs.length && <div className="ps-sub px-2.5 py-2">No docs yet. Agents add them to stavy-content/docs/ and list them in index.json.</div>}
+          {changes.length > 0 && (
+            <>
+              <div className="ps-toc-h" data-testid="docs-changes">What changed</div>
+              {changes.map((d) => (
+                <button key={d.id} type="button" className={cn("ps-toc-item", d.id === id && "is-on")} aria-current={d.id === id ? "page" : undefined} onClick={() => navigate(docHref(d.id))} title={d.date ? `${d.date} · ${d.title}` : d.title}>
+                  <Changes className="size-3.5 shrink-0" /> <span className="truncate">{d.title}</span>
+                </button>
+              ))}
+            </>
+          )}
           {dev?.writable &&
             (newTitle == null ? (
               <button type="button" className="ps-toc-item" onClick={() => setNewTitle("")}>
@@ -236,7 +249,14 @@ export function DocsView() {
           {editing != null ? (
             <textarea className="ps-docs-editor ps-mono" value={editing} onChange={(e) => setEditing(e.target.value)} autoFocus spellCheck />
           ) : error ? (
-            <div className="ps-docs-page ps-sub">{current ? `Could not load ${docPath(current, id)} (${error})` : `No doc “${id}”.`}</div>
+            <DocMissing
+              id={id}
+              path={logKind ? null : docPath(current, id)}
+              kind={logKind}
+              listed={!!listed.find((d) => d.id === id)}
+              first={docs[0] ?? changes[0]}
+              onOpen={(d) => navigate(docHref(d))}
+            />
           ) : text == null ? (
             id ? <div className="ps-docs-page"><div className="ps-skeleton" style={{ height: 240 }} /></div> : null
           ) : (
@@ -274,5 +294,43 @@ export function DocsView() {
       {inspect && !hidden && mainEl && <Inspector host={mainEl} hit={cardHit} onClose={() => setParam("i", null)} onPinChange={setHold} />}
     </div>
     </CanvasInspectContext.Provider>
+  )
+}
+
+/** A doc that isn't there: say so in words, and offer the docs that are. Never a raw "not found". */
+function DocMissing({
+  id,
+  path,
+  kind,
+  listed,
+  first,
+  onOpen,
+}: {
+  id: string
+  path: string | null
+  kind: string | null
+  listed: boolean
+  first?: { id: string; title: string }
+  onOpen: (id: string) => void
+}) {
+  const title = kind === "decisions" ? "No decisions yet" : kind === "changelog" ? "Nothing logged yet" : listed ? "This doc is not written yet" : "There is no doc here"
+  const body =
+    kind === "decisions"
+      ? "Decisions appear here once someone records one (an agent runs stavy:decide)."
+      : kind === "changelog"
+        ? "Changes appear here once an agent logs one, or a checkpoint note is written."
+        : listed
+          ? `It is listed, but ${path} has not been added to stavy-content yet.`
+          : `Nothing in this workspace is called “${id}”. It may have been renamed or removed.`
+  return (
+    <div className="ps-docs-page ps-docs-missing" data-testid="doc-missing">
+      <h1>{title}</h1>
+      <p className="ps-sub">{body}</p>
+      {first && first.id !== id && (
+        <button type="button" className="ps-btn" onClick={() => onOpen(first.id)}>
+          <FileText /> Open {first.title}
+        </button>
+      )}
+    </div>
   )
 }

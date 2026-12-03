@@ -27,8 +27,13 @@ const STORAGE_NOTE = {
 export function CommentsPanel({ onClose, onAdd, wireframe, here }: { onClose: () => void; onAdd?: () => void; wireframe?: boolean; here?: CommentsHere }) {
   const { comments, importRounds, outgoing, author, setAuthor, mode } = useComments()
   const navigate = useNavigate()
-  const [filter, setFilter] = useState<"open" | "addressed" | "resolved" | "all">("open")
+  // Open on what the badge counts: unresolved threads here if there are any, else everywhere; and on "Open"
+  // only when something is open (addressed threads are counted by the badge too), never on an empty list.
   const [scope, setScope] = useState<"here" | "everywhere">(() => (here && comments.some((c) => here.test(c)) ? "here" : "everywhere"))
+  const [filter, setFilter] = useState<"open" | "addressed" | "resolved" | "all">(() => {
+    const inScope = comments.filter((c) => scope === "everywhere" || !here || here.test(c))
+    return inScope.some((c) => c.status === "open") ? "open" : inScope.some((c) => c.status === "addressed") ? "addressed" : inScope.length ? "all" : "open"
+  })
   const [flash, setFlash] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [importText, setImportText] = useState("")

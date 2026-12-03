@@ -947,10 +947,16 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 .ps-home-md pre { overflow-x: auto; }
 .ps-home-decisions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
 .ps-home-decision { min-width: 0; overflow: hidden; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--ps-border); background: var(--ps-glass-strong); }
-.ps-home-decision-h { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; min-width: 0; }
+.ps-home-decision-h { display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 0; }
 .ps-home-decision-t { font-size: 14px; font-weight: 600; min-width: 0; flex: 1 1 auto; }
 /* a status can be a sentence ("open: waiting on the review"): one line, cut with an ellipsis, full text in the tooltip */
-.ps-home-decision-h .ps-chip { flex: 0 0 auto; display: block; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; height: auto; line-height: 17px; }
+.ps-home-decision-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.ps-home-decision-status .ps-sub { min-width: 0; flex: 1 1 12ch; overflow-wrap: break-word; }
+.ps-decision-chip { text-transform: capitalize; flex-shrink: 0; }
+.ps-decision-chip.ps-status-decided { background: var(--ps-accent-soft); border-color: transparent; }
+.ps-decision-chip.ps-status-open { background: transparent; border-style: dashed; }
+.ps-decision-chip.ps-status-superseded { background: transparent; color: var(--ps-muted); text-decoration: line-through; text-decoration-color: var(--ps-faint); }
+.ps-home-decision-t { overflow-wrap: break-word; }
 .ps-home-decision .ps-sub { overflow-wrap: anywhere; }
 .ps-home-decision p { font-size: 13px; line-height: 1.55; margin: 8px 0 0; }
 .ps-home-k { font-weight: 600; }
@@ -1103,3 +1109,8 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
   .ps-docs-page { padding: 22px 16px 40px; }
 }
 @media (max-width: 639px) { .ps-dock-pill[data-folded="true"] .ps-dock-row > .ps-divider { display: none; } }
+.ps-docs-missing h1 { font-size: 20px; font-weight: 650; margin: 0 0 6px; }
+.ps-docs-missing p { margin: 0 0 16px; font-size: 13.5px; max-width: 52ch; }
+.ps-home-change h3 a { color: inherit; text-decoration: none; }
+.ps-home-change h3 a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.ps-home-readmore { margin: 6px 0 0; }
