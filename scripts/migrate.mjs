@@ -21,6 +21,11 @@
 // per day, replies as events in the replier's own round. The old file is removed
 // only after every comment and reply is found in the rounds (it stays in git).
 // The dev viewer does the same on first load.
+// --decisions / --changelog (alone, they do nothing else) split the single
+// stavy-content/decisions.md / changelog.md into one file per entry
+// (decisions/<date>-<slug>.md, changelog/<date>-<slug>.md), so branches that each
+// add an entry no longer conflict. Dry run unless --write; --write needs a clean
+// git tree (or --allow-dirty); the old file is renamed to <name>.md.migrated, never deleted.
 // They are removed from stavy.json only with --write. Re-running is safe: items that are
 // already there are not added twice.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
@@ -31,6 +36,12 @@ import { formatBoard } from "./lib/format.mjs"
 import { removeAt } from "./lib/jsonEdit.mjs"
 import { LEGACY_FILE, ROUNDS_DIR, legacyToRounds } from "./lib/rounds.mjs"
 import { migrateLegacy } from "./lib/rounds-fs.mjs"
+import { applyPlan, planKind } from "./lib/entries-migrate.mjs"
+import { ENTRY_KINDS } from "./lib/entries.mjs"
+import { localDate } from "./lib/rounds.mjs"
+import { findContentDir } from "./lib/rounds-fs.mjs"
+import { field } from "./lib/untrusted.mjs"
+import { execFileSync } from "node:child_process"
 
 export const LEGACY_BOARD = "legacy"
 
@@ -163,8 +174,59 @@ export function manifestText(text, before, after, statesPage) {
   return JSON.stringify(after, null, 2) + "\n"
 }
 
+/** Is the git tree clean (tracked files)? null outside a repository. */
+function treeIsClean(cwd) {
+  try {
+    return execFileSync("git", ["status", "--porcelain", "--untracked-files=no"], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() === ""
+  } catch {
+    return null
+  }
+}
+
+/** --decisions / --changelog: split the legacy single files into one file per entry. */
+function migrateEntries(argv) {
+  const write = argv.includes("--write")
+  const kinds = ["decisions", "changelog"].filter((k) => argv.includes(`--${k}`))
+  const di = argv.indexOf("--dir")
+  // The installed script is given the manifest (public/stavy.json): the content folder sits next to it.
+  const manifest = argv.find((a, i) => !a.startsWith("--") && argv[i - 1] !== "--dir" && /\.json$/i.test(a))
+  const contentDir = resolve(di >= 0 ? argv[di + 1] : manifest ? join(dirname(resolve(manifest)), CONTENT_DIR) : findContentDir())
+  const today = localDate() // only used when no heading in the file has a date
+  const plans = kinds.map((k) => ({ kind: k, ...planKind(contentDir, k, today) }))
+  console.log(`migrate${write ? "" : " (dry run)"}: ${contentDir}`)
+  for (const p of plans) {
+    const legacy = ENTRY_KINDS[p.kind].legacy
+    if (p.missing) {
+      console.log(`  · no ${legacy}: nothing to do for --${p.kind}`)
+      continue
+    }
+    console.log(`  ${write ? "✓" : "·"} ${legacy} → ${p.entries.length} file(s) in ${ENTRY_KINDS[p.kind].dir}/${write ? "" : ", then renamed to " + legacy + ".migrated"}`)
+    for (const e of p.entries) console.log(`      ${e.name}   from "${field(e.from, 120)}"${e.undated ? `   (no date in the heading: dated ${e.undated}, like its neighbour in the file)` : ""}`)
+    for (const s of p.skipped) console.log(`      skipped: ${field(s, 160)}`)
+  }
+  if (!write) {
+    console.log("\nNothing written. Re-run with --write to apply (commit first, so the change is reviewable). The old file is kept as <name>.md.migrated.")
+    return
+  }
+  const clean = treeIsClean(dirname(contentDir))
+  if (clean === false && !argv.includes("--allow-dirty")) {
+    console.error("migrate: the git tree has uncommitted changes. Commit first so this change is reviewable, or pass --allow-dirty.")
+    process.exitCode = 1
+    return
+  }
+  try {
+    for (const p of plans) if (!p.missing) applyPlan(contentDir, p)
+  } catch (e) {
+    console.error(`migrate: ${field(e?.message ?? e, 500)}`)
+    process.exitCode = 1
+    return
+  }
+  console.log("\nDone. The old files are kept next to the new ones as *.migrated; delete them once you have looked.")
+}
+
 function main() {
   const argv = process.argv.slice(2)
+  if (argv.includes("--decisions") || argv.includes("--changelog")) return migrateEntries(argv)
   const write = argv.includes("--write")
   const si = argv.indexOf("--states")
   const statesPage = si >= 0 ? argv[si + 1] : undefined

@@ -174,6 +174,7 @@ export function copiedFiles() {
     "scripts/stavy/lib/content-fs.mjs": "scripts/lib/content-fs.mjs", // the dev plugin's content writer
     "scripts/stavy/lib/entries.mjs": "scripts/lib/entries.mjs", // decide, migrate, publish and the dev plugin import these two
     "scripts/stavy/lib/entries-fs.mjs": "scripts/lib/entries-fs.mjs",
+    "scripts/stavy/lib/entries-migrate.mjs": "scripts/lib/entries-migrate.mjs", // migrate --decisions / --changelog
     "scripts/stavy/decide.mjs": "scripts/decide.mjs",
     "scripts/stavy/log.mjs": "scripts/log.mjs",
     "scripts/stavy/address.mjs": "scripts/address.mjs",

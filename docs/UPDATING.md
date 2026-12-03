@@ -99,6 +99,24 @@ manifest:
   anything data can't say, add `viewer.inspect.module`, a file you own
   (`docs/INSPECT-ADAPTERS.md` in the Stavy repo).
 
+### Decisions and the changelog: one file per entry (optional move)
+
+New decisions and changelog entries are one small file each,
+`stavy-content/decisions/<date>-<slug>.md` and `changelog/<date>-<slug>.md`
+(`npm run stavy:decide` writes the first kind). Two branches that each add one
+add two files, so they merge without a conflict. Your existing `decisions.md`
+and `changelog.md` keep working: the viewer reads them after the entry files and
+nothing rewrites them. You have to do nothing. To split them into per-entry
+files, on a clean git tree:
+
+```
+npm run stavy:migrate -- --decisions --changelog           # dry run: lists the files it would create
+npm run stavy:migrate -- --decisions --changelog --write   # writes them; the old files become *.md.migrated
+```
+
+The `*.migrated` copies are kept (delete them when you have looked) and are
+left out of `stavy:publish`.
+
 ### When none of that is enough
 
 If what you need can't be said in any of those places, that's a gap in Stavy.
