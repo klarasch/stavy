@@ -12,11 +12,23 @@ line into a decision entry or a note in the doc. Then load `docs.md` or
 
 ## Changelog
 
-After each change the person would want to know about, add to
-`stavy-content/changelog.md` (newest first, under today's date or the current
-version, `## 2026-10-20`): what changed on the map (screens, states, flows,
-boards) and *why*, in one line each, from the conversation. Skip pure
-refactors. Home shows the latest entries.
+After each change the person would want to know about, add one file
+`stavy-content/changelog/<YYYY-MM-DD>-<slug>.md` (today's date, a lowercase
+hyphenated slug of the title, at most 60 characters; if that name exists add
+`-` and 4 random characters; never a number). One entry per file, so branches
+never conflict:
+
+```md
+# Approval story board added
+
+- **Approval story** board: the manager's queue to approved. Why: the review asked how an expense moves.
+- Expense detail gained a **Changes requested** state.
+```
+
+What changed on the map (screens, states, flows, boards) and *why*, one line
+each, from the conversation. Skip pure refactors. Home shows the newest
+entries. An old `stavy-content/changelog.md` is still read, shown after these;
+never add to it (`npm run stavy:migrate -- --changelog` splits it on request).
 
 ## Decision log
 
