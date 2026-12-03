@@ -73,7 +73,12 @@ test("the player names where Back goes, and switches screens from the same pill"
   await page.goto("/stavy/?b=approval-story")
   await expect(page.locator(".ps-nav-switch")).toContainText("Approval story")
   await page.goto("/stavy/?p=expenses")
-  await expect(page.locator(".ps-dock .ps-nav-back")).toContainText("Approval story")
+  // One back affordance: an icon button whose name says where; no chevron on either side of the label.
+  const back = page.locator(".ps-dock .ps-nav-back")
+  await expect(back).toHaveAccessibleName("Back to Approval story")
+  await expect(back).toHaveText("")
+  await expect(page.locator(".ps-dock .ps-nav-crumb")).toHaveCount(0)
+  await expect(page.locator(".ps-dock .ps-nav-switch .ps-nav-view")).toHaveText("Expenses")
   await page.locator(".ps-dock .ps-nav-switch").click()
   await page.getByTestId("switcher").getByRole("menuitem", { name: /^Expense policy/ }).click()
   await expect(page).toHaveURL(/p=policy/)

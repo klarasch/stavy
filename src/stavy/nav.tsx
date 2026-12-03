@@ -14,11 +14,10 @@ import {
 import { useLocation, useNavigate } from "react-router-dom"
 import { StavyLayer } from "./toplayer"
 import {
+  ArrowLeft,
   BookOpen,
   Check,
   ChevronDown,
-  ChevronRight,
-  ChevronLeft,
   FileText,
   Keyboard,
   Layers,
@@ -158,7 +157,8 @@ const isSheet = () => window.innerWidth < 640
  * The top-left of every view, and the left slot of the player's dock. Two hit
  * areas only: the Stavy mark (Home, from anywhere) and one switcher button
  * that names the install and the view and lists every part of the install.
- * In the player a third, the way back (`Map ›`), sits between them.
+ * In the player a third, the way back (an arrow button; its tooltip names
+ * where), sits between them, and the switcher reads `Area / Screen`.
  */
 export function NavPill({
   current,
@@ -202,15 +202,11 @@ export function NavPill({
       </PsButton>
       <span className="ps-nav-sep" aria-hidden />
       {origin && (
-        <>
-          <PsButton className="ps-nav-back" tip={`Back to ${origin.label}`} keys={["C"]} tipBelow={side === "down"} aria-label={`Back to ${origin.label}`} onClick={() => navigate(origin.href)}>
-            <ChevronLeft className="ps-nav-back-chev" />
-            <span className="ps-nav-back-t">{origin.label}</span>
-          </PsButton>
-          <ChevronRight className="ps-nav-crumb" aria-hidden />
-        </>
+        <PsButton icon className="ps-nav-back" tip={`Back to ${origin.label}`} keys={["C"]} tipBelow={side === "down"} aria-label={`Back to ${origin.label}`} onClick={() => navigate(origin.href)}>
+          <ArrowLeft />
+        </PsButton>
       )}
-      <Switcher current={current} side={side} install={current.kind === "page" ? null : install} view={view} />
+      <Switcher current={current} side={side} install={current.kind === "page" ? (manifest.pages.find((p) => p.id === current.id)?.group ?? install) : install} view={view} />
     </div>
   )
 }

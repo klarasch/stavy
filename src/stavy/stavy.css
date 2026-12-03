@@ -1046,10 +1046,10 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 .ps-nav-install + .ps-nav-view::before, .ps-nav-install + .ps-nav-kind::before { content: "/"; color: var(--ps-faint); margin-right: 6px; }
 .ps-nav-view { color: var(--ps-fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 .ps-nav-install, .ps-nav-kind { flex-shrink: 0; }
-.ps-nav-back.ps-btn { gap: 2px; padding: 0 6px 0 3px; color: var(--ps-muted); font-weight: 500; }
+.ps-nav-back.ps-btn { color: var(--ps-muted); }
 .ps-nav-back.ps-btn:hover { color: var(--ps-fg); }
-.ps-nav-back-t { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
-.ps-nav-crumb { width: 12px; height: 12px; color: var(--ps-faint); flex-shrink: 0; margin: 0 -2px; }
+/* the player's pill: back is its own button; the switcher reads "Area / Screen" (the area muted, like the install name in the top bar) */
+.ps-dock .ps-nav-install { color: var(--ps-muted); font-weight: 500; }
 .ps-switch-menu { overflow-y: auto; overscroll-behavior: contain; width: 300px; max-width: calc(100vw - 16px); pointer-events: auto; }
 .ps-switch-menu .ps-menu-h { padding-top: 10px; }
 .ps-nav-row-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -1087,7 +1087,6 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 }
 @media (max-width: 639px) {
   .ps-nav-view { max-width: 150px; }
-  .ps-nav-back-t, .ps-nav-crumb { display: none; }
   .ps-bar-meta:has(> .ps-meta-count:only-child) { display: none; }
   .ps-bar-meta > .ps-meta-count { display: none; }
 }
