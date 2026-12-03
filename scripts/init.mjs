@@ -322,6 +322,7 @@ const want = {
   "stavy:address": "node scripts/stavy/address.mjs",
   "stavy:ls": "node scripts/stavy/ls.mjs --manifest public/stavy.json",
   "stavy:pick": "node scripts/stavy/pick.mjs --manifest public/stavy.json",
+  "stavy:state": "node scripts/stavy/state.mjs --manifest public/stavy.json",
   "stavy:checkpoint": "node scripts/stavy/checkpoint.mjs",
   "stavy:tests": "node scripts/stavy/gen-tests.mjs public/stavy.json --out tests/stavy",
   "stavy:update": updateScript(initPath),

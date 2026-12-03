@@ -48,8 +48,11 @@ the whole file with a script.
 
 1. In the app, make the state reachable by URL: usually a `scene` value the
    screen reads (next recipe).
-2. Add one entry to that screen's `states` in `stavy.json`:
-   `{ "id": "empty", "url": "/contacts?scene=contacts-empty", "note": "First run" }`
+2. Register it (adds one entry to that screen's `states`, keeping the file's
+   formatting; refuses a duplicate id, warns about `state-3` / `v2`; `--dry-run`
+   shows it first):
+   `npm run stavy:state -- contacts empty --url "/contacts?scene=contacts-empty" --note "First run"`
+   (`--label "<text>"` is optional.) Never edit `stavy.json` with a script of your own.
 3. `npm run stavy:validate`, then `npm run stavy:scan -- --keys contacts/empty`.
 
 ## Build two or three options of one component

@@ -182,6 +182,7 @@ export function copiedFiles() {
     "scripts/stavy/address.mjs": "scripts/address.mjs",
     "scripts/stavy/ls.mjs": "scripts/ls.mjs",
     "scripts/stavy/pick.mjs": "scripts/pick.mjs",
+    "scripts/stavy/state.mjs": "scripts/state.mjs",
     "scripts/stavy/lib/exploration.mjs": "scripts/lib/exploration.mjs", // pick, ls and validate import it
     "scripts/stavy/lib/jsonEdit.mjs": "scripts/lib/jsonEdit.mjs",
     "scripts/stavy/checkpoint.mjs": "scripts/checkpoint.mjs",
