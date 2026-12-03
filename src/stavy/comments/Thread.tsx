@@ -131,11 +131,11 @@ export function Composer({
           {err}
         </div>
       )}
-      <div className="flex items-center justify-between mt-2">
-        <span className="text-[10.5px]" style={{ color: "var(--ps-faint)" }}>
+      <div className="flex items-center justify-between gap-2 mt-2">
+        <span className="ps-ccomposer-hint ps-trunc text-[10.5px]" style={{ color: "var(--ps-faint)" }}>
           ⌘↩ to {asAnnotation ? "save" : "post"}
         </span>
-        <div className="flex gap-1">
+        <div className="flex gap-1 shrink-0">
           <PsButton onClick={onCancel}>Cancel</PsButton>
           <PsButton primary onClick={() => void post()}>
             {asAnnotation ? "Save annotation" : "Post"}
