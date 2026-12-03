@@ -480,6 +480,31 @@ export function PageView() {
     }
   }
 
+  // The state's reference (its id and a copy of its URL) belongs to the state: it sits inside the
+  // state selector's capsule, so the two read as one control and wrap or fold together.
+  const refDim = (dimEntries.find(([d]) => d === STATE_DIM) ?? dimEntries[dimEntries.length - 1])?.[0]
+  const stateRef = (withId: boolean) => (
+    <span className="ps-stateid" data-testid="state-id">
+      {withId && (
+        <span className="ps-stateid-t ps-mono" title={template ? `${stateId} (template: ${template.id})` : stateId}>
+          {stateId}
+        </span>
+      )}
+      <PsButton icon className="ps-stateid-copy" tip={copied ? "Copied" : `Copy this state's URL (${withId ? (desired ?? "") : stateId})`} onClick={copyStateUrl}>
+        {copied ? <Check /> : <Copy />}
+      </PsButton>
+    </span>
+  )
+  const withRef = (dimId: string | null, key: string, control: React.ReactNode, withId: boolean) =>
+    dimId === refDim || dimId === null ? (
+      <span key={key} className="ps-stategroup">
+        {control}
+        {stateRef(withId)}
+      </span>
+    ) : (
+      control
+    )
+
   return (
     <div className="h-screen relative">
       <div
@@ -564,16 +589,6 @@ export function PageView() {
                   </span>
                 ),
                 <NavPill key="nav" current={{ kind: "page", id: page.id }} origin={origin} side={barSide === "top" ? "down" : "up"} />,
-                !folded && (
-                  <span key="id" className="ps-stateid" data-testid="state-id">
-                    <Chip sm mono title={template ? `Template: ${template.id}` : undefined}>
-                      {stateId}
-                    </Chip>
-                    <PsButton icon className="ps-stateid-copy" tip={copied ? "Copied" : `Copy this state's URL (${desired ?? ""})`} onClick={copyStateUrl}>
-                      {copied ? <Check /> : <Copy />}
-                    </PsButton>
-                  </span>
-                ),
                 drift && (
                   <Chip key="drift" sm className="ps-chip-warn ps-drift" title={`The prototype navigated to ${drift}, which is not a registered state. Reset to return to this page's state.`}>
                     off the map
@@ -599,15 +614,20 @@ export function PageView() {
                 // (or the first axis) stays, everything else is in the panel.
                 ...(folded
                   ? [
-                      primaryDim && (
-                        <PsSelect
-                          key={primaryDim[0]}
-                          prefix={<span className="ps-dim-prefix">{dimensionLabel(primaryDim[0])}</span>}
-                          value={dims[primaryDim[0]]}
-                          options={primaryDim[1].map((v) => ({ value: v, label: vLabel(primaryDim[0], v) }))}
-                          onChange={(v) => setParam(`d_${primaryDim[0]}`, v)}
-                        />
-                      ),
+                      primaryDim
+                        ? withRef(
+                            null,
+                            primaryDim[0],
+                            <PsSelect
+                              key={primaryDim[0]}
+                              prefix={<span className="ps-dim-prefix">{dimensionLabel(primaryDim[0])}</span>}
+                              value={dims[primaryDim[0]]}
+                              options={primaryDim[1].map((v) => ({ value: v, label: vLabel(primaryDim[0], v) }))}
+                              onChange={(v) => setParam(`d_${primaryDim[0]}`, v)}
+                            />,
+                            false
+                          )
+                        : <span key="ref" className="ps-stategroup">{stateRef(false)}</span>,
                       (dimEntries.length > 1 || workspaceDimensions.length > 0) && (
                         <PsButton key="dimpanel" icon active={dimPanel} tip="All dimensions" keys={["D"]} onClick={() => setDimPanel((o) => !o)}>
                           <SlidersHorizontal />
@@ -615,25 +635,37 @@ export function PageView() {
                       ),
                     ]
                   : inlineDims
-                    ? dimEntries.map(([dimId, values]) => (
-                        <PsSelect
-                          key={dimId}
-                          prefix={dimensionLabel(dimId)}
-                          value={dims[dimId]}
-                          options={values.map((v) => ({ value: v, label: vLabel(dimId, v) }))}
-                          onChange={(v) => setParam(`d_${dimId}`, v)}
-                        />
-                      ))
+                    ? dimEntries.length
+                      ? dimEntries.map(([dimId, values]) =>
+                          withRef(
+                            dimId,
+                            dimId,
+                            <PsSelect
+                              key={dimId}
+                              prefix={dimensionLabel(dimId)}
+                              value={dims[dimId]}
+                              options={values.map((v) => ({ value: v, label: vLabel(dimId, v) }))}
+                              onChange={(v) => setParam(`d_${dimId}`, v)}
+                            />,
+                            true
+                          )
+                        )
+                      : [<span key="ref" className="ps-stategroup">{stateRef(true)}</span>]
                     : [
-                        <PsButton key="dimpanel" active={dimPanel} tip="All dimensions" keys={["D"]} onClick={() => setDimPanel((o) => !o)}>
-                          <SlidersHorizontal />
-                          {dimEntries.length} dimensions
-                          {changed.length > 0 && (
-                            <span className="ps-chip ps-chip-sm" style={{ marginLeft: 2 }}>
-                              {changed.map(([d]) => vLabel(d, dims[d])).join(", ")}
-                            </span>
-                          )}
-                        </PsButton>,
+                        withRef(
+                          null,
+                          "dimpanel",
+                          <PsButton key="dimpanel" active={dimPanel} tip="All dimensions" keys={["D"]} onClick={() => setDimPanel((o) => !o)}>
+                            <SlidersHorizontal />
+                            {dimEntries.length} dimensions
+                            {changed.length > 0 && (
+                              <span className="ps-chip ps-chip-sm" style={{ marginLeft: 2 }}>
+                                {changed.map(([d]) => vLabel(d, dims[d])).join(", ")}
+                              </span>
+                            )}
+                          </PsButton>,
+                          true
+                        ),
                       ]),
                 <PsDivider key="d1" />,
                 ...(pageScenarios.length > 0 && !scenario
@@ -695,7 +727,6 @@ export function PageView() {
                       <ExternalLink />
                     </a>
                   ),
-                ...(folded ? [moreItem({ key: "copy", group: "out", label: copied ? "Copied" : `Copy this state's URL (${stateId})`, icon: <Copy />, onSelect: copyStateUrl })] : []),
                 moreItem({ key: "bar", group: "out", label: isBar ? "Float the toolbar" : "Dock as a full-width bar (keeps the app intact)", icon: isBar ? <PictureInPicture2 /> : <PanelBottom />, onSelect: toggleBar }),
                 ...chromeItems,
               ]}

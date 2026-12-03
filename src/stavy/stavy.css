@@ -1116,7 +1116,17 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 .ps-home-filters { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 4px 12px; justify-content: flex-end; }
 .ps-home-filters .ps-home-more { margin-left: 0; text-decoration: underline; text-decoration-color: var(--ps-border); text-underline-offset: 3px; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; font-size: 12px; }
 .ps-home-filters .ps-home-more[aria-pressed="true"] { color: var(--ps-fg); text-decoration-color: currentColor; }
-.ps-stateid { display: inline-flex; align-items: center; gap: 0; min-width: 0; }
-.ps-stateid .ps-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
-.ps-stateid-copy.ps-btn { width: 26px; height: 26px; }
+/* The state selector and the state's reference are one capsule: [State  Bulk update ▾ | bulk-update/dialog ⧉].
+   One flex item, so the dock wraps or folds it whole. */
+.ps-stategroup {
+  display: inline-flex; align-items: center; flex-shrink: 0; height: 28px; white-space: nowrap;
+  border: 1px solid var(--ps-border); border-radius: 999px;
+}
+.ps-stategroup .ps-select { border-color: transparent; height: 26px; }
+.ps-stategroup > .ps-btn { border-radius: 999px 0 0 999px; height: 26px; }
+.ps-stateid { display: inline-flex; align-items: center; gap: 2px; min-width: 0; height: 26px; padding: 0 2px 0 8px; border-left: 1px solid var(--ps-border); }
+.ps-stategroup > .ps-stateid:first-child { border-left: 0; }
+.ps-stateid-t { font-size: 10.5px; color: var(--ps-muted); max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.ps-stateid-copy.ps-btn { width: 22px; height: 22px; border-radius: 999px; }
 .ps-stateid-copy.ps-btn svg { width: 13px; height: 13px; }
+.ps-stategroup:has(> .ps-stateid > .ps-stateid-copy:only-child) .ps-stateid { padding: 0 2px; }
