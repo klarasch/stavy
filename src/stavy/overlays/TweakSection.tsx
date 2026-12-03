@@ -251,7 +251,13 @@ export function TweakSection({ el, comp, iframe, ctx }: { el: Element; comp: Com
         {staged && (
           <div className="flex flex-col gap-1.5 mt-1" data-tweak-staged>
             <div className="ps-mono text-[11.5px]">{staged.sentence}</div>
-            {writable && plan && !plan.ok && <div style={{ color: "var(--ps-muted)" }} data-tweak-why>Can’t write this: {plan.reason}.</div>}
+            {writable && plan && !plan.ok && (
+              // code "build": the dev server could not read element positions from this app's compiler output at all
+              // (scripts/lib/source-map.mjs); its reason says so and names the Vite and plugin-react versions.
+              <div style={{ color: "var(--ps-muted)" }} data-tweak-why={plan.code === "build" ? "build" : ""}>
+                {plan.code === "build" ? plan.reason : `Can’t write this: ${plan.reason}`}.
+              </div>
+            )}
             <div className="flex gap-1.5">
               {writable && (
                 <button className="ps-btn ps-btn-primary" disabled={!canWrite} onClick={apply} data-tweak-apply>Apply</button>

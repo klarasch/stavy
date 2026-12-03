@@ -1,0 +1,17 @@
+import { useState } from "react"
+
+export function App() {
+  const [n, setN] = useState(0)
+  return (
+    <main className="p-4 gap-2">
+      <button className="btn" onClick={() => setN(n + 1)}>
+        Count {n}
+      </button>
+      <Card title="x" />
+    </main>
+  )
+}
+
+function Card({ title }: { title: string }) {
+  return <section className="card">{title}</section>
+}
