@@ -21,13 +21,50 @@ test.afterEach(() => {
   rmSync(ROUNDS, { recursive: true, force: true })
 })
 
-async function pinReject(page: Page) {
-  await page.goto("/stavy/?p=expense-detail&d_role=manager&d_lifecycle=submitted&i=1")
+// Tweak is its own tool (tw=1, key R), apart from Inspect.
+async function pinReject(page: Page, tool = "tw=1") {
+  await page.goto(`/stavy/?p=expense-detail&d_role=manager&d_lifecycle=submitted&${tool}`)
   const box = (await page.frameLocator("iframe.ps-frame").locator('[data-proto="RejectButton"]').boundingBox())!
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
   await expect(page.locator('.ps-inspect-panel [data-section="tweak"] [data-tweak-source]')).toContainText("ApprovalActions.tsx")
 }
 const tweak = (page: Page) => page.locator('.ps-inspect-panel [data-section="tweak"]')
+
+test("Tweak is its own tool: designer controls only; Inspect no longer carries them", async ({ page }) => {
+  await pinReject(page)
+  const panel = page.locator(".ps-inspect-panel")
+  await expect(panel).toContainText("Tweak")
+  await expect(panel.locator("[data-tweak-element]")).toContainText("Button")
+  // where it is written is folded away, and none of the developer detail is there
+  await expect(panel.locator(".ps-tweak-where")).not.toHaveAttribute("open", "")
+  for (const dev of ["component", "props", "tokens", "classes", "accessibility", "source", "url"]) await expect(panel.locator(`[data-section="${dev}"]`)).toHaveCount(0)
+  await expect(panel.getByText("copy reference")).toHaveCount(0)
+  // the dock's toggle and its key
+  await expect(page.locator(".ps-dock").getByRole("button", { name: /^Tweak/ })).toHaveAttribute("aria-pressed", "true")
+  await page.keyboard.press("Escape") // unpin
+  await page.keyboard.press("i") // Inspect replaces Tweak
+  await expect(page).toHaveURL(/[?&]i=1/)
+  await expect(page).not.toHaveURL(/tw=1/)
+  await expect(panel).toContainText("Inspect")
+  await expect(page.locator('.ps-shield[data-mode="inspect"]')).toBeVisible()
+  const box = (await page.frameLocator("iframe.ps-frame").locator('[data-proto="RejectButton"]').boundingBox())!
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(panel.locator('[data-section="component"]')).toBeVisible()
+  await expect(panel.locator('[data-section="tweak"]')).toHaveCount(0)
+  await page.keyboard.press("Escape")
+  await page.keyboard.press("r")
+  await expect(page).toHaveURL(/tw=1/)
+  await expect(page).not.toHaveURL(/[?&]i=1/)
+})
+
+test("without the dev server (a published build, a reviewer) Tweak offers only Suggest change", async ({ page }) => {
+  await page.route("**/__stavy/health", (r) => r.fulfill({ status: 404, body: "" }))
+  await pinReject(page)
+  await tweak(page).locator("[data-tweak-variant] select").selectOption("ghost")
+  await expect(tweak(page).locator("[data-tweak-suggest]")).toBeVisible()
+  await expect(tweak(page).locator("[data-tweak-apply]")).toHaveCount(0)
+  await expect(tweak(page).locator("[data-tweak-undo]")).toHaveCount(0)
+})
 
 test("a variant change is written to the line that wrote it, and undone", async ({ page }) => {
   await pinReject(page)

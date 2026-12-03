@@ -1143,3 +1143,11 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 .ps-stateid-copy.ps-btn { width: 22px; height: 22px; border-radius: 999px; }
 .ps-stateid-copy.ps-btn svg { width: 13px; height: 13px; }
 .ps-stategroup:has(> .ps-stateid > .ps-stateid-copy:only-child) .ps-stateid { padding: 0 2px; }
+
+/* ---- the Tweak tool's panel: where the element is written, folded away ---- */
+.ps-tweak-where > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; font-size: 11px; color: var(--ps-muted); white-space: nowrap; user-select: none; }
+.ps-tweak-where > summary::-webkit-details-marker { display: none; }
+.ps-tweak-where > summary::before { content: ""; border-left: 4px solid currentColor; border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; transition: transform .12s; }
+.ps-tweak-where[open] > summary::before { transform: rotate(90deg); }
+.ps-tweak-where > summary:hover { color: var(--ps-fg); }
+.ps-tweak-where > [data-tweak-source] { margin: 4px 0 0 10px; }

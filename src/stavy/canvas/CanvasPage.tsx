@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import {
-  ArrowRight, ChevronRight, RotateCcw, Minus, Plus, Maximize2, Layers, BookOpen, MessageSquare, PencilRuler,  Boxes, Crosshair, Map as MapIcon, MessageCircle, Play, Waypoints,
+  ArrowRight, ChevronRight, RotateCcw, Minus, Plus, Maximize2, Layers, BookOpen, MessageSquare, PencilRuler,  Boxes, Crosshair, SlidersVertical, Map as MapIcon, MessageCircle, Play, Waypoints,
   Pencil, Undo2, Redo2, GalleryHorizontalEnd, FileText, Image as ImageIcon, ArrowUpRight, Presentation,
 } from "../icons"
 import { cn } from "../cn"
@@ -710,7 +710,10 @@ export function CanvasPage() {
   const showNotes = false
   const showMap = sp.get("map") !== "0"
   const wireframe = sp.get("w") === "1"
-  const inspect = sp.get("i") === "1"
+  // Inspect (developers) and Tweak (designers) pick elements the same way: one at a time.
+  const tweak = sp.get("tw") === "1"
+  const inspect = sp.get("i") === "1" && !tweak
+  const picking = inspect || tweak
   const liveMode = sp.get("live") === "1"
   const commentsOpen = sp.get("comments") === "1"
   // Comments on the map: a card (by its instance key) or a point.
@@ -724,12 +727,21 @@ export function CanvasPage() {
   }
   const instanceIdOf = useCallback((el: Element) => el.getAttribute("data-instance"), [])
   const [hold, setHold] = useState<HTMLIFrameElement | null>(null)
-  const inspectCtx = useMemo<CanvasInspect>(() => ({ on: inspect, live: liveMode, hold }), [inspect, liveMode, hold])
+  const inspectCtx = useMemo<CanvasInspect>(() => ({ on: picking, live: liveMode, hold }), [picking, liveMode, hold])
 
   const setFlag = (k: string, on: boolean) => {
     const next = new URLSearchParams(sp)
     if (on) next.set(k, "1")
     else next.delete(k)
+    setSp(next, { replace: true })
+  }
+  /** Inspect and Tweak share the picking surface: turning one on turns the other off. */
+  const toggleTool = (k: "i" | "tw") => {
+    const on = k === "i" ? inspect : tweak
+    const next = new URLSearchParams(sp)
+    next.delete("i")
+    next.delete("tw")
+    if (!on) next.set(k, "1")
     setSp(next, { replace: true })
   }
 
@@ -770,7 +782,8 @@ export function CanvasPage() {
     a: () => toggleAll(),
     m: () => setPlacing((p) => !p),
     w: () => setFlag("w", !wireframe),
-    i: () => setFlag("i", !inspect),
+    i: () => toggleTool("i"),
+    r: () => toggleTool("tw"),
     l: () => setFlag("live", !liveMode),
     t: () => setTheme(cycleTheme(theme)),
     e: () => writable && setFlag("e", !editMode),
@@ -784,6 +797,7 @@ export function CanvasPage() {
       if (placing) setPlacing(false)
       else if (openCommentId) setCommentParam(null)
       else if (inspect) setFlag("i", false)
+      else if (tweak) setFlag("tw", false)
       else if (commentsOpen) setFlag("comments", false)
       else if (layer.editing) layer.setEditing(null)
       else if (layer.selection.size) layer.setSelection(new Set())
@@ -1159,7 +1173,8 @@ export function CanvasPage() {
                       onSelect: toggleAll,
                     }),
                     moreItem({ key: "wire", label: "Wireframe", text: true, toggle: true, tip: "Wireframe rendering", icon: <PencilRuler />, keys: ["W"], active: wireframe, onSelect: () => setFlag("w", !wireframe) }),
-                    moreItem({ key: "inspect", label: "Inspect", text: true, toggle: true, tip: "Inspect: hover a card to read its live DOM", icon: <Crosshair />, keys: ["I"], active: inspect, onSelect: () => setFlag("i", !inspect) }),
+                    moreItem({ key: "inspect", label: "Inspect", text: true, toggle: true, tip: "Inspect: hover a card to read its live DOM", icon: <Crosshair />, keys: ["I"], active: inspect, onSelect: () => toggleTool("i") }),
+                    moreItem({ key: "tweak", label: "Tweak", text: true, toggle: true, tip: "Tweak: change spacing, alignment or a variant on a card", icon: <SlidersVertical />, keys: ["R"], active: tweak, onSelect: () => toggleTool("tw") }),
                     moreItem({
                       key: "live",
                       label: "Live",
@@ -1221,7 +1236,7 @@ export function CanvasPage() {
             items={[
               ...NAV_SHORTCUTS,
               ...(writable ? ([["Edit the map's notes", "E"]] as Array<[string, string]>) : []),
-              ["All states / overview", "A"], ["Leave a comment", "M"], ["Wireframe", "W"], ["Inspect", "I"], ["Live frames", "L"], ["Theme", "T"],
+              ["All states / overview", "A"], ["Leave a comment", "M"], ["Wireframe", "W"], ["Inspect", "I"], ["Tweak", "R"], ["Live frames", "L"], ["Theme", "T"],
               ["Zoom in / out", "+ −"], ["100% / fit everything", "1 2"], ["Reset view", "0"], ["Fit an area (and open a screen)", "double-click"], ["Pan / zoom", "scroll pinch"], ["Open a screen", "click"],
               ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"],
             ]}
@@ -1356,8 +1371,8 @@ export function CanvasPage() {
           <CanvasNotes notes={manifest.notes} root={contentEl} getScale={getScale} />
         )}
         {contentEl && pointing.length > 0 && <MapPointers items={pointing} root={contentEl} getScale={getScale} />}
-        {contentEl?.parentElement && inspect && !hidden && (
-          <Inspector host={contentEl.parentElement} hit={hit} onClose={() => setFlag("i", false)} onPinChange={setHold} />
+        {contentEl?.parentElement && picking && !hidden && (
+          <Inspector key={tweak ? "tweak" : "inspect"} mode={tweak ? "tweak" : "inspect"} host={contentEl.parentElement} hit={hit} onClose={() => setFlag(tweak ? "tw" : "i", false)} onPinChange={setHold} />
         )}
       </PanZoom>
       {layer.marqueeEl}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { X, Crosshair, Copy, Check, ExternalLink, PanelLeft, PanelRight, PanelBottom } from "../icons"
+import { X, Crosshair, Copy, Check, ExternalLink, PanelLeft, PanelRight, PanelBottom, SlidersVertical } from "../icons"
 import { Chip, Keys, isTyping } from "../chrome"
 import type { PageDef, TemplateDef } from "../types"
 import { valueLabel, dimensionLabel, appUrl, appRelative, manifest, appBase, ownTargetId, STATE_DIM, stateLabel } from "../manifest"
@@ -23,6 +23,7 @@ import {
 import { a11yRows } from "../inspect/a11y"
 import { redlines, type Redline } from "../inspect/measure"
 import { TweakSection } from "./TweakSection"
+import { elementName } from "../comments/CommentLayer"
 import { hostRect, withWireframeLifted, frameDoc, frameScale, frameWin } from "../frame"
 
 /* ================================================================== */
@@ -521,6 +522,7 @@ export function Inspector({
   slot,
   dock: dockProp,
   onDock,
+  mode = "inspect",
 }: {
   /** Element that receives pointer events for inspection (a shield over the frame, or the canvas viewport) */
   host: HTMLElement
@@ -535,6 +537,12 @@ export function Inspector({
   /** For a host that lays itself out around the panel: its dock state, and how to change it */
   dock?: DockState
   onDock?: (patch: Partial<DockState>) => void
+  /**
+   * "inspect": the developer's panel (component chain, props, tokens, JSX).
+   * "tweak": the designer's panel on the same picking: the element's name, where
+   * it is written (folded), the property controls, Apply / Undo, Suggest change.
+   */
+  mode?: "inspect" | "tweak"
 }) {
   const [ownDock, setOwnDock] = useInspectDock()
   const dock = dockProp ?? ownDock
@@ -664,7 +672,9 @@ export function Inspector({
   }, [pin])
 
   /* ---- what the panel describes ---- */
-  const focusSel: Sel | null = pinned ?? hover
+  const tweakMode = mode === "tweak"
+  // Tweak describes what is pinned only: hovering shows the outline and the tag, the panel stays on the pick.
+  const focusSel: Sel | null = tweakMode ? pinned : (pinned ?? hover)
   const focusEl = focusSel?.el ?? null
   const stack = useMemo<CompFrame[]>(() => (focusEl ? componentStackOf(focusEl) : []), [focusEl])
   const internalCount = stack.filter((c) => c.internal).length
@@ -1035,7 +1045,11 @@ export function Inspector({
     )
   }
 
-  const order: string[] = panel.sections ?? [...BUILTIN_SECTIONS, ...Object.keys(extra).filter((k) => !(BUILTIN_SECTIONS as readonly string[]).includes(k))]
+  // Tweak is its own tool now; Inspect shows its controls only when the workspace asks for both in one place.
+  const tweakInInspect = manifest.viewer?.inspect?.tweak?.inInspect === true
+  const order: string[] =
+    panel.sections ??
+    [...BUILTIN_SECTIONS.filter((id) => id !== "tweak" || tweakInInspect), ...Object.keys(extra).filter((k) => !(BUILTIN_SECTIONS as readonly string[]).includes(k))]
   const rendered = order.map((id) => {
     const node = id in extra ? renderModuleSection(id) : builtin[id]?.()
     return node ? <div key={id} className="contents">{node}</div> : null
@@ -1097,13 +1111,13 @@ export function Inspector({
     >
       <div className="ps-inspect-resize" data-side={side} onPointerDown={startResize} title="Drag to resize" />
       <div className="flex items-center gap-2 px-4 py-2.5 shrink-0" style={{ borderBottom: "1px solid var(--ps-border)" }}>
-        <Crosshair className="size-4" style={{ color: "var(--ps-muted)" }} />
-        <span className="text-[13px] font-semibold">Inspect</span>
+        {tweakMode ? <SlidersVertical className="size-4" style={{ color: "var(--ps-muted)" }} /> : <Crosshair className="size-4" style={{ color: "var(--ps-muted)" }} />}
+        <span className="text-[13px] font-semibold">{tweakMode ? "Tweak" : "Inspect"}</span>
         <span className="text-[11px] ps-inspect-status" style={{ color: "var(--ps-muted)" }}>
-          {pinned ? "pinned" : "hover, click to pin"}
+          {pinned ? "pinned" : tweakMode ? "click an element" : "hover, click to pin"}
         </span>
         <span className="ml-auto flex items-center gap-0.5">
-          {pinned && ctx && subject && (
+          {!tweakMode && pinned && ctx && subject && (
             <span className="mr-1.5" title="Copy a pointer to this element (screen, state, URL, target, component) to paste into a chat with an agent">
               <CopyButton text={elementReference(subject, ctx, stack)} label="copy reference" />
             </span>
@@ -1120,11 +1134,34 @@ export function Inspector({
               {s === "left" ? <PanelLeft className="size-3.5" /> : s === "right" ? <PanelRight className="size-3.5" /> : <PanelBottom className="size-3.5" />}
             </button>
           ))}
-          <button className="ps-inspect-dockbtn" style={{ color: "var(--ps-faint)" }} onClick={onClose} title="Close inspect (Esc)">
+          <button className="ps-inspect-dockbtn" style={{ color: "var(--ps-faint)" }} onClick={onClose} title={tweakMode ? "Close tweak (Esc)" : "Close inspect (Esc)"}>
             <X className="size-4" />
           </button>
         </span>
       </div>
+      {tweakMode ? (
+        <div className="ps-inspect-body p-4 text-[12.5px] flex flex-col gap-3" data-panel="tweak">
+          <div data-section="selection">
+            {focusEl ? (
+              <div className="flex items-baseline gap-2 min-w-0">
+                <span className="text-[13px] font-semibold ps-trunc" data-tweak-element title={elementLabel(focusEl)}>
+                  {comp && !comp.internal ? comp.name : elementName(focusEl)}
+                </span>
+                {comp && !comp.internal && <span className="ps-mono ps-trunc text-[11px]" style={{ color: "var(--ps-faint)" }}>&lt;{focusEl.localName}&gt;</span>}
+              </div>
+            ) : (
+              <span style={{ color: "var(--ps-muted)" }}>Click an element in the prototype to tweak it.</span>
+            )}
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10.5px]" style={{ color: "var(--ps-faint)" }}>
+              <span className="flex items-center gap-1"><Keys keys={["↑", "↓"]} /> parent / child</span>
+              <span className="flex items-center gap-1"><Keys keys={["esc"]} /> {pinned ? "unpin" : "close"}</span>
+            </div>
+          </div>
+          {pinned && focusEl && (
+            <TweakSection el={focusEl} comp={comp} iframe={pinned.iframe} ctx={pinned.ctx} layout="panel" />
+          )}
+        </div>
+      ) : (
       <div className="ps-inspect-body p-4 text-[12.5px] flex flex-col gap-4">
         {/* ---- the selection, and the way up and down from it ---- */}
         <div data-section="selection">
@@ -1168,6 +1205,7 @@ export function Inspector({
         )}
         {rendered}
       </div>
+      )}
     </div>
   )
 

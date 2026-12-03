@@ -239,6 +239,10 @@
                   "type": "array",
                   "items": { "type": "string" },
                   "description": "Folders (relative to the project) holding shared kit components. A change that would land inside one is never written; it becomes a change request."
+                },
+                "inInspect": {
+                  "type": "boolean",
+                  "description": "Tweak is its own tool (the Tweak button, key R). True also shows its controls in the Inspect panel. Default false; listing \"tweak\" in panel.sections does the same."
                 }
               },
               "additionalProperties": false

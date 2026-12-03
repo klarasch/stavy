@@ -40,7 +40,21 @@ type Staged = { target: Target; edit: TweakEdit; sentence: string }
 let configCache: TweakConfig | null = null
 const config = () => (configCache ??= compileTweak(manifest.viewer?.inspect?.tweak))
 
-export function TweakSection({ el, comp, iframe, ctx }: { el: Element; comp: CompFrame | undefined; iframe: HTMLIFrameElement; ctx: InspectContext }) {
+export function TweakSection({
+  el,
+  comp,
+  iframe,
+  ctx,
+  layout = "section",
+}: {
+  el: Element
+  comp: CompFrame | undefined
+  iframe: HTMLIFrameElement
+  ctx: InspectContext
+  /** "section": a section of the Inspect panel (opt-in). "panel": the body of the Tweak tool's own panel. */
+  layout?: "section" | "panel"
+}) {
+  const inPanel = layout === "panel"
   const dev = useDev()
   const writable = !!dev?.writable
   const { add, author } = useComments()
@@ -186,14 +200,29 @@ export function TweakSection({ el, comp, iframe, ctx }: { el: Element; comp: Com
     )
   }
 
-  if (!cfg.groups.length && !variant) return null
+  if (!cfg.groups.length && !variant)
+    return inPanel ? (
+      <div data-section="tweak" style={{ color: "var(--ps-muted)" }}>
+        Nothing to tweak on this element: this workspace offers no spacing classes and no variant for it.
+      </div>
+    ) : null
   const canWrite = writable && plan?.ok === true
+  const sourceLine = place && (
+    <div className="ps-mono text-[11px]" style={{ color: "var(--ps-muted)" }} data-tweak-source>
+      {place.rel}:{place.line}
+      {shared ? ", shared" : ""}
+    </div>
+  )
 
   return (
-    <div data-section="tweak">
+    <div data-section="tweak" className={inPanel ? "flex flex-col gap-3" : undefined}>
       <div className="flex items-center mb-1.5 gap-2">
-        <span className="text-[10.5px] uppercase tracking-wider" style={{ color: "var(--ps-faint)" }}>Tweak</span>
-        <span className="ml-auto flex gap-1">
+        {inPanel ? (
+          targets.length > 1 && <span className="text-[11px]" style={{ color: "var(--ps-muted)" }}>Change</span>
+        ) : (
+          <span className="text-[10.5px] uppercase tracking-wider" style={{ color: "var(--ps-faint)" }}>Tweak</span>
+        )}
+        <span className={inPanel ? "flex gap-1" : "ml-auto flex gap-1"}>
           {targets.length > 1 &&
             targets.map((t) => (
               <button key={t.key} className="ps-crumb" data-on={t.key === target.key ? "true" : undefined} onClick={() => { revert(); setStaged(null); setPick(t.key) }} data-tweak-target={t.key}>
@@ -206,12 +235,16 @@ export function TweakSection({ el, comp, iframe, ctx }: { el: Element; comp: Com
         <div className="text-[11px]" style={{ color: "var(--ps-muted)" }} data-tweak-hint>
           {writable ? "Changes preview in the frame only, until you press Apply." : "Changes preview in the frame only; Suggest change sends them as a comment."}
         </div>
-        {place && (
-          <div className="ps-mono text-[11px]" style={{ color: "var(--ps-muted)" }} data-tweak-source>
-            {place.rel}:{place.line}
-            {shared ? ", shared" : ""}
-          </div>
-        )}
+        {place &&
+          (inPanel ? (
+            // Where it is written matters to whoever applies the change, rarely to the designer: folded away.
+            <details className="ps-tweak-where">
+              <summary>{shared ? "Where it is written (a shared component)" : "Where it is written"}</summary>
+              {sourceLine}
+            </details>
+          ) : (
+            sourceLine
+          ))}
         {variant && variantTarget && (
           <div className="flex items-center gap-2" data-tweak-variant>
             <span className="w-24 shrink-0" style={{ color: "var(--ps-muted)" }}>{variant.prop}</span>
