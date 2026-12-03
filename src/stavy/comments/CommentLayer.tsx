@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { createPortal } from "react-dom"
 import { ChevronDown, ChevronUp } from "../icons"
-import { appBase, dimsEqual as stateDimsEqual, matchAppUrl, resolveDims, targetElementOf, targetsById } from "../manifest"
+import { appRelative, dimsEqual as stateDimsEqual, matchAppUrl, resolveDims, targetElementOf, targetsById } from "../manifest"
 import { docFracBox, elementAt, frameHref, hostRect, hostRectOfFrac, onFrameChange, type HostRect } from "../frame"
 import { describeElement, normText, type AnchorEl, type ElementAnchor } from "./anchor"
 import { useComments, dimsEqual, placeOf, locateInDoc, initials, type Comment } from "./store"
@@ -33,16 +33,8 @@ export function anchorFor(el: Element): ElementAnchor {
   })
 }
 
-/** An app URL without the origin and the app's base: how a comment remembers a place that is not a registered state. */
-export function appRelative(href: string): string {
-  try {
-    const u = new URL(href, location.origin)
-    const path = appBase && u.pathname.startsWith(appBase) ? u.pathname.slice(appBase.length) || "/" : u.pathname
-    return path + u.search + u.hash
-  } catch {
-    return href
-  }
-}
+/** Re-exported: comments store a place that is not a registered state as an app-relative URL (never a host). */
+export { appRelative }
 
 /**
  * The state that is on screen in the frame right now, which is not always the

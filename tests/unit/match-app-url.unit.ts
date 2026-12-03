@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest"
-import { matchAppUrl, setManifest } from "../../src/stavy/manifest"
+import { appRelative, matchAppUrl, setManifest } from "../../src/stavy/manifest"
 import type { Manifest, PageDef } from "../../src/stavy/types"
 
 // matchAppUrl resolves relative hrefs against `location.origin` — the module
@@ -87,5 +87,25 @@ describe("matchAppUrl: query placeholders", () => {
   it("rejects a value the page doesn't declare for that dim", () => {
     install([page("p", "/dashboards/edit?scene=simple-{step}", { step: ["filter", "sort"] })])
     expect(matchAppUrl("/dashboards/edit?scene=simple-unknown")).toBeNull()
+  })
+})
+
+describe("appRelative: a stored or shown app place never carries a host", () => {
+  const withApp = (app?: string) =>
+    setManifest({ version: "0.2", product: { name: "" }, dimensions: [], pages: [], scenarios: [], ...(app !== undefined ? { viewer: { app } } : {}) } as unknown as Manifest)
+
+  it("drops the origin of an absolute URL", () => {
+    withApp("")
+    expect(appRelative("http://localhost:5180/contacts?scene=x#top")).toBe("/contacts?scene=x#top")
+    expect(appRelative("https://proto.example.com/contacts")).toBe("/contacts")
+  })
+
+  it("drops the app's base path, whether viewer.app is a path or an absolute URL", () => {
+    withApp("/app")
+    expect(appRelative("http://localhost:5180/app/contacts?x=1")).toBe("/contacts?x=1")
+    expect(appRelative("/app")).toBe("/")
+    expect(appRelative("/apple/pie")).toBe("/apple/pie")
+    withApp("http://localhost:5180/app/")
+    expect(appRelative("http://localhost:5180/app/contacts")).toBe("/contacts")
   })
 })

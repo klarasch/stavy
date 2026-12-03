@@ -223,6 +223,23 @@ export function pageUrl(pageId: string, dims?: Record<string, string>, extra?: R
  * assignment — the page's `url` template with `{dim}` placeholders filled.
  * Relative templates are served from the app base; absolute ones are used as-is.
  */
+/**
+ * An app URL without its origin and the app's base path: how Stavy stores a
+ * place in the app (an off-map comment) and how it shows one. It never carries
+ * a host, so a comment made on a developer's localhost reads the same on the
+ * published build. `viewer.app` may be a path or an absolute URL.
+ */
+export function appRelative(href: string): string {
+  try {
+    const u = new URL(href, location.origin)
+    const base = appBase ? new URL(`${appBase}/`, location.origin).pathname.replace(/\/$/, "") : ""
+    const path = base && (u.pathname === base || u.pathname.startsWith(`${base}/`)) ? u.pathname.slice(base.length) || "/" : u.pathname
+    return path + u.search + u.hash
+  } catch {
+    return href
+  }
+}
+
 export function appUrl(page: PageDef, dims: Record<string, string>): string {
   return stateHref(page, resolveDims(page, dims), appBase) ?? `${appBase}/`
 }

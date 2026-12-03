@@ -3,7 +3,7 @@ import { createPortal } from "react-dom"
 import { X, Crosshair, Copy, Check, ExternalLink, PanelLeft, PanelRight, PanelBottom } from "../icons"
 import { Chip, Keys, isTyping } from "../chrome"
 import type { PageDef, TemplateDef } from "../types"
-import { valueLabel, dimensionLabel, appUrl, manifest, appBase, ownTargetId, STATE_DIM, stateLabel } from "../manifest"
+import { valueLabel, dimensionLabel, appUrl, appRelative, manifest, appBase, ownTargetId, STATE_DIM, stateLabel } from "../manifest"
 import {
   componentStack as componentStackOf,
   designSystemFor,
@@ -155,7 +155,8 @@ export function elementReference(el: Element, ctx: { page: { id: string; label: 
   const comps = stack.filter((c) => !c.internal && !/^[A-Z0-9]+$/.test(c.name) && /^[A-Z]/.test(c.name)).slice(0, 3).map((c) => c.name)
   return [
     `Stavy reference — ${page.label} / ${state}`,
-    `App URL: ${appUrl(page as Parameters<typeof appUrl>[0], ctx.dims)}`,
+    // The app's own path for this state (no host: the viewer line says where it was seen).
+    `App path: ${appRelative(appUrl(page as Parameters<typeof appUrl>[0], ctx.dims))}`,
     `Element: ${where}${text ? ` — "${text.length > 80 ? text.slice(0, 77) + "…" : text}"` : ""}`,
     comps.length ? `Component: ${comps.join(" in ")}` : null,
     `Viewer: ${location.href}`,

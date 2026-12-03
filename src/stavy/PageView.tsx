@@ -595,7 +595,7 @@ export function PageView() {
                 ),
                 <NavPill key="nav" current={{ kind: "page", id: page.id }} origin={origin} side={barSide === "top" ? "down" : "up"} compact={compact} />,
                 drift && (
-                  <Chip key="drift" sm className="ps-chip-warn ps-drift" title={`The prototype navigated to ${drift}, which is not a registered state. Reset to return to this page's state.`}>
+                  <Chip key="drift" sm className="ps-chip-warn ps-drift" title={`The prototype navigated to ${appRelative(drift)}, which is not a registered state. Reset to return to this page's state.`}>
                     off the map
                     <button className="ps-copy" onClick={resetFrame} style={{ marginLeft: 2 }}>
                       <RotateCcw className="size-3" /> reset

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { manifest, getPage, valueLabel, dimensionLabel, stateLabel, STATE_DIM, pageUrl, canvasUrl, contentUrl, contentIndex, targetsById } from "../manifest"
+import { appRelative, manifest, getPage, valueLabel, dimensionLabel, stateLabel, STATE_DIM, pageUrl, canvasUrl, contentUrl, contentIndex, targetsById } from "../manifest"
 import { fetchRounds, postRoundOps, useContentRev, useDev } from "../dev"
 import { adapterSetting, loadAdapterModule, resolveMode, type CommentsAdapter, type CommentsMode } from "./adapter"
 import { relocate, type AnchorEl, type ElementAnchor, type FracBox } from "./anchor"
@@ -645,7 +645,7 @@ export function describeAnchor(c: Comment): string {
         .map(([d, v]) => `${dimensionLabel(d)} ${valueLabel(d, v)}`)
         .join(", ")
       const what = c.target ? ` @${c.target}` : c.snippet ? ` “${short(c.snippet, 30)}”` : ""
-      return `${page?.label ?? c.page}${state ? ` / ${state}` : ""}${dims ? ` (${dims})` : ""}${c.url ? ` at ${c.url}` : ""}${what}`
+      return `${page?.label ?? c.page}${state ? ` / ${state}` : ""}${dims ? ` (${dims})` : ""}${c.url ? ` at ${appRelative(c.url)}` : ""}${what}`
     }
   }
 }
