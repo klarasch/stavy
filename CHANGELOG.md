@@ -14,6 +14,29 @@ anything, they have to do.
   `HH:MM / states / what / why: ... / commit`; lines written with the old
   separator still read (checkpoint notes still find "faked" and "decided"
   lines). Nothing to do.
+- **Tweak is its own tool.** A Tweak button sits beside Inspect in the
+  player's toolbar, the map's and a board's (key **R**). It shares Inspect's
+  way of picking an element and shows only what a designer needs: the
+  element's name, where it is written (folded away), the controls, Apply /
+  Undo and Suggest change. Inspect no longer shows the Tweak controls; set
+  `viewer.inspect.tweak.inInspect: true` to keep them there too. Writes,
+  tokens and what can be written are unchanged.
+- **The player's toolbar reads plainly.** One back button (an arrow; its
+  tooltip says where it goes, key C), then `Area / Screen ▾` where the screen
+  name is the switcher. The state's id and its copy button sit inside the
+  State selector's capsule. A tight toolbar first drops the area and the id,
+  then folds.
+- **The map reads at every zoom.** Screen pills keep their names (they
+  shrink to fit, then end in an ellipsis with the full name as a tooltip,
+  never one letter); section labels, area pills and scenario titles no
+  longer land on cards or on each other, and nothing reflows while zooming.
+  Areas have a little more room above their content.
+- **Control labels never wrap.** Buttons, chips, selects and pills keep one
+  line and truncate with a tooltip when they must.
+- **No developer host in comments.** An off-map comment stores and shows an
+  app path (`/contacts?x=1`), even with an absolute `viewer.app`; the
+  Inspector's "copy reference" says `App path:`. Copy link still gives the
+  viewer URL you are on.
 
 **After a merge or an update: `npm run stavy:doctor`**
 
