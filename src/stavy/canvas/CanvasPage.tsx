@@ -23,7 +23,7 @@ import { CanvasToc } from "./CanvasToc"
 import { SiteMap } from "./SiteMap"
 import { BoardCard } from "./BoardCard"
 import { ExplorationStrip } from "./ExplorationStrip"
-import { PageSwitcher } from "../boards/PageSwitcher"
+import { NAV_SHORTCUTS, NavPill, TopBar, moreItem, useChromeItems } from "../nav"
 import { Inspector } from "../overlays/Inspector"
 import { CommentsPanel } from "../comments/CommentsPanel"
 import { useComments, MAP_BOARD } from "../comments/store"
@@ -38,7 +38,7 @@ import { AddPalette } from "../boards/Palette"
 import { mapSpace, useMapAreas } from "./mapLayer"
 import { readDisclosure, isOpen, setOpen, setAll, overviewDims, stateCount, runsOf, shelfWidth, shelfColumns, type DisclosureKind, type ShelfItem, type Universe } from "./disclosure"
 import { useManifestRev, viewerHref } from "../manifest"
-import { PsButton, PsDivider, Chip, ThemeToggle, MockNotice, HelpButton, ShortcutsSheet, WorkspaceDims, useChrome, useHotkeys, cycleTheme } from "../chrome"
+import { PsButton, PsDivider, Chip, MockNotice, ShortcutsSheet, useFirstVisit, WorkspaceDims, useChrome, useHotkeys, cycleTheme } from "../chrome"
 import type { BoardDef, BoardFile, PageDef, Scenario } from "../types"
 
 const INITIAL: Transform = { x: 300, y: 110, k: 0.55 }
@@ -692,6 +692,9 @@ export function CanvasPage() {
   )
 
   const { theme, setTheme, setHidden } = useChrome()
+  const chromeItems = useChromeItems()
+  // The how-to hint and the hide-UI keycaps show on the first visit; after that they are in the ? sheet.
+  const firstVisit = useFirstVisit("map-hint")
   const dev = useDev()
   const writable = !!dev?.writable
   const editMode = writable && sp.get("e") === "1"
@@ -738,6 +741,8 @@ export function CanvasPage() {
       // which sees the same stale copy): a fold or "All states" written in the
       // meantime must survive the viewport write.
       const next = new URLSearchParams(window.location.search)
+      // The reader has just left the map (the mark, the switcher): leave the URL they went to alone.
+      if (["b", "doc", "p"].some((k) => next.has(k)) || next.get("view") === "home") return
       next.set("v", v)
       setSp(next, { replace: true })
     }, 300)
@@ -841,6 +846,22 @@ export function CanvasPage() {
   // screen; the rest of the map reflows around it.
   const placeHold = useRef<{ toc: string; left: number; top: number } | null>(null)
   const areaEl = (toc: string) => contentEl?.querySelector<HTMLElement>(`[data-toc="${CSS.escape(toc)}"]`) ?? null
+
+  // First open with no remembered view: the overview row (site map, boards, scenarios) fits the width beside the
+  // contents panel, so nothing authored is cut off at the right; never below 50% (labels stay readable; on a narrower window the row scrolls).
+  const openedFresh = useRef(!sp.get("v"))
+  useLayoutEffect(() => {
+    if (!openedFresh.current || !contentEl || !pz.current) return
+    const row = ["area:map", "area:boards", "area:scenarios"].map(areaEl).filter((e): e is HTMLElement => !!e)
+    if (!row.length || window.innerWidth < 1024) return
+    openedFresh.current = false
+    const cur = pz.current.get()
+    const origin = contentEl.getBoundingClientRect()
+    const right = Math.max(...row.map((e) => (e.getBoundingClientRect().right - origin.left) / cur.k))
+    const k = Math.max(0.5, Math.min(INITIAL.k, (window.innerWidth - INITIAL.x - 32) / right))
+    if (Math.abs(k - cur.k) > 0.005) pz.current.set({ ...INITIAL, k }, false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contentEl, manifestRev])
   const holdPlace = (toc: string | null) => {
     const el = toc ? areaEl(toc) : null
     if (!el) return
@@ -1072,6 +1093,149 @@ export function CanvasPage() {
     <CanvasViewportContext.Provider value={canvasViewport}>
     <CanvasInspectContext.Provider value={inspectCtx}>
     <div className="h-screen relative overflow-hidden" {...layer.background}>
+      {/* The chrome comes first in the DOM: Tab reaches the nav and the toolbar before the canvas. */}
+      {!hidden && (
+        <>
+          {/* One stack for the title pill, the toolbar, the notice and the contents: a row that wraps, so nothing is laid over another at any width */}
+          <div className="ps-topstack">
+          <TopBar
+            retry={`${editMode}`}
+            nav={<NavPill current={{ kind: "map" }} />}
+            meta={
+              <div className="ps ps-glass ps-bar-meta rounded-2xl" data-ps-ui>
+                <Chip sm className="ps-meta-count">{manifest.pages.length} screens</Chip>
+                {workspaceDimensions.length > 0 && (
+                  <>
+                    <WorkspaceDims value={wdims} onChange={setWorkspaceDim} direction="down" />
+                    {outOfScopeCount > 0 && (
+                      <Chip
+                        sm
+                        className="ps-chip-warn"
+                        title={`${outOfScopeCount} registered screen(s) are not part of ${workspaceDimensions
+                          .map((d) => `${d.label} = ${valueLabel(d.id, wdims[d.id])}`)
+                          .join(", ")}. Switch above to see them.`}
+                      >
+                        {outOfScopeCount} not in scope
+                      </Chip>
+                    )}
+                  </>
+                )}
+              </div>
+            }
+            tools={[
+              ...(writable
+                ? [
+                    <PsButton key="edit" active={editMode} tip={editMode ? "Done editing" : "Add and arrange notes, text and images on the map"} keys={["E"]} tipBelow onClick={() => setFlag("e", !editMode)}>
+                      <Pencil /> {editMode ? "Done" : "Edit"}
+                    </PsButton>,
+                    ...(editMode
+                      ? [
+                          <AddPalette key="add" onAdd={layer.addItem} />,
+                          <PsButton key="undo" icon tip="Undo" keys={["⌘", "Z"]} tipBelow disabled={!layer.canUndo} onClick={layer.doUndo}>
+                            <Undo2 />
+                          </PsButton>,
+                          <PsButton key="redo" icon tip="Redo" keys={["⇧", "⌘", "Z"]} tipBelow disabled={!layer.canRedo} onClick={layer.doRedo}>
+                            <Redo2 />
+                          </PsButton>,
+                          <span key="save" className={cn("ps-save", layer.saveState === "error" && "is-error")} aria-live="polite">
+                            {layer.saveState === "saving" ? "Saving…" : layer.saveState === "error" ? "Not saved" : layer.saveState === "saved" ? "Saved" : ""}
+                          </span>,
+                        ]
+                      : [<PsDivider key="d0" />]),
+                  ]
+                : []),
+              // In edit mode the toolbar is for editing: view options come back on Done.
+              ...(!editMode
+                ? [
+                    moreItem({
+                      key: "all",
+                      label: "All states",
+                      text: true,
+                      toggle: true,
+                      tip: disc.all ? "Back to the overview: one card per screen" : "Show every state, flow step and board",
+                      icon: <GalleryHorizontalEnd />,
+                      keys: ["A"],
+                      active: disc.all,
+                      onSelect: toggleAll,
+                    }),
+                    moreItem({ key: "wire", label: "Wireframe", text: true, toggle: true, tip: "Wireframe rendering", icon: <PencilRuler />, keys: ["W"], active: wireframe, onSelect: () => setFlag("w", !wireframe) }),
+                    moreItem({ key: "inspect", label: "Inspect", text: true, toggle: true, tip: "Inspect: hover a card to read its live DOM", icon: <Crosshair />, keys: ["I"], active: inspect, onSelect: () => setFlag("i", !inspect) }),
+                    moreItem({
+                      key: "live",
+                      label: "Live",
+                      text: true,
+                      toggle: true,
+                      tip: "Live frames instead of snapshots for cards near the viewport (heavier; handy before the first scan)",
+                      icon: <Play />,
+                      keys: ["L"],
+                      active: liveMode,
+                      onSelect: () => setFlag("live", !liveMode),
+                    }),
+                    <PsButton key="comments" active={commentsOpen} tip="Comments" tipBelow onClick={() => setFlag("comments", !commentsOpen)} className="relative">
+                      <MessageCircle /> Comments
+                      {openComments > 0 && <span className="ps-ccount">{openComments}</span>}
+                    </PsButton>,
+                    ...(scanAll.writable
+                      ? [
+                          moreItem({
+                            key: "scan",
+                            label: scanAll.busy ? "Capturing every snapshot…" : "Refresh all snapshots",
+                            icon: scanAll.busy ? <span className="ps-spinner" /> : <RotateCcw />,
+                            disabled: scanAll.busy,
+                            onSelect: scanAll.start,
+                          }),
+                        ]
+                      : []),
+                  ]
+                : []),
+              <PsDivider key="d1" />,
+              <PsButton key="zout" icon tip="Zoom out" keys={["−"]} tipBelow onClick={() => zoomBy(1 / 1.5)}>
+                <Minus />
+              </PsButton>,
+              <PsButton key="zl" className="ps-mono tabular-nums px-1.5 w-14 justify-center" tip="Reset view" keys={["0"]} tipBelow onClick={() => pz.current?.set(INITIAL, true)}>
+                <span ref={zoomLabel}>{fmtZoom(t.k)}</span>
+              </PsButton>,
+              <PsButton key="zin" icon tip="Zoom in" keys={["+"]} tipBelow onClick={() => zoomBy(1.5)}>
+                <Plus />
+              </PsButton>,
+              moreItem({ key: "fit", label: "Fit everything", icon: <Maximize2 />, keys: ["2"], onSelect: () => pz.current?.fitAll(true) }),
+              <PsDivider key="d2" />,
+              ...chromeItems,
+            ]}
+          />
+          <MockNotice className="ps-topnotice" hint={firstVisit} />
+          <CanvasToc className="ps-toptoc" onJump={onJump} wdims={wdims} showMap={showMap} />
+          </div>
+          {commentsOpen && (
+            <CommentsPanel
+              wireframe={wireframe}
+              here={{ label: "the map", test: (c) => c.board === MAP_BOARD, open: (c) => setCommentParam(c.id) }}
+              onClose={() => setFlag("comments", false)}
+              onAdd={() => {
+                setFlag("comments", false)
+                setPlacing(true)
+              }}
+            />
+          )}
+          <ShortcutsSheet
+            items={[
+              ...NAV_SHORTCUTS,
+              ...(writable ? ([["Edit the map's notes", "E"]] as Array<[string, string]>) : []),
+              ["All states / overview", "A"], ["Leave a comment", "M"], ["Wireframe", "W"], ["Inspect", "I"], ["Live frames", "L"], ["Theme", "T"],
+              ["Zoom in / out", "+ −"], ["100% / fit everything", "1 2"], ["Reset view", "0"], ["Fit an area (and open a screen)", "double-click"], ["Pan · zoom", "scroll pinch"], ["Open a screen", "click"],
+              ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"],
+            ]}
+          />
+
+{firstVisit && (
+          <div className="ps ps-glass ps-map-hint absolute bottom-4 left-4 z-20 rounded-xl px-3 py-1.5 flex items-center gap-4 text-[11px]" style={{ color: "var(--ps-muted)" }}>
+            <span className="flex items-center gap-1.5"><MessageSquare className="size-3" /> scroll to pan</span>
+            <span>pinch to zoom</span>
+            <span>click a screen to open it</span>
+          </div>
+          )}
+        </>
+      )}
       <PanZoom ref={pz} initial={initialT.current} onCommit={setT} onLive={onLive} contentRef={(el) => { contentElRef.current = el; if (el && el !== contentEl) setContentEl(el) }}>
         <div
           data-canvas-root
@@ -1211,143 +1375,6 @@ export function CanvasPage() {
         }}
       />
 
-      {!hidden && (
-        <>
-          {/* One stack for the title pill, the toolbar, the notice and the contents: a row that wraps, so nothing is laid over another at any width */}
-          <div className="ps-topstack">
-          <div className="ps-topbar">
-          <div className="ps ps-glass ps-bar-title rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
-            <Layers className="size-4" style={{ color: "var(--ps-muted)" }} />
-            <span className="font-semibold text-[13px]">Stavy</span>
-            <span style={{ color: "var(--ps-faint)" }}>/</span>
-            <span className="font-medium text-[13px]">{manifest.product.name}</span>
-            <span style={{ color: "var(--ps-faint)" }}>/</span>
-            <PageSwitcher current={{ kind: "map" }} />
-            <Chip sm>{manifest.pages.length} screens</Chip>
-            {workspaceDimensions.length > 0 && (
-              <>
-                <PsDivider />
-                <WorkspaceDims value={wdims} onChange={setWorkspaceDim} direction="down" />
-                {outOfScopeCount > 0 && (
-                  <Chip
-                    sm
-                    className="ps-chip-warn"
-                    title={`${outOfScopeCount} registered screen(s) are not part of ${workspaceDimensions
-                      .map((d) => `${d.label} = ${valueLabel(d.id, wdims[d.id])}`)
-                      .join(", ")}. Switch above to see them.`}
-                  >
-                    {outOfScopeCount} not in scope
-                  </Chip>
-                )}
-              </>
-            )}
-          </div>
-
-          <div className="ps ps-glass ps-bar-tools rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
-            {writable && (
-              <>
-                <PsButton active={editMode} tip={editMode ? "Done editing" : "Add and arrange notes, text and images on the map"} keys={["E"]} tipBelow onClick={() => setFlag("e", !editMode)}>
-                  <Pencil /> {editMode ? "Done" : "Edit"}
-                </PsButton>
-                {editMode && (
-                  <>
-                    <AddPalette onAdd={layer.addItem} />
-                    <PsButton icon tip="Undo" keys={["⌘", "Z"]} tipBelow disabled={!layer.canUndo} onClick={layer.doUndo}>
-                      <Undo2 />
-                    </PsButton>
-                    <PsButton icon tip="Redo" keys={["⇧", "⌘", "Z"]} tipBelow disabled={!layer.canRedo} onClick={layer.doRedo}>
-                      <Redo2 />
-                    </PsButton>
-                    <span className={cn("ps-save", layer.saveState === "error" && "is-error")} aria-live="polite">
-                      {layer.saveState === "saving" ? "Saving…" : layer.saveState === "error" ? "Not saved" : layer.saveState === "saved" ? "Saved" : ""}
-                    </span>
-                  </>
-                )}
-                {!editMode && <PsDivider />}
-              </>
-            )}
-            {/* In edit mode the toolbar is for editing: view options come back on Done. */}
-            {!editMode && (
-              <>
-            <PsButton
-              active={disc.all}
-              disabled={editMode}
-              aria-pressed={disc.all}
-              tip={editMode ? "Edit mode shows every state" : disc.all ? "Back to the overview: one card per screen" : "Show every state, flow step and board"}
-              keys={["A"]}
-              tipBelow
-              onClick={toggleAll}
-            >
-              <GalleryHorizontalEnd /> All states
-            </PsButton>
-            <PsButton active={wireframe} tip="Wireframe rendering" keys={["W"]} tipBelow onClick={() => setFlag("w", !wireframe)}>
-              <PencilRuler /> Wireframe
-            </PsButton>
-            <PsButton active={inspect} tip="Inspect: hover a card to read its live DOM" keys={["I"]} tipBelow onClick={() => setFlag("i", !inspect)}>
-              <Crosshair /> Inspect
-            </PsButton>
-            <PsButton active={liveMode} tip="Live frames instead of snapshots for cards near the viewport (heavier; handy before the first scan)" keys={["L"]} tipBelow onClick={() => setFlag("live", !liveMode)}>
-              <Play /> Live
-            </PsButton>
-            <PsButton active={commentsOpen} tip="Comments" tipBelow onClick={() => setFlag("comments", !commentsOpen)} className="relative">
-              <MessageCircle /> Comments
-              {openComments > 0 && <span className="ps-ccount">{openComments}</span>}
-            </PsButton>
-            {scanAll.writable && (
-              <PsButton icon aria-label="Refresh all snapshots" tip={scanAll.busy ? "Capturing every snapshot…" : "Refresh all snapshots"} tipBelow disabled={scanAll.busy} onClick={scanAll.start}>
-                {scanAll.busy ? <span className="ps-spinner" /> : <RotateCcw />}
-              </PsButton>
-            )}
-              </>
-            )}
-            <PsDivider />
-            <PsButton icon tip="Zoom out" keys={["−"]} tipBelow onClick={() => zoomBy(1 / 1.5)}>
-              <Minus />
-            </PsButton>
-            <PsButton className="ps-mono tabular-nums px-1.5 w-14 justify-center" tip="Reset view" keys={["0"]} tipBelow onClick={() => pz.current?.set(INITIAL, true)}>
-              <span ref={zoomLabel}>{fmtZoom(t.k)}</span>
-            </PsButton>
-            <PsButton icon tip="Zoom in" keys={["+"]} tipBelow onClick={() => zoomBy(1.5)}>
-              <Plus />
-            </PsButton>
-            <PsButton icon tip="Fit everything" keys={["2"]} tipBelow onClick={() => pz.current?.fitAll(true)}>
-              <Maximize2 />
-            </PsButton>
-            <PsDivider />
-            <ThemeToggle tipBelow />
-            <HelpButton tipBelow />
-          </div>
-          </div>
-          <MockNotice className="ps-topnotice" />
-          <CanvasToc className="ps-toptoc" onJump={onJump} wdims={wdims} showMap={showMap} />
-          </div>
-          {commentsOpen && (
-            <CommentsPanel
-              wireframe={wireframe}
-              here={{ label: "the map", test: (c) => c.board === MAP_BOARD, open: (c) => setCommentParam(c.id) }}
-              onClose={() => setFlag("comments", false)}
-              onAdd={() => {
-                setFlag("comments", false)
-                setPlacing(true)
-              }}
-            />
-          )}
-          <ShortcutsSheet
-            items={[
-              ...(writable ? ([["Edit the map's notes", "E"]] as Array<[string, string]>) : []),
-              ["All states / overview", "A"], ["Leave a comment", "M"], ["Wireframe", "W"], ["Inspect", "I"], ["Live frames", "L"], ["Theme", "T"],
-              ["Zoom in / out", "+ −"], ["100% / fit everything", "1 2"], ["Reset view", "0"], ["Fit an area (and open a screen)", "double-click"],
-              ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"],
-            ]}
-          />
-
-          <div className="ps ps-glass ps-map-hint absolute bottom-4 left-4 z-20 rounded-xl px-3 py-1.5 flex items-center gap-4 text-[11px]" style={{ color: "var(--ps-muted)" }}>
-            <span className="flex items-center gap-1.5"><MessageSquare className="size-3" /> scroll to pan</span>
-            <span>pinch to zoom</span>
-            <span>click a screen to open it</span>
-          </div>
-        </>
-      )}
     </div>
     </CanvasInspectContext.Provider>
     </CanvasViewportContext.Provider>

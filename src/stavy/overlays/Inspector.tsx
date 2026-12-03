@@ -822,6 +822,12 @@ export function Inspector({
                 </div>
               )}
               {comp && (
+                <div className="ps-sub mb-1" data-jsx-scope>
+                  JSX of <span className="ps-mono">&lt;{comp.name}&gt;</span>
+                  {comp === stack[0] ? ", the nearest component to the selection" : ""}
+                </div>
+              )}
+              {comp && (
                 <pre className="rounded-lg p-2.5 ps-mono text-[11.5px] leading-relaxed whitespace-pre-wrap" style={{ background: "var(--ps-hover)", margin: 0 }}>
                   {jsx}
                 </pre>

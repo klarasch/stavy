@@ -177,7 +177,7 @@ export function TweakSection({ el, comp, iframe, ctx }: { el: Element; comp: Com
             setAddGroup(null)
           }}
         >
-          {!cur && <option value="">—</option>}
+          {!cur && <option value="">Not set</option>}
           {g.classes.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
@@ -203,6 +203,9 @@ export function TweakSection({ el, comp, iframe, ctx }: { el: Element; comp: Com
         </span>
       </div>
       <div className="flex flex-col gap-1.5">
+        <div className="text-[11px]" style={{ color: "var(--ps-muted)" }} data-tweak-hint>
+          {writable ? "Changes preview in the frame only, until you press Apply." : "Changes preview in the frame only; Suggest change sends them as a comment."}
+        </div>
         {place && (
           <div className="ps-mono text-[11px]" style={{ color: "var(--ps-muted)" }} data-tweak-source>
             {place.rel}:{place.line}
@@ -224,7 +227,7 @@ export function TweakSection({ el, comp, iframe, ctx }: { el: Element; comp: Com
                 }
               }}
             >
-              {typeof comp?.props[variant.prop] !== "string" && <option value="">(default)</option>}
+              {typeof comp?.props[variant.prop] !== "string" && <option value="">Not set (the default)</option>}
               {variant.options.map((o) => (
                 <option key={o} value={o}>{o}</option>
               ))}
@@ -236,9 +239,9 @@ export function TweakSection({ el, comp, iframe, ctx }: { el: Element; comp: Com
             {groups.map(classRow)}
             {spare.length > 0 && addable && (
               <div className="flex items-center gap-2">
-                <span className="w-24 shrink-0" style={{ color: "var(--ps-muted)" }}>Add</span>
-                <select className="ps-input flex-1 min-w-0" aria-label="Add a property" value={addGroup ?? ""} onChange={(e) => setAddGroup(e.target.value || null)}>
-                  <option value="">—</option>
+                <span className="w-24 shrink-0" style={{ color: "var(--ps-muted)" }}>Add class</span>
+                <select className="ps-input flex-1 min-w-0" aria-label="Add a class for another property" value={addGroup ?? ""} onChange={(e) => setAddGroup(e.target.value || null)}>
+                  <option value="">Choose a property…</option>
                   {spare.map((g) => (
                     <option key={g.id} value={g.id}>{g.label}</option>
                   ))}

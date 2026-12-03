@@ -1,7 +1,7 @@
-import { EditableText } from "./EditableText"
+import { NAV_SHORTCUTS, NavPill, Slots, moreItem, useChromeItems, useFold } from "./nav"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { Layers, MessageSquare, Crosshair, Play, PencilRuler, ChevronLeft, SlidersHorizontal, RotateCcw, GripVertical, MessageCircle, MessageCirclePlus, PanelBottom, PictureInPicture2, ExternalLink } from "./icons"
+import { Check, Copy, Map as MapIcon, MessageSquare, Crosshair, Play, PencilRuler, SlidersHorizontal, RotateCcw, GripVertical, MessageCircle, MessageCirclePlus, PanelBottom, PictureInPicture2, ExternalLink } from "./icons"
 import { cn } from "./cn"
 import {
   canvasUrl,
@@ -32,7 +32,7 @@ import {
 import { TourOverlay, stepUrl } from "./overlays/TourOverlay"
 import { AnnotationOverlay } from "./overlays/AnnotationOverlay"
 import { Inspector, useInspectDock, type FrameHit } from "./overlays/Inspector"
-import { PsButton, PsDivider, PsSelect, Chip, ThemeToggle, MockNotice, HelpButton, ShortcutsSheet, WorkspaceDims, useChrome, useHotkeys, cycleTheme } from "./chrome"
+import { PsButton, PsDivider, PsSelect, Chip, MockNotice, ShortcutsSheet, WorkspaceDims, useChrome, useHotkeys, cycleTheme } from "./chrome"
 import type { ToolbarAnchor } from "./types"
 import { CommentLayer, appRelative } from "./comments/CommentLayer"
 import { CommentsPanel } from "./comments/CommentsPanel"
@@ -291,6 +291,21 @@ export function PageView() {
   useEffect(() => setWireframe(doc, wireOn), [doc, wireOn])
   useEffect(() => bridgeFrameKeys(doc), [doc])
 
+  // The dock never clips: below the width where everything fits, the low-priority tools fold into ⋯.
+  const chromeItems = useChromeItems()
+  const [copied, setCopied] = useState(false)
+  const dockRow = useRef<HTMLDivElement>(null)
+  // A docked bar is as tall as its rows (two on a phone): the prototype's viewport gives up exactly that much.
+  const [dockEl, setDockEl] = useState<HTMLDivElement | null>(null)
+  const [barH, setBarH] = useState(46)
+  useEffect(() => {
+    if (!dockEl) return
+    const ro = new ResizeObserver(() => setBarH(Math.round(dockEl.getBoundingClientRect().height)))
+    ro.observe(dockEl)
+    return () => ro.disconnect()
+  }, [dockEl])
+  const folded = useFold(dockRow, (row) => row.scrollWidth > row.clientWidth + 1, `${sp.get("tb")}|${!!drift}|${!!scenario}|${pageId}`)
+
   if (!page) {
     return (
       <div className="ps h-screen flex flex-col items-center justify-center gap-3" style={{ background: "var(--ps-canvas-bg)" }}>
@@ -298,7 +313,7 @@ export function PageView() {
           Page <code className="ps-mono">{pageId}</code> is not registered in this workspace.
         </p>
         <PsButton onClick={() => navigate(canvasUrl({ ...wCarry, ...(wireOn ? { w: "1" } : {}) }))}>
-          <Layers /> Back to canvas
+          <MapIcon /> Back to the map
         </PsButton>
       </div>
     )
@@ -307,6 +322,19 @@ export function PageView() {
   const template = getTemplate(page.template)
   const annotOn = annotMode !== null
   const cycleAnnot = () => setParam("a", annotMode === null ? "hover" : annotMode === "hover" ? "all" : null)
+  // The state's own id and its URL in the prototype: what a developer asks for first.
+  const stateId = dims[STATE_DIM] ? `${page.id}/${dims[STATE_DIM]}` : page.id
+  const copyStateUrl = () => {
+    if (!desired) return
+    void navigator.clipboard?.writeText(new URL(desired, window.location.href).href).then(
+      () => {
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1400)
+      },
+      () => window.prompt("Copy this URL", new URL(desired, window.location.href).href)
+    )
+  }
+  const annotLabel = annotMode === null ? "hidden" : annotMode === "hover" ? "numbers, notes on hover" : "all notes open"
   const pageScenarios = manifest.scenarios.filter((s) => s.steps.some((st) => st.page === page.id))
   const exitUrl = pageUrl(page.id, dims, carry)
   // Back goes where the player was opened from (a board, a doc, Home), else the map.
@@ -388,6 +416,7 @@ export function PageView() {
   const defaultOf = (d: string) => page.defaults?.[d] ?? page.dimensions[d][0]
   const changed = dimEntries.filter(([d]) => dims[d] !== defaultOf(d))
   const inlineDims = dimEntries.length <= 3
+  const primaryDim = dimEntries.find(([d]) => d === STATE_DIM) ?? dimEntries[0]
   const resetDims = () => {
     const next = new URLSearchParams(sp)
     for (const [d] of dimEntries) next.delete(`d_${d}`)
@@ -453,7 +482,12 @@ export function PageView() {
 
   return (
     <div className="h-screen relative">
-      <div ref={setViewportEl} className="ps-viewport h-full relative" data-bar={isBar && !hidden ? barSide : undefined}>
+      <div
+        ref={setViewportEl}
+        className="ps-viewport h-full relative"
+        data-bar={isBar && !hidden ? barSide : undefined}
+        style={isBar && !hidden ? { height: `calc(100% - ${barH}px)`, marginTop: barSide === "top" ? barH : undefined } : undefined}
+      >
         <div className="ps-player" style={playerStyle} data-inspect-scaled={scaled ? "true" : undefined}>
           {/* No `src` prop: the effect above loads every requested state itself
               (loadFrame — a fresh document, so the app boots into exactly that
@@ -479,6 +513,7 @@ export function PageView() {
 
       {!hidden && (
         <div
+          ref={setDockEl}
           className="ps-dock"
           data-anchor={anchor}
           data-dragging={drag ? "true" : undefined}
@@ -494,6 +529,11 @@ export function PageView() {
                   <RotateCcw /> Reset
                 </button>
               </div>
+              {folded && workspaceDimensions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 mb-3">
+                  <WorkspaceDims value={wdims} onChange={setWorkspaceDim} />
+                </div>
+              )}
               <div className="grid gap-y-2 gap-x-4 items-center" style={{ gridTemplateColumns: "auto 1fr" }}>
                 {dimEntries.map(([dimId, values]) => (
                   <div key={dimId} className="contents">
@@ -512,128 +552,154 @@ export function PageView() {
               </div>
             </div>
           )}
-          <div className="ps ps-glass ps-dock-pill rounded-2xl">
-          <div className="ps-dock-row">
-            {!isBar && (
-              <span className="ps-grip" title="Drag to move the toolbar" onPointerDown={startDrag}>
-                <GripVertical className="size-3.5" />
-              </span>
-            )}
-            <PsButton icon tip={isBar ? "Float the toolbar" : "Dock as a full-width bar (keeps the app intact)"} tipBelow={barSide === "top"} onClick={toggleBar}>
-              {isBar ? <PictureInPicture2 /> : <PanelBottom />}
-            </PsButton>
-            {/* Where am I */}
-            <PsButton tip={`Back to ${origin.label}`} keys={["C"]} onClick={() => navigate(origin.href)}>
-              <ChevronLeft />
-              <Layers style={{ color: "var(--ps-accent)" }} />
-            </PsButton>
-            <span className="font-semibold text-[13px] px-1.5 whitespace-nowrap"><EditableText path={["pages", page.id, "label"]} value={page.label} /></span>
-            {template && <Chip sm mono>{template.id}</Chip>}
-            {drift && (
-              <Chip sm className="ps-chip-warn ps-drift" title={`The prototype navigated to ${drift}, which is not a registered state. Reset to return to this page's state.`}>
-                off the map
-                <button className="ps-copy" onClick={resetFrame} style={{ marginLeft: 2 }}>
-                  <RotateCcw className="size-3" /> reset
-                </button>
-              </Chip>
-            )}
-            {workspaceDimensions.length > 0 && (
-              <>
-                <PsDivider />
-                <WorkspaceDims value={wdims} onChange={setWorkspaceDim} />
-                {!inScope && outOfScope && (
+          <div className="ps ps-glass ps-dock-pill rounded-2xl" data-folded={folded ? "true" : undefined}>
+          <div ref={dockRow} className="ps-dock-row" role="toolbar" aria-label="Player">
+            <Slots
+              side={barSide === "top" ? "down" : "up"}
+              folded={folded}
+              slots={[
+                !isBar && (
+                  <span key="grip" className="ps-grip" title="Drag to move the toolbar" onPointerDown={startDrag}>
+                    <GripVertical className="size-3.5" />
+                  </span>
+                ),
+                <NavPill key="nav" current={{ kind: "page", id: page.id }} origin={origin} side={barSide === "top" ? "down" : "up"} />,
+                !folded && (
+                  <span key="id" className="ps-stateid" data-testid="state-id">
+                    <Chip sm mono title={template ? `Template: ${template.id}` : undefined}>
+                      {stateId}
+                    </Chip>
+                    <PsButton icon className="ps-stateid-copy" tip={copied ? "Copied" : `Copy this state's URL (${desired ?? ""})`} onClick={copyStateUrl}>
+                      {copied ? <Check /> : <Copy />}
+                    </PsButton>
+                  </span>
+                ),
+                drift && (
+                  <Chip key="drift" sm className="ps-chip-warn ps-drift" title={`The prototype navigated to ${drift}, which is not a registered state. Reset to return to this page's state.`}>
+                    off the map
+                    <button className="ps-copy" onClick={resetFrame} style={{ marginLeft: 2 }}>
+                      <RotateCcw className="size-3" /> reset
+                    </button>
+                  </Chip>
+                ),
+                !folded && workspaceDimensions.length > 0 && <PsDivider key="dw" />,
+                !folded && workspaceDimensions.length > 0 && <WorkspaceDims key="wdims" value={wdims} onChange={setWorkspaceDim} />,
+                !inScope && outOfScope && (
                   <Chip
+                    key="scope"
                     sm
                     className="ps-chip-warn"
                     title={`This screen is not part of ${dimensionLabel(outOfScope[0])} = ${valueLabel(outOfScope[0], outOfScope[1])} — it declares only ${page.dimensions[outOfScope[0]].map((v) => valueLabel(outOfScope[0], v)).join(", ")}. You reached it by a direct link.`}
                   >
                     not in {valueLabel(outOfScope[0], outOfScope[1])}
                   </Chip>
-                )}
-              </>
-            )}
-            {dimEntries.length > 0 && <PsDivider />}
-
-            {/* Dimensions (or named states): inline pills up to 3 axes, a panel beyond that */}
-            {inlineDims ? (
-              dimEntries.map(([dimId, values]) => (
-                <PsSelect
-                  key={dimId}
-                  prefix={dimensionLabel(dimId)}
-                  value={dims[dimId]}
-                  options={values.map((v) => ({ value: v, label: vLabel(dimId, v) }))}
-                  onChange={(v) => setParam(`d_${dimId}`, v)}
-                />
-              ))
-            ) : (
-              <PsButton active={dimPanel} tip="All dimensions" keys={["D"]} onClick={() => setDimPanel((o) => !o)}>
-                <SlidersHorizontal />
-                {dimEntries.length} dimensions
-                {changed.length > 0 && (
-                  <span className="ps-chip ps-chip-sm" style={{ marginLeft: 2 }}>
-                    {changed.map(([d]) => vLabel(d, dims[d])).join(" · ")}
-                  </span>
-                )}
-              </PsButton>
-            )}
-            <PsDivider />
-
-            {/* Tools */}
-            {pageScenarios.length > 0 && !scenario && (
-              <PsSelect
-                value=""
-                align="end"
-                title="Play a scenario that passes through this page"
-                placeholder={
-                  <span className="flex items-center gap-1.5" style={{ color: "var(--ps-accent)" }}>
-                    <Play className="size-3.5" /> Play
-                  </span>
-                }
-                options={pageScenarios.map((s) => ({ value: s.id, label: s.label }))}
-                onChange={(id) => {
-                  const sc = getScenario(id)
-                  if (sc) navigate(stepUrl(sc, 0, carry))
-                }}
-              />
-            )}
-            <PsButton
-              icon
-              active={annotOn}
-              tip={`Annotations: ${annotMode === null ? "hidden" : annotMode === "hover" ? "numbers, notes on hover" : "all notes open"} (click to cycle)`}
-              keys={["N"]}
-              onClick={cycleAnnot}
-              className="relative"
-            >
-              <MessageSquare />
-              {(page.annotations?.length ?? 0) > 0 && (
-                <span
-                  className="absolute -top-0.5 -right-0.5 min-w-3.5 h-3.5 px-1 rounded-full text-[9px] font-bold flex items-center justify-center"
-                  style={{ background: "var(--ps-pin)", color: "var(--ps-pin-fg)" }}
-                >
-                  {page.annotations!.length}
-                </span>
-              )}
-            </PsButton>
-            <PsButton icon active={inspectOn} tip="Inspect (dev mode)" keys={["I"]} onClick={() => setParam("i", inspectOn ? null : "1")}>
-              <Crosshair />
-            </PsButton>
-            <PsButton icon active={wireOn} tip="Wireframe" keys={["W"]} onClick={() => setParam("w", wireOn ? null : "1")}>
-              <PencilRuler />
-            </PsButton>
-            <PsDivider />
-            <PsButton icon active={placing} tip="Leave a comment: click anywhere on the page" keys={["M"]} onClick={() => setPlacing((p) => !p)} style={placing ? { color: "var(--ps-comment)", background: "var(--ps-comment-soft)" } : undefined}>
-              <MessageCirclePlus />
-            </PsButton>
-            <PsButton icon active={commentsOpen} tip="All comments" onClick={() => setParam("comments", commentsOpen ? null : "1")} className="relative">
-              <MessageCircle />
-              {commentCount > 0 && <span className="ps-ccount">{commentCount}</span>}
-            </PsButton>
-            <PsDivider />
-            <a className="ps-btn ps-icon" href={desired ?? "#"} target="_blank" rel="noreferrer" title="Open this state in the prototype itself (new tab)">
-              <ExternalLink />
-            </a>
-            <ThemeToggle tipBelow={barSide === "top"} />
-            <HelpButton tipBelow={barSide === "top"} />
+                ),
+                dimEntries.length > 0 && <PsDivider key="dd" />,
+                // Dimensions (or named states): inline pills up to 3 axes, a panel beyond that. Folded: the state
+                // (or the first axis) stays, everything else is in the panel.
+                ...(folded
+                  ? [
+                      primaryDim && (
+                        <PsSelect
+                          key={primaryDim[0]}
+                          prefix={<span className="ps-dim-prefix">{dimensionLabel(primaryDim[0])}</span>}
+                          value={dims[primaryDim[0]]}
+                          options={primaryDim[1].map((v) => ({ value: v, label: vLabel(primaryDim[0], v) }))}
+                          onChange={(v) => setParam(`d_${primaryDim[0]}`, v)}
+                        />
+                      ),
+                      (dimEntries.length > 1 || workspaceDimensions.length > 0) && (
+                        <PsButton key="dimpanel" icon active={dimPanel} tip="All dimensions" keys={["D"]} onClick={() => setDimPanel((o) => !o)}>
+                          <SlidersHorizontal />
+                        </PsButton>
+                      ),
+                    ]
+                  : inlineDims
+                    ? dimEntries.map(([dimId, values]) => (
+                        <PsSelect
+                          key={dimId}
+                          prefix={dimensionLabel(dimId)}
+                          value={dims[dimId]}
+                          options={values.map((v) => ({ value: v, label: vLabel(dimId, v) }))}
+                          onChange={(v) => setParam(`d_${dimId}`, v)}
+                        />
+                      ))
+                    : [
+                        <PsButton key="dimpanel" active={dimPanel} tip="All dimensions" keys={["D"]} onClick={() => setDimPanel((o) => !o)}>
+                          <SlidersHorizontal />
+                          {dimEntries.length} dimensions
+                          {changed.length > 0 && (
+                            <span className="ps-chip ps-chip-sm" style={{ marginLeft: 2 }}>
+                              {changed.map(([d]) => vLabel(d, dims[d])).join(" · ")}
+                            </span>
+                          )}
+                        </PsButton>,
+                      ]),
+                <PsDivider key="d1" />,
+                ...(pageScenarios.length > 0 && !scenario
+                  ? folded
+                    ? pageScenarios.map((s) => moreItem({ key: `play:${s.id}`, group: "play", label: `Play: ${s.label}`, icon: <Play />, onSelect: () => navigate(stepUrl(s, 0, carry)) }))
+                    : [
+                        <PsSelect
+                          key="play"
+                          value=""
+                          align="end"
+                          title="Play a scenario that passes through this page"
+                          placeholder={
+                            <span className="flex items-center gap-1.5" style={{ color: "var(--ps-accent)" }}>
+                              <Play className="size-3.5" /> Play
+                            </span>
+                          }
+                          options={pageScenarios.map((s) => ({ value: s.id, label: s.label }))}
+                          onChange={(id) => {
+                            const sc = getScenario(id)
+                            if (sc) navigate(stepUrl(sc, 0, carry))
+                          }}
+                        />,
+                      ]
+                  : []),
+                folded
+                  ? moreItem({ key: "annot", label: `Annotations: ${annotLabel}`, icon: <MessageSquare />, keys: ["N"], active: annotOn, onSelect: cycleAnnot })
+                  : (
+                    <PsButton key="annot" icon active={annotOn} tip={`Annotations: ${annotLabel} (click to cycle)`} keys={["N"]} onClick={cycleAnnot} className="relative">
+                      <MessageSquare />
+                      {(page.annotations?.length ?? 0) > 0 && (
+                        <span
+                          className="absolute -top-0.5 -right-0.5 min-w-3.5 h-3.5 px-1 rounded-full text-[9px] font-bold flex items-center justify-center"
+                          style={{ background: "var(--ps-pin)", color: "var(--ps-pin-fg)" }}
+                        >
+                          {page.annotations!.length}
+                        </span>
+                      )}
+                    </PsButton>
+                  ),
+                moreItem({ key: "inspect", label: "Inspect (dev mode)", toggle: true, icon: <Crosshair />, keys: ["I"], active: inspectOn, onSelect: () => setParam("i", inspectOn ? null : "1") }),
+                moreItem({ key: "wire", label: "Wireframe", toggle: true, icon: <PencilRuler />, keys: ["W"], active: wireOn, onSelect: () => setParam("w", wireOn ? null : "1") }),
+                <PsDivider key="d2" />,
+                <PsButton key="comment" icon active={placing} tip="Leave a comment: click anywhere on the page" keys={["M"]} onClick={() => setPlacing((p) => !p)} style={placing ? { color: "var(--ps-comment)", background: "var(--ps-comment-soft)" } : undefined}>
+                  <MessageCirclePlus />
+                </PsButton>,
+                folded
+                  ? moreItem({ key: "comments", label: commentCount ? `All comments (${commentCount} here)` : "All comments", icon: <MessageCircle />, active: commentsOpen, toggle: true, onSelect: () => setParam("comments", commentsOpen ? null : "1") })
+                  : (
+                    <PsButton key="comments" icon active={commentsOpen} tip="All comments" onClick={() => setParam("comments", commentsOpen ? null : "1")} className="relative">
+                      <MessageCircle />
+                      {commentCount > 0 && <span className="ps-ccount">{commentCount}</span>}
+                    </PsButton>
+                  ),
+                <PsDivider key="d3" />,
+                folded
+                  ? moreItem({ key: "open", group: "out", label: "Open this state in the prototype (new tab)", icon: <ExternalLink />, onSelect: () => desired && window.open(desired, "_blank", "noopener") })
+                  : (
+                    <a key="open" className="ps-btn ps-icon" href={desired ?? "#"} target="_blank" rel="noreferrer" title="Open this state in the prototype itself (new tab)" aria-label="Open this state in the prototype itself (new tab)">
+                      <ExternalLink />
+                    </a>
+                  ),
+                ...(folded ? [moreItem({ key: "copy", group: "out", label: copied ? "Copied" : `Copy this state's URL (${stateId})`, icon: <Copy />, onSelect: copyStateUrl })] : []),
+                moreItem({ key: "bar", group: "out", label: isBar ? "Float the toolbar" : "Dock as a full-width bar (keeps the app intact)", icon: isBar ? <PictureInPicture2 /> : <PanelBottom />, onSelect: toggleBar }),
+                ...chromeItems,
+              ]}
+            />
           </div>
           {/* Part of the toolbar, never a label of its own: the bar's right end, or the pill's footer. */}
           <MockNotice className="ps-dock-notice" />
@@ -647,6 +713,7 @@ export function PageView() {
           onClose={() => setParam("comments", null)} onAdd={() => { setParam("comments", null); setPlacing(true) }} />}
       <ShortcutsSheet
         items={[
+          ...NAV_SHORTCUTS,
           ["Annotations: hidden → on hover → all", "N"], ["Inspect", "I"], ["Wireframe", "W"], ["Leave a comment", "M"], ["Dimensions panel", "D"], ["Back to where you came from", "C"],
           ["Tour: next / previous", "→ ←"], ["Exit tour / close", "Esc"], ["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"],
         ]}

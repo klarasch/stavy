@@ -423,7 +423,7 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 .ps-crumb-muted { border-style: dashed; color: var(--ps-faint); font-style: italic; }
 .ps-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--ps-border); vertical-align: -2px; margin-right: 6px; }
 .ps-kv { display: grid; grid-template-columns: 96px 1fr; gap: 3px 10px; font-size: 11.5px; }
-.ps-kv dt { color: var(--ps-muted); } .ps-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ps-kv dt { color: var(--ps-muted); } .ps-kv dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
 .ps-card-frame { box-shadow: 0 0 0 1px var(--ps-border), 0 1px 2px rgba(0,0,0,.06), 0 6px 16px -8px rgba(0,0,0,.25); }
 .ps-card-frame:hover { box-shadow: 0 0 0 2px var(--ps-focus), 0 1px 2px rgba(0,0,0,.06), 0 10px 24px -8px rgba(0,0,0,.3); }
 
@@ -473,7 +473,7 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 .ps-classes span[data-kind="color"] { color: var(--ps-focus); }
 .ps-classes span[data-kind="kit"] { color: var(--ps-focus); font-weight: 600; }
 .ps-props { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
-.ps-props dt { color: var(--ps-muted); } .ps-props dd { margin: 0; overflow-wrap: anywhere; }
+.ps-props dt { color: var(--ps-muted); } .ps-props dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
 .ps-copy { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--ps-border); background: transparent; color: var(--ps-muted); font: inherit; font-size: 10.5px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 .ps-copy:hover { color: var(--ps-fg); background: var(--ps-hover); }
 /* The inspect panel: docked into its own space in the player (never over the
@@ -622,7 +622,7 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 .is-panning .ps-canvas-content { will-change: transform; }
 /* ---- docked bar mode: full-width bar, the prototype viewport shrinks instead of being covered ---- */
 .ps-dock[data-anchor="bar-bottom"], .ps-dock[data-anchor="bar-top"] {
-  left: 0; right: 0; transform: none; max-width: none; flex-direction: row; align-items: center; gap: 12px; padding: 0 10px; height: 46px;
+  left: 0; right: 0; transform: none; max-width: none; flex-direction: row; align-items: center; gap: 12px; padding: 0 10px; min-height: 46px;
   background: var(--ps-glass); backdrop-filter: blur(24px) saturate(170%);
 }
 .ps-dock[data-anchor="bar-bottom"] { bottom: 0; border-top: 1px solid var(--ps-border); }
@@ -642,7 +642,17 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 .ps-dock[data-anchor^="bar-"] .ps-notice-hint { display: none; }
 @media (max-width: 1280px) { .ps-dock[data-anchor^="bar-"] .ps-notice-hint { display: none; } }
 @media (max-width: 1100px) { .ps-dock[data-anchor^="bar-"] .ps-notice-long { display: none; } }
-@media (max-width: 900px) { .ps-dock[data-anchor^="bar-"] .ps-dock-row { overflow-x: auto; scrollbar-width: none; } }
+/* Never clipped: folded, the row keeps nav · state · comment · ⋯ (nav.tsx useFold); the notice takes a line of its own if it has to */
+.ps-dock[data-anchor^="bar-"] > .ps-dock-pill > .ps-dock-row { flex: 1 1 auto; }
+.ps-dock[data-anchor^="bar-"] > .ps-dock-pill > .ps-dock-notice { flex: 0 100 auto; min-width: 78px; justify-content: flex-end; }
+.ps-dock-pill[data-folded="true"] .ps-dock-row { flex-wrap: wrap; row-gap: 2px; }
+.ps-dock[data-anchor^="bar-"]:has(.ps-dock-pill[data-folded="true"]) { padding-top: 4px; padding-bottom: 4px; }
+.ps-dock-row .ps-nav { flex-shrink: 0; }
+.ps-dock-row .ps-nav-mark.ps-btn { height: 28px; width: 28px; }
+@media (max-width: 639px) {
+  .ps-dim-prefix { display: none; }
+  .ps-dock[data-anchor^="bar-"] { padding-left: 6px; }
+}
 /* In a bar the dimensions panel opens above (or below) it instead of squeezing into the row. */
 .ps-dock[data-anchor="bar-bottom"] > .ps-dimpanel { position: absolute; bottom: calc(100% + 8px); left: 10px; }
 .ps-dock[data-anchor="bar-top"] > .ps-dimpanel { position: absolute; top: calc(100% + 8px); left: 10px; }
@@ -937,10 +947,16 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 .ps-home-md pre { overflow-x: auto; }
 .ps-home-decisions { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
 .ps-home-decision { min-width: 0; overflow: hidden; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--ps-border); background: var(--ps-glass-strong); }
-.ps-home-decision-h { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; min-width: 0; }
+.ps-home-decision-h { display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 0; }
 .ps-home-decision-t { font-size: 14px; font-weight: 600; min-width: 0; flex: 1 1 auto; }
 /* a status can be a sentence ("open: waiting on the review"): one line, cut with an ellipsis, full text in the tooltip */
-.ps-home-decision-h .ps-chip { flex: 0 0 auto; display: block; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; height: auto; line-height: 17px; }
+.ps-home-decision-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.ps-home-decision-status .ps-sub { min-width: 0; flex: 1 1 12ch; overflow-wrap: break-word; }
+.ps-decision-chip { text-transform: capitalize; flex-shrink: 0; }
+.ps-decision-chip.ps-status-decided { background: var(--ps-accent-soft); border-color: transparent; }
+.ps-decision-chip.ps-status-open { background: transparent; border-style: dashed; }
+.ps-decision-chip.ps-status-superseded { background: transparent; color: var(--ps-muted); text-decoration: line-through; text-decoration-color: var(--ps-faint); }
+.ps-home-decision-t { overflow-wrap: break-word; }
 .ps-home-decision .ps-sub { overflow-wrap: anywhere; }
 .ps-home-decision p { font-size: 13px; line-height: 1.55; margin: 8px 0 0; }
 .ps-home-k { font-weight: 600; }
@@ -1007,11 +1023,101 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
   .ps-toc { width: min(220px, calc(100vw - 32px)); }
   .ps-map-hint { max-width: calc(100vw - 72px); flex-wrap: wrap; gap: 2px 12px; }
   .ps-map-hint span:nth-child(n+2) { display: none; }
-  /* docs: the list of docs sits above the page instead of squeezing it */
-  .ps-docs-layout { flex-direction: column; gap: 8px; padding: 8px 12px 12px; }
-  .ps-docs-nav { width: 100%; max-height: 30vh; flex-shrink: 0; }
   .ps-docs-page { padding: 24px 18px 40px; border-radius: 14px; }
   .ps-docs-editor { padding: 18px; }
+  .ps-docs-md h1 { font-size: 24px; }
 }
 .ps-docs-ambiguous { margin: 0 0 20px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--ps-border); background: var(--ps-hover); font-size: 13px; }
 .ps-docs-ambiguous ul { margin: 6px 0 0; padding-left: 18px; }
+
+/* ---- navigation: one pill everywhere. The mark goes Home; the rest is one switcher (src/stavy/nav.tsx) ---- */
+.ps-btn:focus-visible, .ps-switch:focus-visible, .ps-select:focus-visible, .ps-menu-item:focus-visible, .ps-toc-item:focus-visible {
+  outline: none; box-shadow: 0 0 0 2px var(--ps-focus-soft), 0 0 0 1px var(--ps-focus);
+}
+.ps-nav-pill { display: flex; align-items: center; padding: 5px; min-width: 0; max-width: 100%; }
+.ps-nav { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.ps-nav-mark.ps-btn { width: 30px; padding: 0; justify-content: center; color: var(--ps-fg); background: var(--ps-hover); border-radius: 9px; }
+.ps-nav-mark.ps-btn svg { width: 17px; height: 17px; }
+.ps-nav-mark.ps-btn:hover { background: var(--ps-active); }
+.ps-nav-sep { width: 1px; height: 18px; background: var(--ps-border); margin: 0 4px; flex-shrink: 0; }
+.ps-nav-switch { min-width: 0; gap: 6px; padding: 0 7px 0 9px; border-radius: 9px; font-weight: 500; }
+.ps-nav-install { font-weight: 600; color: var(--ps-fg); }
+.ps-nav-kind { color: var(--ps-muted); font-weight: 500; }
+.ps-nav-install + .ps-nav-view::before, .ps-nav-install + .ps-nav-kind::before { content: "·"; color: var(--ps-faint); margin-right: 6px; }
+.ps-nav-view { color: var(--ps-fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+.ps-nav-install, .ps-nav-kind { flex-shrink: 0; }
+.ps-nav-back.ps-btn { gap: 2px; padding: 0 6px 0 3px; color: var(--ps-muted); font-weight: 500; }
+.ps-nav-back.ps-btn:hover { color: var(--ps-fg); }
+.ps-nav-back-t { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.ps-nav-crumb { width: 12px; height: 12px; color: var(--ps-faint); flex-shrink: 0; margin: 0 -2px; }
+.ps-switch-menu { overflow-y: auto; overscroll-behavior: contain; width: 300px; max-width: calc(100vw - 16px); pointer-events: auto; }
+.ps-switch-menu .ps-menu-h { padding-top: 10px; }
+.ps-nav-row-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ps-nav-row { flex-shrink: 0; }
+.ps-nav-row .ps-nav-row-t { flex: 1; text-align: left; }
+.ps-nav-row .ps-menu-count, .ps-nav-row .ps-kbd, .ps-nav-row .ps-menu-check { margin-left: 8px; flex-shrink: 0; }
+.ps-nav-row[aria-current="page"] { background: var(--ps-active); font-weight: 550; }
+.ps-nav-row.is-child { padding-left: 30px; height: 28px; font-size: 12px; }
+.ps-nav-disclose { width: 12px; height: 12px; color: var(--ps-faint); transform: rotate(-90deg); transition: transform .12s; flex-shrink: 0; }
+.ps-nav-disclose[data-open="true"] { transform: none; }
+.ps-nav-filter { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 10px; margin: 2px 2px 4px; border-radius: 9px; border: 1px solid var(--ps-border); background: var(--ps-glass-solid); flex-shrink: 0; }
+.ps-nav-filter:focus-within { box-shadow: 0 0 0 2px var(--ps-focus-soft); border-color: var(--ps-focus); }
+.ps-nav-filter-input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ps-fg); font: inherit; font-size: 12.5px; }
+.ps-nav-filter-input::placeholder { color: var(--ps-faint); }
+.ps-more-icon { display: inline-flex; }
+.ps-more-icon svg { width: 14px; height: 14px; }
+.ps-more-item .ps-nav-row-t { flex: 1; }
+.ps-more-keys { display: inline-flex; gap: 2px; margin-left: 12px; }
+.ps-more-menu { width: auto; min-width: 220px; }
+/* On a phone the switcher and ⋯ open as a sheet from the bottom, over a scrim */
+.ps-sheet-scrim { position: fixed; inset: 0; background: rgba(0,0,0,.18); pointer-events: auto; }
+.ps-switch-menu.is-sheet { position: fixed; left: 8px; right: 8px; bottom: 8px; width: auto; max-width: none; max-height: 72vh; border-radius: 16px; padding: 6px; }
+.ps-switch-menu.is-sheet .ps-menu-item { height: 38px; font-size: 13.5px; }
+.ps-switch-menu.is-sheet .ps-menu-item.is-child { height: 34px; }
+/* the view's own metadata (screen count, board status, workspace axes) sits beside the nav, never inside it */
+.ps-bar-left { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; max-width: 100%; }
+.ps-bar-meta { display: flex; align-items: center; gap: 6px; padding: 4px 6px; min-height: 40px; min-width: 0; max-width: 100%; flex-wrap: wrap; }
+.ps-topbar, .ps-topbar-flow { align-items: flex-start; }
+.ps-bar-tools { min-height: 40px; }
+/* Below 1024 the pill keeps the mark and the view's name; the install name moves into the switcher's menu */
+@media (max-width: 1023px) {
+  .ps-nav-install, .ps-nav-kind { display: none; }
+  .ps-nav-view::before { content: none !important; }
+  .ps-nav-view { max-width: 200px; }
+}
+@media (max-width: 639px) {
+  .ps-nav-view { max-width: 150px; }
+  .ps-nav-back-t, .ps-nav-crumb { display: none; }
+  .ps-bar-meta:has(> .ps-meta-count:only-child) { display: none; }
+  .ps-bar-meta > .ps-meta-count { display: none; }
+}
+
+/* ---- docs below 1024: the list is a disclosure above the page, the page takes the full width, wide tables scroll inside it ---- */
+.ps-docs-disclose { display: none; }
+.ps-md th, .ps-md td { overflow-wrap: break-word; }
+@media (max-width: 1023px) {
+  .ps-docs-layout { flex-direction: column; gap: 8px; padding: 8px 12px 12px; }
+  .ps-docs-disclose { display: flex; align-items: center; gap: 8px; width: 100%; height: 40px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 550; color: var(--ps-fg); cursor: pointer; flex-shrink: 0; text-align: left; }
+  .ps-docs-disclose-k { color: var(--ps-muted); font-weight: 500; }
+  .ps-docs-nav { display: none; width: 100%; max-height: 45vh; flex-shrink: 0; }
+  .ps-docs-nav[data-open="true"] { display: block; }
+  .ps-docs-page { max-width: none; padding: 32px 28px 48px; }
+  .ps-docs-md table { display: block; max-width: 100%; overflow-x: auto; }
+  .ps-docs-md th { white-space: nowrap; }
+}
+@media (max-width: 639px) {
+  .ps-docs-page { padding: 22px 16px 40px; }
+}
+@media (max-width: 639px) { .ps-dock-pill[data-folded="true"] .ps-dock-row > .ps-divider { display: none; } }
+.ps-docs-missing h1 { font-size: 20px; font-weight: 650; margin: 0 0 6px; }
+.ps-docs-missing p { margin: 0 0 16px; font-size: 13.5px; max-width: 52ch; }
+.ps-home-change h3 a { color: inherit; text-decoration: none; }
+.ps-home-change h3 a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.ps-home-readmore { margin: 6px 0 0; }
+.ps-home-filters { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 4px 12px; justify-content: flex-end; }
+.ps-home-filters .ps-home-more { margin-left: 0; text-decoration: underline; text-decoration-color: var(--ps-border); text-underline-offset: 3px; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; font-size: 12px; }
+.ps-home-filters .ps-home-more[aria-pressed="true"] { color: var(--ps-fg); text-decoration-color: currentColor; }
+.ps-stateid { display: inline-flex; align-items: center; gap: 0; min-width: 0; }
+.ps-stateid .ps-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.ps-stateid-copy.ps-btn { width: 26px; height: 26px; }
+.ps-stateid-copy.ps-btn svg { width: 13px; height: 13px; }

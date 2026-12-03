@@ -1,14 +1,16 @@
 import { isSafeLink } from "./safeLink"
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { BookOpen, ChevronDown, ExternalLink, FileText, Globe, Layers, Link as LinkIcon, Map as MapIcon, Pencil, Plus, Presentation, Trash2 } from "../icons"
+import { BookOpen, ChevronDown, ExternalLink, FileText, Globe, Link as LinkIcon, Map as MapIcon, Pencil, Plus, Presentation, Trash2 } from "../icons"
 import { cn } from "../cn"
 import { manifest, loadBoard, useManifestRev, pageUrl, contentUrl } from "../manifest"
 import { StatusControl, statusLabel } from "../status"
 import { fetchCommits, useContentRev, useDev, type RepoCommit } from "../dev"
-import { HelpButton, ShortcutsSheet, ThemeToggle, cycleTheme, useChrome, useHotkeys } from "../chrome"
+import { ShortcutsSheet, cycleTheme, useChrome, useHotkeys } from "../chrome"
+import { NAV_SHORTCUTS, NavPill, TopBar, useChromeItems } from "../nav"
+import { usePresence, useDocList } from "../presence"
+import { DesignFile } from "../mark"
 import { Markdown } from "../boards/MarkdownView"
-import { PageSwitcher } from "../boards/PageSwitcher"
 import { boardHref, docHref, mapHref, saveLinks, useContentIndex, useSnapshotsRev } from "../boards/store"
 import { boardCover } from "../boards/resolve"
 import type { BoardFile, BoardItem, ContentLink, ReadyMark } from "../types"
@@ -30,32 +32,28 @@ export function HomePage() {
   useHotkeys({ t: () => setTheme(cycleTheme(theme)) })
   const changelog = useLogEntries("changelog", 3)
   const decisions = useLogEntries("decisions", 4)
-  const changes = useMemo(() => allSections(changelog.files, changelog.legacy).slice(0, 3), [changelog])
+  const presence = usePresence()
+  // The changelog's entries and the checkpoint notes (changes/*.md), newest first: a note reads as its title and
+  // first paragraph, with a link to the whole note in Docs.
+  const changes = useMemo(() => {
+    const logged = allSections(changelog.files, changelog.legacy).map((c) => ({ ...c, date: /^(\d{4}-\d{2}-\d{2})/.exec(c.title)?.[1] ?? "", href: undefined as string | undefined }))
+    const notes = presence.changes.map((n) => ({ title: `${n.date} — ${n.title}`, body: excerpt(n.body), date: n.date, href: docHref(n.id) }))
+    return [...notes, ...logged].sort((a, b) => (b.date || "0").localeCompare(a.date || "0")).slice(0, 3)
+  }, [changelog, presence.changes])
+  const changesHref = presence.changes.length && !presence.changelog ? docHref(presence.changes[0].id) : docHref("changelog")
   const decided = useMemo(() => allSections(decisions.files, decisions.legacy).slice(0, 4).map(parseDecision), [decisions])
   const commits = useCommits()
   const boards = index.boards ?? []
-  const docs = index.docs ?? []
+  const { docs: allDocs } = useDocList(index.docs ?? [])
+  // Home's Docs are the written docs; the logs have their own sections below.
+  const docs = allDocs.filter((d) => d.id !== "decisions")
   const product = manifest.product
+  const chromeItems = useChromeItems()
 
   return (
     <div className="ps h-screen flex flex-col" style={{ background: "var(--ps-canvas-bg)" }} data-testid="home">
-      {!hidden && (
-        <div className="ps-topbar-flow">
-          <div className="ps-glass ps-bar-title rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
-            <Layers className="size-4" style={{ color: "var(--ps-muted)" }} />
-            <span className="font-semibold text-[13px]">Stavy</span>
-            <span style={{ color: "var(--ps-faint)" }}>/</span>
-            <span className="font-medium text-[13px]">{product.name}</span>
-            <span style={{ color: "var(--ps-faint)" }}>/</span>
-            <PageSwitcher current={{ kind: "home" }} />
-          </div>
-          <div className="ps-glass ps-bar-tools rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
-            <ThemeToggle tipBelow />
-            <HelpButton tipBelow />
-          </div>
-        </div>
-      )}
-      <ShortcutsSheet items={[["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"]]} />
+      {!hidden && <TopBar flow nav={<NavPill current={{ kind: "home" }} />} tools={chromeItems} />}
+      <ShortcutsSheet items={[...NAV_SHORTCUTS, ["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"]]} />
 
       <main className="flex-1 min-h-0 overflow-y-auto">
         <div className="ps-home">
@@ -115,7 +113,7 @@ export function HomePage() {
           {changes.length > 0 && (
             <section className="ps-home-sec" data-testid="home-changes">
               <h2>
-                What changed <Link to={docHref("changelog")} className="ps-home-more">All changes</Link>
+                What changed <Link to={changesHref} className="ps-home-more">All changes</Link>
               </h2>
               <div className="ps-home-changes">
                 {changes.map((c, i) => (
@@ -137,11 +135,7 @@ export function HomePage() {
                       <span className="ps-home-decision-t ps-clamp ps-clamp-3" title={d.title}>
                         {d.title}
                       </span>
-                      {d.status && (
-                        <span className={cn("ps-chip ps-chip-sm", `ps-status-${d.status.toLowerCase().split(/\W/)[0]}`)} title={d.status}>
-                          {d.status}
-                        </span>
-                      )}
+                      {d.status && <DecisionStatus status={d.status} />}
                     </div>
                     {(d.date || d.supersededBy) && (
                       <div className="ps-sub">
@@ -207,13 +201,24 @@ function useCommits(): RepoCommit[] | null {
   return rows
 }
 
-function ChangeEntry({ section }: { section: Section }) {
+function ChangeEntry({ section }: { section: Section & { href?: string } }) {
   return (
     <article className="ps-home-change">
-      <h3 title={section.title}>{section.title}</h3>
+      <h3 title={section.title}>{section.href ? <Link to={section.href}>{section.title}</Link> : section.title}</h3>
       <Markdown md={section.body} className="ps-home-md" embedWidth={240} />
+      {section.href && (
+        <Link to={section.href} className="ps-home-more ps-home-readmore">
+          Read the note
+        </Link>
+      )}
     </article>
   )
+}
+
+/** The first paragraph of a note (its intro), or its first list, for Home. */
+function excerpt(body: string): string {
+  const blocks = body.split(/\n\s*\n/).map((b) => b.trim()).filter((b) => b && !/^#/.test(b))
+  return blocks[0] ?? ""
 }
 
 /* ---------------- boards ---------------- */
@@ -288,33 +293,48 @@ function useBoardFiles(ids: string[]): Record<string, BoardFile> {
  */
 function ReadySection({ boardIds }: { boardIds: string[] }) {
   const files = useBoardFiles(boardIds)
-  const rows: ReadyRow[] = []
-  const counts: Record<string, number> = {}
-  const count = (s?: string) => s && s !== "ready" && (counts[s] = (counts[s] ?? 0) + 1)
+  const dev = useDev()
+  // "3 in review, 1 draft" are filters: one click lists those items in place of the ready ones.
+  const [show, setShow] = useState<string>("ready")
+  const all: Array<ReadyRow & { status: string }> = []
   for (const p of manifest.pages) {
-    count(p.status)
-    if (p.status === "ready") rows.push({ key: `page:${p.id}`, title: p.label, context: "Screen", href: pageUrl(p.id, {}), ready: p.ready })
-    for (const st of p.states ?? []) {
-      count(st.status)
-      if (st.status === "ready")
-        rows.push({ key: `state:${p.id}/${st.id}`, title: st.label ?? st.id, context: p.label, href: pageUrl(p.id, { _state: st.id }), ready: st.ready })
-    }
+    if (p.status) all.push({ key: `page:${p.id}`, title: p.label, context: "Screen", href: pageUrl(p.id, {}), ready: p.ready, status: p.status })
+    for (const st of p.states ?? [])
+      if (st.status) all.push({ key: `state:${p.id}/${st.id}`, title: st.label ?? st.id, context: p.label, href: pageUrl(p.id, { _state: st.id }), ready: st.ready, status: st.status })
   }
   for (const id of boardIds) {
     const b = files[id]
-    count(b?.status)
-    if (b?.status === "ready") rows.push({ key: `board:${id}`, title: b.title, context: "Board", href: boardHref(id), ready: b.ready })
+    if (b?.status) all.push({ key: `board:${id}`, title: b.title, context: "Board", href: boardHref(id), ready: b.ready, status: b.status })
   }
-  if (!rows.length && !Object.keys(counts).length) return null
-  rows.sort((a, b) => (b.ready?.at ?? "").localeCompare(a.ready?.at ?? ""))
-  const others = Object.entries(counts).map(([s, n]) => `${n} ${statusLabel(s).toLowerCase()}`)
+  const counts: Record<string, number> = {}
+  for (const r of all) if (r.status !== "ready") counts[r.status] = (counts[r.status] ?? 0) + 1
+  const ready = all.filter((r) => r.status === "ready")
+  if (!ready.length && !Object.keys(counts).length) return null
+  ready.sort((a, b) => (b.ready?.at ?? "").localeCompare(a.ready?.at ?? ""))
+  const rows = show === "ready" ? ready : all.filter((r) => r.status === show)
   return (
     <section className="ps-home-sec" data-testid="home-ready">
       <h2>
-        Ready for dev {others.length > 0 && <span className="ps-home-more">{others.join(", ")}</span>}
+        {show === "ready" ? "Ready for dev" : statusLabel(show)}
+        <span className="ps-home-filters" role="group" aria-label="Show">
+          {show !== "ready" && (
+            <button type="button" className="ps-home-more" onClick={() => setShow("ready")}>
+              Ready for dev ({ready.length})
+            </button>
+          )}
+          {Object.entries(counts).map(([st, n]) => (
+            <button key={st} type="button" className="ps-home-more" aria-pressed={show === st} onClick={() => setShow(show === st ? "ready" : st)}>
+              {n} {statusLabel(st).toLowerCase()}
+            </button>
+          ))}
+        </span>
       </h2>
       {rows.length === 0 ? (
-        <p className="ps-sub">Nothing is marked ready yet. Set a screen, state or board to Ready for dev in the editor.</p>
+        <p className="ps-sub">
+          {dev?.writable
+            ? "Nothing is marked ready yet. Set a screen, state or board to Ready for dev with its status chip."
+            : "Nothing is marked ready for development yet. When something is, it is listed here with who marked it and when."}
+        </p>
       ) : (
         <ul className="ps-home-ready">
           {rows.map((r) => (
@@ -324,8 +344,8 @@ function ReadySection({ boardIds }: { boardIds: string[] }) {
               </Link>
               {r.context && <span className="ps-sub">{r.context}</span>}
               <span className="ps-home-ready-meta">
-                <StatusControl status="ready" ready={r.ready} />
-                {r.ready?.at && (
+                <StatusControl status={r.status} ready={r.ready} />
+                {r.status === "ready" && r.ready?.at && (
                   <span className="ps-sub">
                     {r.ready.at}
                     {r.ready.by ? `, ${r.ready.by}` : ""}
@@ -342,7 +362,7 @@ function ReadySection({ boardIds }: { boardIds: string[] }) {
 
 /* ---------------- links ---------------- */
 
-const KIND_ICON: Record<string, typeof Globe> = { prd: FileText, doc: BookOpen, repo: LinkIcon, figma: Layers, ticket: ExternalLink }
+const KIND_ICON: Record<string, (p: React.SVGProps<SVGSVGElement>) => React.ReactNode> = { prd: FileText, doc: BookOpen, repo: LinkIcon, figma: DesignFile, ticket: ExternalLink }
 
 function host(url: string) {
   try {
@@ -457,6 +477,28 @@ function LinksEditor({ links, onDone }: { links: ContentLink[]; onDone: () => vo
           {busy ? "Saving…" : "Save"}
         </button>
       </div>
+    </div>
+  )
+}
+
+/**
+ * A decision's status as one of three words (decided, open, superseded), the
+ * same chip for every author; whatever the author wrote after it ("open:
+ * waiting on legal") is a quiet line under the title, never inside the chip.
+ */
+function DecisionStatus({ status }: { status: string }) {
+  const m = /^\s*(decided|open|superseded|proposed|accepted|rejected|replaced)\b[\s:,;—–-]*(.*)$/i.exec(status)
+  const word = m ? m[1].toLowerCase() : null
+  const kind = word === "accepted" ? "decided" : word === "proposed" ? "open" : word === "replaced" || word === "rejected" ? "superseded" : word
+  const rest = m ? m[2].trim() : status.trim()
+  return (
+    <div className="ps-home-decision-status" data-status={kind ?? "other"}>
+      {kind && <span className={cn("ps-chip ps-chip-sm ps-decision-chip", `ps-status-${kind}`)}>{kind}</span>}
+      {rest && (
+        <span className="ps-sub ps-clamp ps-clamp-2" title={status}>
+          {rest}
+        </span>
+      )}
     </div>
   )
 }

@@ -169,7 +169,26 @@ function makeMarked(opts: RenderOptions) {
 }
 
 /** Markdown → sanitized HTML. */
+/**
+ * A line that opens with a bold label (`**Why:** …`, `**Status:** open`) starts a new line, as the author meant:
+ * Markdown would otherwise run `**Why:** … **Alternatives:** … **Status:**` together into one paragraph.
+ * Code fences are left alone.
+ */
+export function breakFieldLines(md: string): string {
+  const lines = md.split("\n")
+  let fence = false
+  for (let i = 0; i < lines.length; i++) {
+    if (/^\s*(```|~~~)/.test(lines[i])) fence = !fence
+    if (fence || i === 0) continue
+    const prev = lines[i - 1]
+    if (/^\s*(\*\*|__)[^*_\n]{1,40}?:\s*(\*\*|__)|^\s*(\*\*|__)[^*_\n]{1,40}?(\*\*|__)\s*:/.test(lines[i]) && prev.trim() && !/^\s*([-*+]\s|\d+\.\s|#|>|\|)/.test(prev) && !/(\\|  )$/.test(prev))
+      lines[i - 1] = `${prev}\\`
+  }
+  return lines.join("\n")
+}
+
 export function renderMarkdown(md: string, opts: RenderOptions = {}): string {
+  md = opts.inline ? md : breakFieldLines(md)
   const marked = makeMarked(opts)
   const html = opts.inline ? (marked.parseInline(md, { async: false }) as string) : (marked.parse(md, { async: false }) as string)
   return sanitizeHtml(html)

@@ -201,6 +201,68 @@ anything, they have to do.
   registers a state in `stavy.json` with the format-preserving editor. It
   refuses an id the screen already has and warns about `state-3` / `v2` style
   ids. Run `npm run stavy:update` to get the new script and its `package.json` entry.
+
+- **One navigation everywhere.** The top-left of the map, boards, docs, Home and
+  the player is one pill: the Stavy mark takes you Home from anywhere (the map
+  when there is no Home), and the rest is one switcher that lists every part of
+  the install: Home, Map, Flows (each walkthrough), Docs, Comments, What
+  changed, and every board. In the player the same pill reads `Map › Contacts`:
+  Back to where you came from, then the screen, which switches screens. `⌘K` /
+  `Ctrl K` opens it on a "Go to…" field that finds screens, states, boards,
+  docs and flows; `G` then a letter (`G H`, `G M`, `G F`, `G D`, `G C`, `G W`)
+  jumps straight there. It is a real menu from the keyboard: Enter or ↓ opens it
+  on the current page, arrows move, Esc closes and gives focus back. On a phone
+  it opens as a sheet from the bottom. The mark is Stavy's own glyph now;
+  Figma links on Home have their own icon. **What you do:** nothing.
+- **Nothing in the chrome overlaps or runs off-screen, from 1920 px to a
+  phone.** The toolbar shares a row with the navigation only when both fit;
+  otherwise its less used actions (All states, Wireframe, Inspect, Live, fit,
+  theme, shortcuts) fold into a `⋯` menu, and it takes a second row if it still
+  needs one. The player's dock does the same below about 1100 px (it keeps the
+  screen, the state and Comment; the rest is in `⋯`), and as a docked bar it
+  grows to two rows on a phone, with the prototype's viewport shrinking to
+  match. Docs below 1024 px: the list of docs folds into a disclosure above the
+  page, the page takes the full width, wide tables scroll inside it and
+  embedded screens are never wider than the page. **What you do:** nothing.
+- **Docs never open an error.** Docs, Home and the switcher list only docs
+  that exist: the Decisions and Changelog entries appear when there is
+  something in them, and a doc listed in `index.json` whose file is missing is
+  left out. A link to a doc that is not there says so in words, with the docs
+  that are.
+- **Checkpoint notes are "What changed".** A written note in
+  `stavy-content/changes/<date>-<name>.md` shows on Home under What changed
+  (its first paragraph, "Read the note"), in Docs under What changed with the
+  changelog, and in the switcher. It needs a dev server or build that lists
+  them in `entries.json` (older ones show nothing extra).
+- **Decision cards keep their status inside the card.** The status is one of
+  three chips (decided, open, superseded); whatever the author wrote after it
+  ("waiting on legal") is a quiet line under the title.
+- **The comments panel opens on what its badge counts**: on Open when
+  something is open, otherwise on Addressed or All, never on "Nothing here."
+  A comment on a named state reads "Contacts · Contacts list" (it named a
+  state of another screen when two screens shared a state id).
+- **Keyboard:** Tab reaches the navigation and the toolbar before the map's
+  or a board's cards, and the per-card "Refresh this snapshot" is no longer a
+  Tab stop (Refresh all snapshots is in the toolbar).
+- A tour no longer risks a console error while the next state's page is
+  still being replaced.
+- **Boards open readable.** A board whose whole fits only at 20–30% now opens
+  at 60% on its first section, under its title; `2` or "Fit the board" still
+  shows all of it. The map opens with its overview row (site map, boards,
+  scenarios) in view on a wide window instead of cutting the scenarios off.
+- **The player names the state and copies its URL.** Next to the screen name
+  the dock shows the state's id (`submit-cta/option-a`) and a button that
+  copies the state's URL in the prototype.
+- **Ready for dev on Home:** "1 in review, 1 draft" are filters that list those
+  items; the empty state speaks to whoever is reading (an editor is told how to
+  mark something ready, a viewer that it will be listed here).
+- Smaller things: the map's "scroll to pan" hint and the hide-UI keycaps show on
+  your first visit, then live in the `?` sheet (the "Mock only" label always
+  stays); in the Decisions doc `**Why:**`, `**Alternatives:**` and `**Status:**`
+  each start their own line; annotation notes open beside the element they
+  explain, not over it; the Inspector says whose JSX it shows and no longer
+  breaks a token name mid-word; the Tweak section names what it adds ("Add
+  class", "Not set") and says that changes only preview until Apply.
 - **Decisions and changelog entries no longer conflict between branches.** Each
   one is its own small file, `stavy-content/decisions/<date>-<slug>.md` and
   `stavy-content/changelog/<date>-<slug>.md` (no numbers anywhere: the name is the
