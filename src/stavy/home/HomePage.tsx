@@ -293,33 +293,48 @@ function useBoardFiles(ids: string[]): Record<string, BoardFile> {
  */
 function ReadySection({ boardIds }: { boardIds: string[] }) {
   const files = useBoardFiles(boardIds)
-  const rows: ReadyRow[] = []
-  const counts: Record<string, number> = {}
-  const count = (s?: string) => s && s !== "ready" && (counts[s] = (counts[s] ?? 0) + 1)
+  const dev = useDev()
+  // "3 in review, 1 draft" are filters: one click lists those items in place of the ready ones.
+  const [show, setShow] = useState<string>("ready")
+  const all: Array<ReadyRow & { status: string }> = []
   for (const p of manifest.pages) {
-    count(p.status)
-    if (p.status === "ready") rows.push({ key: `page:${p.id}`, title: p.label, context: "Screen", href: pageUrl(p.id, {}), ready: p.ready })
-    for (const st of p.states ?? []) {
-      count(st.status)
-      if (st.status === "ready")
-        rows.push({ key: `state:${p.id}/${st.id}`, title: st.label ?? st.id, context: p.label, href: pageUrl(p.id, { _state: st.id }), ready: st.ready })
-    }
+    if (p.status) all.push({ key: `page:${p.id}`, title: p.label, context: "Screen", href: pageUrl(p.id, {}), ready: p.ready, status: p.status })
+    for (const st of p.states ?? [])
+      if (st.status) all.push({ key: `state:${p.id}/${st.id}`, title: st.label ?? st.id, context: p.label, href: pageUrl(p.id, { _state: st.id }), ready: st.ready, status: st.status })
   }
   for (const id of boardIds) {
     const b = files[id]
-    count(b?.status)
-    if (b?.status === "ready") rows.push({ key: `board:${id}`, title: b.title, context: "Board", href: boardHref(id), ready: b.ready })
+    if (b?.status) all.push({ key: `board:${id}`, title: b.title, context: "Board", href: boardHref(id), ready: b.ready, status: b.status })
   }
-  if (!rows.length && !Object.keys(counts).length) return null
-  rows.sort((a, b) => (b.ready?.at ?? "").localeCompare(a.ready?.at ?? ""))
-  const others = Object.entries(counts).map(([s, n]) => `${n} ${statusLabel(s).toLowerCase()}`)
+  const counts: Record<string, number> = {}
+  for (const r of all) if (r.status !== "ready") counts[r.status] = (counts[r.status] ?? 0) + 1
+  const ready = all.filter((r) => r.status === "ready")
+  if (!ready.length && !Object.keys(counts).length) return null
+  ready.sort((a, b) => (b.ready?.at ?? "").localeCompare(a.ready?.at ?? ""))
+  const rows = show === "ready" ? ready : all.filter((r) => r.status === show)
   return (
     <section className="ps-home-sec" data-testid="home-ready">
       <h2>
-        Ready for dev {others.length > 0 && <span className="ps-home-more">{others.join(", ")}</span>}
+        {show === "ready" ? "Ready for dev" : statusLabel(show)}
+        <span className="ps-home-filters" role="group" aria-label="Show">
+          {show !== "ready" && (
+            <button type="button" className="ps-home-more" onClick={() => setShow("ready")}>
+              Ready for dev ({ready.length})
+            </button>
+          )}
+          {Object.entries(counts).map(([st, n]) => (
+            <button key={st} type="button" className="ps-home-more" aria-pressed={show === st} onClick={() => setShow(show === st ? "ready" : st)}>
+              {n} {statusLabel(st).toLowerCase()}
+            </button>
+          ))}
+        </span>
       </h2>
       {rows.length === 0 ? (
-        <p className="ps-sub">Nothing is marked ready yet. Set a screen, state or board to Ready for dev in the editor.</p>
+        <p className="ps-sub">
+          {dev?.writable
+            ? "Nothing is marked ready yet. Set a screen, state or board to Ready for dev with its status chip."
+            : "Nothing is marked ready for development yet. When something is, it is listed here with who marked it and when."}
+        </p>
       ) : (
         <ul className="ps-home-ready">
           {rows.map((r) => (
@@ -329,8 +344,8 @@ function ReadySection({ boardIds }: { boardIds: string[] }) {
               </Link>
               {r.context && <span className="ps-sub">{r.context}</span>}
               <span className="ps-home-ready-meta">
-                <StatusControl status="ready" ready={r.ready} />
-                {r.ready?.at && (
+                <StatusControl status={r.status} ready={r.ready} />
+                {r.status === "ready" && r.ready?.at && (
                   <span className="ps-sub">
                     {r.ready.at}
                     {r.ready.by ? `, ${r.ready.by}` : ""}

@@ -423,7 +423,7 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 .ps-crumb-muted { border-style: dashed; color: var(--ps-faint); font-style: italic; }
 .ps-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--ps-border); vertical-align: -2px; margin-right: 6px; }
 .ps-kv { display: grid; grid-template-columns: 96px 1fr; gap: 3px 10px; font-size: 11.5px; }
-.ps-kv dt { color: var(--ps-muted); } .ps-kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.ps-kv dt { color: var(--ps-muted); } .ps-kv dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
 .ps-card-frame { box-shadow: 0 0 0 1px var(--ps-border), 0 1px 2px rgba(0,0,0,.06), 0 6px 16px -8px rgba(0,0,0,.25); }
 .ps-card-frame:hover { box-shadow: 0 0 0 2px var(--ps-focus), 0 1px 2px rgba(0,0,0,.06), 0 10px 24px -8px rgba(0,0,0,.3); }
 
@@ -473,7 +473,7 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 .ps-classes span[data-kind="color"] { color: var(--ps-focus); }
 .ps-classes span[data-kind="kit"] { color: var(--ps-focus); font-weight: 600; }
 .ps-props { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
-.ps-props dt { color: var(--ps-muted); } .ps-props dd { margin: 0; overflow-wrap: anywhere; }
+.ps-props dt { color: var(--ps-muted); } .ps-props dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
 .ps-copy { display: inline-flex; align-items: center; gap: 4px; height: 18px; padding: 0 6px; border-radius: 5px; border: 1px solid var(--ps-border); background: transparent; color: var(--ps-muted); font: inherit; font-size: 10.5px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 .ps-copy:hover { color: var(--ps-fg); background: var(--ps-hover); }
 /* The inspect panel: docked into its own space in the player (never over the
@@ -1114,3 +1114,10 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 .ps-home-change h3 a { color: inherit; text-decoration: none; }
 .ps-home-change h3 a:hover { text-decoration: underline; text-underline-offset: 2px; }
 .ps-home-readmore { margin: 6px 0 0; }
+.ps-home-filters { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 4px 12px; justify-content: flex-end; }
+.ps-home-filters .ps-home-more { margin-left: 0; text-decoration: underline; text-decoration-color: var(--ps-border); text-underline-offset: 3px; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; font-size: 12px; }
+.ps-home-filters .ps-home-more[aria-pressed="true"] { color: var(--ps-fg); text-decoration-color: currentColor; }
+.ps-stateid { display: inline-flex; align-items: center; gap: 0; min-width: 0; }
+.ps-stateid .ps-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.ps-stateid-copy.ps-btn { width: 26px; height: 26px; }
+.ps-stateid-copy.ps-btn svg { width: 13px; height: 13px; }

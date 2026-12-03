@@ -1,7 +1,7 @@
 import { NAV_SHORTCUTS, NavPill, Slots, moreItem, useChromeItems, useFold } from "./nav"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { Map as MapIcon, MessageSquare, Crosshair, Play, PencilRuler, SlidersHorizontal, RotateCcw, GripVertical, MessageCircle, MessageCirclePlus, PanelBottom, PictureInPicture2, ExternalLink } from "./icons"
+import { Check, Copy, Map as MapIcon, MessageSquare, Crosshair, Play, PencilRuler, SlidersHorizontal, RotateCcw, GripVertical, MessageCircle, MessageCirclePlus, PanelBottom, PictureInPicture2, ExternalLink } from "./icons"
 import { cn } from "./cn"
 import {
   canvasUrl,
@@ -293,6 +293,7 @@ export function PageView() {
 
   // The dock never clips: below the width where everything fits, the low-priority tools fold into ⋯.
   const chromeItems = useChromeItems()
+  const [copied, setCopied] = useState(false)
   const dockRow = useRef<HTMLDivElement>(null)
   // A docked bar is as tall as its rows (two on a phone): the prototype's viewport gives up exactly that much.
   const [dockEl, setDockEl] = useState<HTMLDivElement | null>(null)
@@ -321,6 +322,18 @@ export function PageView() {
   const template = getTemplate(page.template)
   const annotOn = annotMode !== null
   const cycleAnnot = () => setParam("a", annotMode === null ? "hover" : annotMode === "hover" ? "all" : null)
+  // The state's own id and its URL in the prototype: what a developer asks for first.
+  const stateId = dims[STATE_DIM] ? `${page.id}/${dims[STATE_DIM]}` : page.id
+  const copyStateUrl = () => {
+    if (!desired) return
+    void navigator.clipboard?.writeText(new URL(desired, window.location.href).href).then(
+      () => {
+        setCopied(true)
+        setTimeout(() => setCopied(false), 1400)
+      },
+      () => window.prompt("Copy this URL", new URL(desired, window.location.href).href)
+    )
+  }
   const annotLabel = annotMode === null ? "hidden" : annotMode === "hover" ? "numbers, notes on hover" : "all notes open"
   const pageScenarios = manifest.scenarios.filter((s) => s.steps.some((st) => st.page === page.id))
   const exitUrl = pageUrl(page.id, dims, carry)
@@ -551,10 +564,15 @@ export function PageView() {
                   </span>
                 ),
                 <NavPill key="nav" current={{ kind: "page", id: page.id }} origin={origin} side={barSide === "top" ? "down" : "up"} />,
-                !folded && template && (
-                  <Chip key="tpl" sm mono>
-                    {template.id}
-                  </Chip>
+                !folded && (
+                  <span key="id" className="ps-stateid" data-testid="state-id">
+                    <Chip sm mono title={template ? `Template: ${template.id}` : undefined}>
+                      {stateId}
+                    </Chip>
+                    <PsButton icon className="ps-stateid-copy" tip={copied ? "Copied" : `Copy this state's URL (${desired ?? ""})`} onClick={copyStateUrl}>
+                      {copied ? <Check /> : <Copy />}
+                    </PsButton>
+                  </span>
                 ),
                 drift && (
                   <Chip key="drift" sm className="ps-chip-warn ps-drift" title={`The prototype navigated to ${drift}, which is not a registered state. Reset to return to this page's state.`}>
@@ -677,6 +695,7 @@ export function PageView() {
                       <ExternalLink />
                     </a>
                   ),
+                ...(folded ? [moreItem({ key: "copy", group: "out", label: copied ? "Copied" : `Copy this state's URL (${stateId})`, icon: <Copy />, onSelect: copyStateUrl })] : []),
                 moreItem({ key: "bar", group: "out", label: isBar ? "Float the toolbar" : "Dock as a full-width bar (keeps the app intact)", icon: isBar ? <PictureInPicture2 /> : <PanelBottom />, onSelect: toggleBar }),
                 ...chromeItems,
               ]}

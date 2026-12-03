@@ -129,3 +129,83 @@ for (const width of [1024, 390]) {
     expect(errors).toEqual([])
   })
 }
+
+/* ---- P2 ---- */
+
+test("a board opens readable (60%) on its first section, its title under the bar", async ({ page }) => {
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    await page.goto("/stavy/?b=approval-story")
+    await expect(page.locator(".ps-bar-tools")).toContainText("60%")
+    const [title, bar] = await page.evaluate(() => [document.querySelector(".ps-board-title")!.getBoundingClientRect().top, document.querySelector(".ps-topbar")!.getBoundingClientRect().bottom])
+    expect(title).toBeGreaterThan(bar)
+  }
+  // "Fit the board" still shows all of it.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.keyboard.press("2")
+  await expect(page.locator(".ps-bar-tools")).not.toContainText("60%")
+})
+
+test("the map opens with the overview row in view at 1440", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/stavy/?view=map")
+  await expect(page.locator('[data-toc="area:scenarios"]')).toBeVisible()
+  const right = await page.evaluate(() => Math.max(...[...document.querySelectorAll('[data-toc^="area:"]')].slice(0, 3).map((e) => e.getBoundingClientRect().right)))
+  expect(right).toBeLessThanOrEqual(1440)
+})
+
+test("the map's how-to hint shows on the first visit only", async ({ page }) => {
+  await page.goto("/stavy/?view=map")
+  await expect(page.locator(".ps-nav-switch")).toBeVisible()
+  await page.evaluate(() => localStorage.removeItem("ps-seen:map-hint"))
+  await page.reload()
+  await expect(page.locator(".ps-map-hint")).toBeVisible()
+  await expect(page.locator(".ps-topnotice .ps-notice-hint")).toBeVisible()
+  await page.reload()
+  await expect(page.locator(".ps-nav-switch")).toBeVisible()
+  await expect(page.locator(".ps-map-hint")).toHaveCount(0)
+  await expect(page.locator(".ps-topnotice")).toContainText("Mock only")
+  await expect(page.locator(".ps-topnotice .ps-notice-hint")).toHaveCount(0)
+})
+
+test("decision fields each start a line in the Decisions doc", async ({ page }) => {
+  await page.goto("/stavy/?doc=decisions")
+  const p = page.locator(".ps-docs-md p", { hasText: "Alternatives:" }).first()
+  await expect(p).toBeVisible()
+  expect(await p.innerHTML()).toMatch(/<br>\s*<strong>Alternatives:<\/strong>/)
+})
+
+test("Ready for dev: the other statuses are filters", async ({ page }) => {
+  await page.goto("/stavy/?view=home")
+  const sec = page.getByTestId("home-ready")
+  await sec.getByRole("button", { name: /in review/ }).click()
+  await expect(sec.locator(".ps-home-ready")).toContainText("Approval story")
+  await sec.getByRole("button", { name: /Ready for dev/ }).click()
+  await expect(sec.locator(".ps-home-ready")).toHaveCount(0)
+})
+
+test("the player shows the state's id and copies its URL", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"])
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/stavy/?p=submit-cta&d__state=option-a")
+  const id = page.getByTestId("state-id")
+  await expect(id).toContainText("submit-cta/option-a")
+  await id.getByRole("button").click()
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain("http")
+})
+
+test("an annotation's note sits beside its element, not over it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/stavy/?p=expense-detail&a=all")
+  const note = page.locator('[data-annot-note="ApprovalActions"]')
+  await expect(note).toBeVisible()
+  const overlap = await page.evaluate(() => {
+    const n = document.querySelector('[data-annot-note="ApprovalActions"]')!.getBoundingClientRect()
+    const f = document.querySelector<HTMLIFrameElement>("iframe.ps-frame")!
+    const el = f.contentDocument!.querySelector('[data-proto^="ApprovalActions"]')!.getBoundingClientRect()
+    const fr = f.getBoundingClientRect()
+    const t = { l: fr.left + el.left, r: fr.left + el.right, t: fr.top + el.top, b: fr.top + el.bottom }
+    return n.left < t.r - 1 && t.l < n.right - 1 && n.top < t.b - 1 && t.t < n.bottom - 1
+  })
+  expect(overlap).toBe(false)
+})

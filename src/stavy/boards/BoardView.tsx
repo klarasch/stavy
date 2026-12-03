@@ -30,6 +30,9 @@ import { InlineInput, useBoardEditor } from "./editor"
  * itself lives in ./editor (shared with the map's own layer).
  */
 
+/** The zoom a board opens at when fitting it whole would make its text unreadable. */
+const READABLE = 0.6
+
 function parseView(v: string | null): Transform | null {
   if (!v) return null
   const [x, y, k] = v.split(",").map(Number)
@@ -107,13 +110,23 @@ export function BoardView() {
   }, [])
 
   const fit = useCallback(
-    (smooth = true) => {
+    (smooth = true, readable = false) => {
       const b = layout.bbox
       if (!b.w || !b.h) return
       const vw = window.innerWidth
       const vh = window.innerHeight
       const top = 200 // room for the chrome and the board's own title
       const k = clampK(Math.min((vw - 160) / b.w, (vh - top - 60) / b.h, 1))
+      // Opening a board: a whole board fitted is often 20–30%, where its text is 4 px tall. Open it readable
+      // instead, at 60% on its first section (top left, under its title); "Fit the board" (2) still shows it all.
+      if (readable && k < READABLE) {
+        const kr = clampK(Math.min(READABLE, 1))
+        const left = Math.max(24, (vw - b.w * kr) / 2)
+        // Under the top bar, however many rows it takes, with room for the board's title above the items.
+        const bar = document.querySelector(".ps-topbar")?.getBoundingClientRect().bottom ?? 60
+        pz.current?.set({ k: kr, x: left - b.x * kr, y: Math.max(top, bar + 140) - b.y * kr }, smooth)
+        return
+      }
       pz.current?.set({ k, x: (vw - b.w * k) / 2 - b.x * k, y: top + (vh - top - 60 - b.h * k) / 2 - b.y * k }, smooth)
     },
     [layout.bbox]
@@ -130,7 +143,7 @@ export function BoardView() {
     if (Object.keys(sizes).length < Math.min(n, 1) && n > 0) return
     const tm = setTimeout(() => {
       fitted.current = true
-      fit(false)
+      fit(false, true)
     }, 120)
     return () => clearTimeout(tm)
   }, [board, sizes, fit])

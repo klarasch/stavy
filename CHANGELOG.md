@@ -180,6 +180,23 @@ anything, they have to do.
   Tab stop (Refresh all snapshots is in the toolbar).
 - A tour no longer risks a console error while the next state's page is
   still being replaced.
+- **Boards open readable.** A board whose whole fits only at 20–30% now opens
+  at 60% on its first section, under its title; `2` or "Fit the board" still
+  shows all of it. The map opens with its overview row (site map, boards,
+  scenarios) in view on a wide window instead of cutting the scenarios off.
+- **The player names the state and copies its URL.** Next to the screen name
+  the dock shows the state's id (`submit-cta/option-a`) and a button that
+  copies the state's URL in the prototype.
+- **Ready for dev on Home:** "1 in review, 1 draft" are filters that list those
+  items; the empty state speaks to whoever is reading (an editor is told how to
+  mark something ready, a viewer that it will be listed here).
+- Smaller things: the map's "scroll to pan" hint and the hide-UI keycaps show on
+  your first visit, then live in the `?` sheet (the "Mock only" label always
+  stays); in the Decisions doc `**Why:**`, `**Alternatives:**` and `**Status:**`
+  each start their own line; annotation notes open beside the element they
+  explain, not over it; the Inspector says whose JSX it shows and no longer
+  breaks a token name mid-word; the Tweak section names what it adds ("Add
+  class", "Not set") and says that changes only preview until Apply.
 - **Decisions and changelog entries no longer conflict between branches.** Each
   one is its own small file, `stavy-content/decisions/<date>-<slug>.md` and
   `stavy-content/changelog/<date>-<slug>.md` (no numbers anywhere: the name is the

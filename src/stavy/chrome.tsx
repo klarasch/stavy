@@ -310,8 +310,30 @@ export function ShortcutsSheet({ items }: { items: Array<[string, string]> }) {
   )
 }
 
-/** The honesty label that sits next to the chrome, plus the hide-UI hint. */
-export function MockNotice({ className }: { className?: string }) {
+/**
+ * True on the first visit only (per browser): a how-to hint shows once, then lives in the shortcuts sheet.
+ * Blocked storage: shown every time, which is the old behaviour.
+ */
+export function useFirstVisit(key: string): boolean {
+  const [first] = useState(() => {
+    try {
+      return !localStorage.getItem(`ps-seen:${key}`)
+    } catch {
+      return true
+    }
+  })
+  useEffect(() => {
+    try {
+      localStorage.setItem(`ps-seen:${key}`, "1")
+    } catch {
+      /* storage blocked: the hint shows again next time */
+    }
+  }, [key])
+  return first
+}
+
+/** The honesty label that sits next to the chrome, plus the hide-UI hint (`hint={false}` after the first visit). */
+export function MockNotice({ className, hint = true }: { className?: string; hint?: boolean }) {
   return (
     <div className={cn("ps flex items-center gap-3 select-none", className)} style={{ color: "var(--ps-muted)", fontSize: 11 }}>
       <span className="flex items-center gap-1.5">
@@ -320,12 +342,12 @@ export function MockNotice({ className }: { className?: string }) {
           Mock only<span className="ps-notice-long"> — not a real product</span>
         </span>
       </span>
-      <span className="ps-notice-hint flex items-center gap-1.5">
+      {hint && <span className="ps-notice-hint flex items-center gap-1.5">
         <Keys keys={HIDE_KEY_LABEL} />
         <span>or</span>
         <Keys keys={HIDE_KEY_ALT} />
         <span>hides UI</span>
-      </span>
+      </span>}
     </div>
   )
 }

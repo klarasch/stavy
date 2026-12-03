@@ -38,7 +38,7 @@ import { AddPalette } from "../boards/Palette"
 import { mapSpace, useMapAreas } from "./mapLayer"
 import { readDisclosure, isOpen, setOpen, setAll, overviewDims, stateCount, runsOf, shelfWidth, shelfColumns, type DisclosureKind, type ShelfItem, type Universe } from "./disclosure"
 import { useManifestRev, viewerHref } from "../manifest"
-import { PsButton, PsDivider, Chip, MockNotice, ShortcutsSheet, WorkspaceDims, useChrome, useHotkeys, cycleTheme } from "../chrome"
+import { PsButton, PsDivider, Chip, MockNotice, ShortcutsSheet, useFirstVisit, WorkspaceDims, useChrome, useHotkeys, cycleTheme } from "../chrome"
 import type { BoardDef, BoardFile, PageDef, Scenario } from "../types"
 
 const INITIAL: Transform = { x: 300, y: 110, k: 0.55 }
@@ -693,6 +693,8 @@ export function CanvasPage() {
 
   const { theme, setTheme, setHidden } = useChrome()
   const chromeItems = useChromeItems()
+  // The how-to hint and the hide-UI keycaps show on the first visit; after that they are in the ? sheet.
+  const firstVisit = useFirstVisit("map-hint")
   const dev = useDev()
   const writable = !!dev?.writable
   const editMode = writable && sp.get("e") === "1"
@@ -844,6 +846,22 @@ export function CanvasPage() {
   // screen; the rest of the map reflows around it.
   const placeHold = useRef<{ toc: string; left: number; top: number } | null>(null)
   const areaEl = (toc: string) => contentEl?.querySelector<HTMLElement>(`[data-toc="${CSS.escape(toc)}"]`) ?? null
+
+  // First open with no remembered view: the overview row (site map, boards, scenarios) fits the width beside the
+  // contents panel, so nothing authored is cut off at the right; never below 50% (labels stay readable; on a narrower window the row scrolls).
+  const openedFresh = useRef(!sp.get("v"))
+  useLayoutEffect(() => {
+    if (!openedFresh.current || !contentEl || !pz.current) return
+    const row = ["area:map", "area:boards", "area:scenarios"].map(areaEl).filter((e): e is HTMLElement => !!e)
+    if (!row.length || window.innerWidth < 1024) return
+    openedFresh.current = false
+    const cur = pz.current.get()
+    const origin = contentEl.getBoundingClientRect()
+    const right = Math.max(...row.map((e) => (e.getBoundingClientRect().right - origin.left) / cur.k))
+    const k = Math.max(0.5, Math.min(INITIAL.k, (window.innerWidth - INITIAL.x - 32) / right))
+    if (Math.abs(k - cur.k) > 0.005) pz.current.set({ ...INITIAL, k }, false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contentEl, manifestRev])
   const holdPlace = (toc: string | null) => {
     const el = toc ? areaEl(toc) : null
     if (!el) return
@@ -1185,7 +1203,7 @@ export function CanvasPage() {
               ...chromeItems,
             ]}
           />
-          <MockNotice className="ps-topnotice" />
+          <MockNotice className="ps-topnotice" hint={firstVisit} />
           <CanvasToc className="ps-toptoc" onJump={onJump} wdims={wdims} showMap={showMap} />
           </div>
           {commentsOpen && (
@@ -1204,16 +1222,18 @@ export function CanvasPage() {
               ...NAV_SHORTCUTS,
               ...(writable ? ([["Edit the map's notes", "E"]] as Array<[string, string]>) : []),
               ["All states / overview", "A"], ["Leave a comment", "M"], ["Wireframe", "W"], ["Inspect", "I"], ["Live frames", "L"], ["Theme", "T"],
-              ["Zoom in / out", "+ −"], ["100% / fit everything", "1 2"], ["Reset view", "0"], ["Fit an area (and open a screen)", "double-click"],
+              ["Zoom in / out", "+ −"], ["100% / fit everything", "1 2"], ["Reset view", "0"], ["Fit an area (and open a screen)", "double-click"], ["Pan · zoom", "scroll pinch"], ["Open a screen", "click"],
               ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"],
             ]}
           />
 
+{firstVisit && (
           <div className="ps ps-glass ps-map-hint absolute bottom-4 left-4 z-20 rounded-xl px-3 py-1.5 flex items-center gap-4 text-[11px]" style={{ color: "var(--ps-muted)" }}>
             <span className="flex items-center gap-1.5"><MessageSquare className="size-3" /> scroll to pan</span>
             <span>pinch to zoom</span>
             <span>click a screen to open it</span>
           </div>
+          )}
         </>
       )}
       <PanZoom ref={pz} initial={initialT.current} onCommit={setT} onLive={onLive} contentRef={(el) => { contentElRef.current = el; if (el && el !== contentEl) setContentEl(el) }}>
