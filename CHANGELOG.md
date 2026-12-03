@@ -136,6 +136,28 @@ anything, they have to do.
 
 **What you get**
 
+- **Decisions and changelog entries no longer conflict between branches.** Each
+  one is its own small file, `stavy-content/decisions/<date>-<slug>.md` and
+  `stavy-content/changelog/<date>-<slug>.md` (no numbers anywhere: the name is the
+  date and a slug of the title). Two designers who each add a decision on their own
+  branch add two files, so the merge has nothing to resolve. Home and Docs show them
+  newest first. `npm run stavy:decide -- "<title>" --why "<why>"` writes a decision
+  file for you; the agent skill uses it. **What you do:** nothing. Your existing
+  `decisions.md` and `changelog.md` are still read and shown after the new entries,
+  and are never rewritten. If you want them split into files too, on a clean git
+  tree: `npm run stavy:migrate -- --decisions --changelog` is a dry run that lists
+  the files; add `--write` to apply it (the old files stay as `*.md.migrated`,
+  which `stavy:publish` leaves out). The viewer finds the entry files through
+  `stavy-content/entries.json`, which the dev server and `vite build` / `stavy:publish`
+  produce for you; nothing to commit.
+- **Home cards and the top bars fit narrow windows.** Long decision, board and doc
+  titles wrap or end in an ellipsis (the full text is in the tooltip) instead of
+  spilling out of their card, and a long status is cut to one line. On the map, a
+  board and Docs the title pill and the toolbar share a row that wraps, so they no
+  longer cover each other at 1024, 768 or phone width; below 900px the toolbar
+  keeps its icons and drops the labels, the contents panel stays above the hint,
+  and the docs list sits above the page on a phone. Nothing to do.
+
 - **Options before building.** Ask an agent for two or three options of one
   component and it builds them in one run, as temporary states marked
   `exploration: { group, crop }` in `stavy.json`. The map shows them side by

@@ -40,8 +40,8 @@ export function HomePage() {
   return (
     <div className="ps h-screen flex flex-col" style={{ background: "var(--ps-canvas-bg)" }} data-testid="home">
       {!hidden && (
-        <div className="flex items-center justify-between gap-3 p-4 pb-0">
-          <div className="ps-glass rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
+        <div className="ps-topbar-flow">
+          <div className="ps-glass ps-bar-title rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
             <Layers className="size-4" style={{ color: "var(--ps-muted)" }} />
             <span className="font-semibold text-[13px]">Stavy</span>
             <span style={{ color: "var(--ps-faint)" }}>/</span>
@@ -49,7 +49,7 @@ export function HomePage() {
             <span style={{ color: "var(--ps-faint)" }}>/</span>
             <PageSwitcher current={{ kind: "home" }} />
           </div>
-          <div className="ps-glass rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
+          <div className="ps-glass ps-bar-tools rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
             <ThemeToggle tipBelow />
             <HelpButton tipBelow />
           </div>

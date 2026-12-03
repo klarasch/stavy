@@ -982,3 +982,34 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 /* An exploration: temporary options of one component, side by side. Dashed, so it never reads as a finished screen. */
 .ps-explo { padding: 14px 16px 16px; border-radius: 12px; border: 1.5px dashed var(--ps-note-line); background: color-mix(in srgb, var(--ps-note-bg) 35%, transparent); }
 .ps-explo .ps-card-frame { outline: 1.5px dashed var(--ps-note-line); outline-offset: 2px; }
+
+/* ---- top chrome: the title pill and the toolbar share a row that wraps; nothing is laid over anything else ---- */
+.ps-topstack { position: absolute; top: 16px; left: 16px; right: 16px; bottom: 64px; z-index: 20; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; pointer-events: none; }
+.ps-topstack > * { pointer-events: auto; }
+.ps-topbar { width: 100%; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; pointer-events: none; }
+.ps-topbar > * { pointer-events: auto; position: relative; }
+.ps-topbar-flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 16px 16px 0; }
+.ps-bar-title { min-width: 0; max-width: 100%; }
+.ps-bar-tools { margin-left: auto; max-width: 100%; }
+.ps-topnotice { margin: -2px 0 -2px 8px; }
+/* the contents panel takes what is left under the bar and scrolls inside it, so it never reaches the hint at the bottom */
+.ps-toptoc { align-self: flex-start; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.ps-toptoc .ps-toc { max-height: none; flex: 1 1 auto; min-height: 0; }
+/* Between the pill and the toolbar a row is enough down to ~900px; below it the toolbar keeps its icons and drops its labels (each has a tooltip) */
+@media (max-width: 900px) {
+  .ps-bar-tools .ps-btn:has(> svg):not(.ps-icon):not(.ps-mono):not(.ps-btn-primary) { font-size: 0; gap: 0; padding: 0 8px; }
+}
+@media (max-width: 640px) {
+  .ps-bar-title { flex-wrap: wrap; row-gap: 4px; }
+  .ps-bar-tools { flex-wrap: wrap; justify-content: flex-end; }
+  /* the keycaps are for a keyboard; the honesty label stays */
+  .ps-topnotice .ps-notice-hint, .ps-topnotice .ps-notice-long { display: none; }
+  .ps-toc { width: min(220px, calc(100vw - 32px)); }
+  .ps-map-hint { max-width: calc(100vw - 72px); flex-wrap: wrap; gap: 2px 12px; }
+  .ps-map-hint span:nth-child(n+2) { display: none; }
+  /* docs: the list of docs sits above the page instead of squeezing it */
+  .ps-docs-layout { flex-direction: column; gap: 8px; padding: 8px 12px 12px; }
+  .ps-docs-nav { width: 100%; max-height: 30vh; flex-shrink: 0; }
+  .ps-docs-page { padding: 24px 18px 40px; border-radius: 14px; }
+  .ps-docs-editor { padding: 18px; }
+}

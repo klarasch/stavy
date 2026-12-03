@@ -110,8 +110,8 @@ export function DocsView() {
     <CanvasInspectContext.Provider value={inspectCtx}>
     <div className="ps h-screen flex flex-col" style={{ background: "var(--ps-canvas-bg)" }}>
       {!hidden && (
-        <div className="flex items-center justify-between gap-3 p-4 pb-0">
-          <div className="ps-glass rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
+        <div className="ps-topbar-flow">
+          <div className="ps-glass ps-bar-title rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
             <Layers className="size-4" style={{ color: "var(--ps-muted)" }} />
             <span className="font-semibold text-[13px]">Stavy</span>
             <span style={{ color: "var(--ps-faint)" }}>/</span>
@@ -119,7 +119,7 @@ export function DocsView() {
             <span style={{ color: "var(--ps-faint)" }}>/</span>
             <PageSwitcher current={{ kind: "docs" }} />
           </div>
-          <div className="ps-glass rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
+          <div className="ps-glass ps-bar-tools rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
             {dev?.writable && current && !logKind && (
               <>
                 {editing == null ? (
@@ -165,7 +165,7 @@ export function DocsView() {
       )}
       <ShortcutsSheet items={[["Inspect embedded screens", "I"], ["Leave a comment", "M"], ["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"]]} />
 
-      <div className="flex-1 min-h-0 flex gap-4 p-4">
+      <div className="ps-docs-layout flex-1 min-h-0 flex gap-4 p-4">
         <nav className="ps-docs-nav ps-glass rounded-2xl p-1.5 shrink-0" aria-label="Docs">
           <div className="ps-toc-h">Docs</div>
           {docs.map((d) => (
