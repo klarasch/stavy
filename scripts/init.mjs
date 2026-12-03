@@ -383,6 +383,14 @@ if (!isIgnored()) {
   created.push(`.gitignore: ${snapshotsRel2}/`)
 }
 
+// validate keeps the last count of screens with no fidelity rung here (it prints that line only when the count changes).
+const cacheRel = ".stavy/cache"
+const ignoreNow = existsSync(ignoreFile) ? readFileSync(ignoreFile, "utf8") : ""
+if (!ignoreNow.split(/\r?\n/).some((l) => [cacheRel, `${cacheRel}/`, `/${cacheRel}`, `/${cacheRel}/`, ".stavy/cache/*"].includes(l.trim()))) {
+  if (!dryRun) writeFileSync(ignoreFile, `${ignoreNow}${ignoreNow && !ignoreNow.endsWith("\n") ? "\n" : ""}${cacheRel}/\n`)
+  created.push(`.gitignore: ${cacheRel}/`)
+}
+
 if (existsSync(join(target, "public/snapshots")))
   say(`\n! Snapshots are in public/snapshots, so a build copies them into dist/. Move the cache out of public/:
     vite.config:   stavy({ root: "public", snapshots: "${SNAPSHOTS}" })
