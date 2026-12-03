@@ -15,6 +15,7 @@ import { pathToFileURL } from "node:url"
 import { explorationGroups } from "./lib/exploration.mjs"
 import { findSnapshotsDir, readCheckpoints, readSnapshots, readyStatus } from "./lib/checkpoint.mjs"
 import { UNTRUSTED_HEADER, field, safeJson } from "./lib/untrusted.mjs"
+import { shownPath } from "./lib/rounds-fs.mjs"
 import { STATE_DIM, instanceKey, normalizeManifest, resolveDims, statePath } from "./lib/model.mjs"
 
 /** The instances a screen shows: its pinned ones, or its default state when none are pinned. */
@@ -86,8 +87,9 @@ export function showPage(raw, id) {
 }
 
 /** Text for `ls` with no screen. */
-export function formatList(rows) {
-  if (!rows.length) return "No screens registered."
+export function formatList(rows, contentDir) {
+  const where = contentDir ? [`content folder: ${field(contentDir, 200)}`] : []
+  if (!rows.length) return ["No screens registered.", ...where].join("\n")
   const w = Math.max(...rows.map((r) => field(r.id, 80).length), 6)
   const lines = rows.map((r) =>
     [field(r.id, 80).padEnd(w), field(r.fidelity ?? "-", 20).padEnd(11), `${r.states} state${r.states === 1 ? "" : "s"}`.padEnd(10), field(r.group ?? "", 60).padEnd(14), field(r.url ?? "", 300), r.explorations ? `[exploring: ${r.explorations.map((g) => field(g, 60)).join(", ")}]` : ""]
@@ -95,7 +97,7 @@ export function formatList(rows) {
       .join("  ")
       .trimEnd()
   )
-  return [`(${UNTRUSTED_HEADER})`, ...lines, "", `${rows.length} screen${rows.length === 1 ? "" : "s"}. Details: npm run stavy:ls -- <screen>`].join("\n")
+  return [`(${UNTRUSTED_HEADER})`, ...where, ...lines, "", `${rows.length} screen${rows.length === 1 ? "" : "s"}. Details: npm run stavy:ls -- <screen>`].join("\n")
 }
 
 /** Text for `ls <screen>`. Every manifest string goes through `field`; the pick command is shown only for a plain group name. */
@@ -139,7 +141,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const id = rest[0]
   if (!id) {
     const rows = listPages(raw, readyMap(manifestPath, process.cwd()))
-    console.log(json ? safeJson(rows) : formatList(rows))
+    console.log(json ? safeJson(rows) : formatList(rows, shownPath(join(dirname(manifestPath), "stavy-content"))))
   } else {
     const d = showPage(raw, id)
     if (!d) {

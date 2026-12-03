@@ -33,6 +33,18 @@ describe("print-time safety for review text", () => {
     expect(safeSource(undefined)).toBe("(source hidden)")
   })
 
+  it("--list names the round files the open comments live in, under the content folder as shown", () => {
+    const lines = openLines(
+      [
+        { id: "a", status: "open", page: "p", author: "A", body: "x", round: "2026-12-03-klara" },
+        { id: "b", status: "open", page: "p", author: "A", body: "y", round: "2026-12-03-klara" },
+        { id: "c", status: "open", page: "p", author: "A", body: "z", round: "../evil" },
+      ],
+      "public/stavy-content"
+    )
+    expect(lines.at(-1)).toBe("round files (read-only for you): public/stavy-content/rounds/2026-12-03-klara.json")
+  })
+
   it("summarises change.edit itself and never prints it raw", () => {
     expect(summariseEdit({ type: "class", add: ["p-4"], remove: ["p-2"] })).toBe("class: +p-4 −p-2")
     expect(summariseEdit({ type: "prop", name: "variant", to: "ghost" })).toBe("prop variant=ghost")
@@ -53,6 +65,7 @@ describe("print-time safety for review text", () => {
     expect(lines[1]).not.toContain("rm -rf")
     expect(lines[1]).not.toContain("‮")
     expect(openLines([])).toEqual([])
+    expect(lines.join("\n")).not.toContain("round files")
     expect(commentLine({ id: "i", author: "a", body: "b" }, "w")).toBe('i  w  by "a": "b"')
   })
 })

@@ -71,6 +71,14 @@ describe("stavy:ls", () => {
   })
 })
 
+describe("ls: the content folder", () => {
+  it("prints the folder once, in the header, so nobody guesses stavy-content/ at the repo root", () => {
+    const out = formatList([{ id: "a", fidelity: "static", states: 1, url: "/a" }], "public/stavy-content")
+    expect(out.match(/content folder: public\/stavy-content/g)).toHaveLength(1)
+    expect(out.split("\n")[1]).toBe("content folder: public/stavy-content")
+  })
+})
+
 describe("validate: fidelity summary", () => {
   it("counts each rung in ladder order, unset last", () => {
     expect(fidelitySummary([{ fidelity: "interactive" }, { fidelity: "static" }, {}, { fidelity: "static" }])).toBe(

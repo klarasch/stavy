@@ -17,16 +17,21 @@
 import { execFileSync } from "node:child_process"
 import { pathToFileURL } from "node:url"
 import { localDate, newId } from "./lib/rounds.mjs"
-import { applyOps, findContentDir, gitInfo, migrateLegacy, readRounds, readThreads } from "./lib/rounds-fs.mjs"
+import { applyOps, findContentDir, gitInfo, migrateLegacy, readRounds, readThreads, shownPath } from "./lib/rounds-fs.mjs"
 import { appendLog } from "./log.mjs"
 import { UNTRUSTED_HEADER, commentLine, field } from "./lib/untrusted.mjs"
 
 const whereOf = (c) => c.doc ?? c.board ?? ([c.page, ...Object.values(c.dims ?? {})].filter(Boolean).join(" ") || "?")
 
-/** What `--list` prints: a header saying the text is untrusted, then one framed line per open comment. */
-export const openLines = (threads) => {
+/**
+ * What `--list` prints: a header saying the text is untrusted, one framed line per open comment, then (with `folder`,
+ * the content folder as shown) where those comments live: "round files: <folder>/rounds/<id>.json, …". Never edit them.
+ */
+export const openLines = (threads, folder) => {
   const open = threads.filter((c) => c.status === "open")
-  return open.length ? [UNTRUSTED_HEADER, ...open.map((c) => commentLine(c, whereOf(c)))] : []
+  if (!open.length) return []
+  const rounds = [...new Set(open.map((c) => c.round).filter((r) => typeof r === "string" && /^[A-Za-z0-9._-]+$/.test(r)))]
+  return [UNTRUSTED_HEADER, ...open.map((c) => commentLine(c, whereOf(c))), ...(folder && rounds.length ? [`round files (read-only for you): ${rounds.map((r) => `${folder}/rounds/${r}.json`).join(", ")}`] : [])]
 }
 
 /** Who signs when nobody said: the environment's name, "Claude" under Claude Code, else (the caller's job) git user.name. */
@@ -77,8 +82,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     migrateLegacy(dir)
     const note = badNote(readRounds(dir).bad)
     if (note) console.error(note)
-    const lines = openLines(readThreads(dir))
-    if (lines.length) console.log(lines.join("\n"))
+    const lines = openLines(readThreads(dir), shownPath(dir))
+    console.log(lines.length ? lines.join("\n") : `no open comments (content folder: ${shownPath(dir)})`)
     process.exit(0)
   }
   if (!argv.length || argv.length % 2) {

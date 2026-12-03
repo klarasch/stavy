@@ -4,7 +4,7 @@ Load this when asked to hand over, prepare a review, or record what changed.
 While iterating, none of this is written: the one-line log (`stavy:log`) is
 enough.
 
-When asked to hand over: read the day logs under `stavy-content/log/` since
+When asked to hand over: read the day logs in the content folder's `log/` (printed by `stavy:ls`) since
 the last handover, then write the changelog and decision entries below from
 them and from the conversation. Turn each "decided: ..." and "faked: ..." log
 line into a decision entry or a note in the doc. Then load `docs.md` or
