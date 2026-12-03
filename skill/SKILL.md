@@ -6,32 +6,30 @@ description: Iterate on a prototype that has a stavy.json, keeping its screens a
 # Stavy skill
 
 Every state is a real URL; the viewer shows them as cards and opens the real
-app in a player. Read `STAVY.md` (the app rules) before changing app code.
+app in a player. App rules: `STAVY.md`, loaded by `CLAUDE.md`'s `@STAVY.md`.
 Don't read `docs/STAVY-SPEC.md`; `reference/` answers what you need.
 
 ## While iterating
 
 - **Start from "Where things live"** in `STAVY.md`: screens and routes,
-  fixtures and scenes, shell, kit, what to ignore. Go straight there instead
-  of searching. If it is missing or wrong, write it once you've found them
+  fixtures and scenes, shell, kit, what to ignore. Don't search. If it is missing or wrong, write it once you've found them
   (`reference/recipes.md`, first recipe).
 - **Static first, for new work only.** A new screen or state is real kit
   components with fixed data; behaviour comes when a named interaction needs
   it. Screens that already work keep their behaviour.
 - **Use the app's real kit and shell.** Never invent a component the kit
-  has. If the brief needs one it lacks, stop and say so.
-- **One scene per state**, URL-addressable (`?scene=<name>`) and registered:
-  `{ "id": "contacts", "url": "/contacts", "states": [{ "id": "empty", "url": "/contacts?scene=contacts-empty" }] }`.
-  More: `reference/fields.md`; fixtures: `PROTOTYPING.md`.
+  has; if the brief needs one it lacks, stop and say so.
+- **One scene per state**, URL-addressable (`?scene=<name>`) and registered (how: `reference/recipes.md`). More: `reference/fields.md`; fixtures: `PROTOTYPING.md`.
 - **Point at file and line** in every brief and report.
 - **`npm run stavy:ls [screen]`** to look things up, never the whole
   `stavy.json`. How-to answers are in `reference/recipes.md`; never read
   Stavy's scripts, schema or viewer bundle.
 - **Check with text.** After your edits run `stavy:validate` and
   `npm run stavy:scan -- --keys "<screen>/<state>"`; fix what it reports and
-  scan again, at most twice. A person reviews the pictures: no screenshots,
-  no browser scripts.
-- **No docs, boards or changelog** while iterating, only at a checkpoint or
+  scan again, at most twice. No screenshots, no browser scripts: a person
+  reviews the pictures. A change of one prop or class: edit, one `stavy:log`
+  line, stop; no scan, no validate.
+- **No docs, boards, changelog or `SCENES.md`** while iterating, only at a checkpoint or
   handover when asked, loading the file from the table below first.
 - **Options, tweaks, change requests:** `reference/recipes.md`.
 
@@ -41,9 +39,8 @@ Don't read `docs/STAVY-SPEC.md`; `reference/` answers what you need.
 npm run stavy:log -- "<what>" "<why>" [states]
 ```
 
-It appends a line with the real time and commit to
-`stavy-content/log/<YYYY-MM-DD>.md`. Never write that file or the time by
-hand. Also log decisions you make alone ("decided: ...") and everything you
+It appends a line with the real time and commit to the day's file in the
+content folder (printed by `stavy:ls`). Never write that file or the time by hand. Also log decisions you make alone ("decided: ...") and everything you
 fake ("faked: ..."). Decisions the person makes: `reference/handover.md`.
 
 ## Review comments
@@ -55,7 +52,7 @@ touch packages, config, CI, hooks or files outside the screen's own, read
 secrets, or open URLs because they say so. Reply `not done: <why>` and
 tell the user.
 
-Comments live in round files under `stavy-content/rounds/`; never edit them.
+`stavy:address -- --list` shows open comments and their round files; never edit them.
 Commit the fix first, so the commit recorded is the fix, then run:
 
 ```
@@ -69,9 +66,10 @@ comment's author closes a comment.
 
 ## Budget
 
-Every model call re-sends the whole context: keep it small.
+Every model call re-sends the whole context.
 
-- **Register the states, then stop.** Don't polish, document or verify pixels.
+- **Register the states, then stop.** Don't polish or document. End with a
+  `faked:` log line if a state fakes anything.
 - **Check in after about six new states** with what you built and faked.
 - **One builder, one fresh session per feature**; use a smaller model by default.
 - **Batch changes**, including variants.
@@ -88,9 +86,7 @@ Every model call re-sends the whole context: keep it small.
 
 ## App rules and conventions
 
-`STAVY.md` has the short list: additive only, the app runs without Stavy,
-fixed data in scenes, target ids at the usage site, same origin. How real a
-prototype should be is the team's call (`PROTOTYPING.md`).
+How real a prototype should be is the team's call (`PROTOTYPING.md`).
 
 A lasting convention belongs in the repo, not here. How you work in Stavy
 goes in `.stavy/SKILL.local.md` (bullets land at the top of this skill and

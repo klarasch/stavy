@@ -5,7 +5,7 @@
 // with --coverage prints a summary of pinned instances against the variant space. Whether targets *exist* is the scan's job (scripts/scan.mjs) —
 // the viewer never reads the prototype's source.
 //
-//   node scripts/validate.mjs [stavy.json] [--coverage] [--snapshots <dir>] [--require-schema] [--strict]
+//   node scripts/validate.mjs [stavy.json] [--fidelity] [--coverage] [--snapshots <dir>] [--require-schema] [--strict]
 //   node scripts/validate.mjs --tweak-check [--url http://localhost:5173]
 //     asks the running dev server whether the tweak panel can read where elements were written in this
 //     build (Vite / plugin-react version, how many modules it read); exit 1 when it cannot or did not check
@@ -17,7 +17,7 @@
 // needs ajv + ajv-formats — when either is missing it is skipped with a loud warning instead of
 // silently passing; --require-schema (use this in CI) turns that into an error.
 import { createHash } from "node:crypto"
-import { readFileSync, existsSync, statSync } from "node:fs"
+import { readFileSync, existsSync, statSync, mkdirSync, writeFileSync } from "node:fs"
 import { resolve, dirname, relative } from "node:path"
 import { pathToFileURL } from "node:url"
 import { CONTENT_DIR, STATE_DIM, instanceKey, normalizeManifest, resolveDims } from "./lib/model.mjs"
@@ -509,6 +509,33 @@ export async function tweakCheck(url, fetchImpl = fetch) {
   return { ok: true, lines: [`tweak: ok, element positions read from ${Number(t.readable)} of ${Number(t.modules)} compiled modules (${tools}). Apply can write.`] }
 }
 
+/** The count of screens with no fidelity rung, as `fidelitySummary` counts them. */
+export const notSetCount = (pages = []) => pages.filter((p) => !["static", "navigable", "interactive"].includes(p.fidelity)).length
+
+/**
+ * The fidelity line is information a person acts on, not one an agent can: shown when asked for (--fidelity),
+ * on the first run, or when the number of screens with no rung changed since the last run.
+ */
+export const showFidelity = ({ asked, previous, notSet }) => !!asked || previous == null || previous !== notSet
+
+const CACHE = ".stavy/cache/validate.json" // gitignored (init adds it); holds the last count of "not set"
+const readPrevious = (file) => {
+  try {
+    const n = JSON.parse(readFileSync(file, "utf8")).notSet
+    return Number.isInteger(n) ? n : null
+  } catch {
+    return null
+  }
+}
+const writeCurrent = (file, notSet) => {
+  try {
+    mkdirSync(resolve(file, ".."), { recursive: true })
+    writeFileSync(file, JSON.stringify({ notSet }) + "\n")
+  } catch {
+    /* a read-only checkout: the line is then shown every time */
+  }
+}
+
 async function main() {
   const argv = process.argv.slice(2)
   if (argv.includes("--tweak-check")) {
@@ -518,9 +545,11 @@ async function main() {
     process.exit(r.ok ? 0 : 1)
   }
   const flags = { coverage: false, snapshots: null, requireSchema: false, strict: false }
+  let fidelity = false
   const positional = []
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--coverage") flags.coverage = true
+    else if (argv[i] === "--fidelity") fidelity = true
     else if (argv[i] === "--require-schema") flags.requireSchema = true
     else if (argv[i] === "--strict") flags.strict = true
     else if (argv[i] === "--snapshots") flags.snapshots = resolve(argv[++i])
@@ -539,7 +568,10 @@ async function main() {
   if (warnings.length || errors.length) console.log(UNTRUSTED_HEADER)
   for (const w of warnings) console.log(`  warn  ${field(w, 500)}`)
   for (const e of errors) console.log(`  ERROR ${field(e, 500)}`)
-  console.log(`\n${fidelitySummary(m.pages)}`)
+  const cacheFile = resolve(CACHE)
+  const notSet = notSetCount(m.pages)
+  if (showFidelity({ asked: fidelity, previous: readPrevious(cacheFile), notSet })) console.log(`\n${fidelitySummary(m.pages)}`)
+  writeCurrent(cacheFile, notSet)
   console.log(
     `stavy: ${m.pages.length} pages · ${m.scenarios.length} scenarios · ${(m.notes ?? []).length} notes — ${errors.length} error(s), ${warnings.length} warning(s)${schemaChecked ? "" : " · SCHEMA NOT CHECKED"}`
   )

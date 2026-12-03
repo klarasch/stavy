@@ -2,6 +2,7 @@
 //
 //   setAt(text, ["pages", 3, "label"], "Inbox")  → text with only that value's bytes changed
 //   removeAt(text, ["pages", 3, "note"])          → text without that member
+//   appendAt(text, ["pages", 3, "states"], {...}) → text with one more array item, in the array's own style
 //
 // A path is object keys and array indexes. Setting a key that doesn't exist
 // inserts it as the object's last member, in the object's own style: inline
@@ -177,6 +178,24 @@ export function setAt(text, path, value) {
   const sameLine = lineStart(text, last.keyStart) === lineStart(text, parent.members[0].keyStart) && parent.members.length > 1
   const sep = sameLine ? ", " : `,\n${indent}`
   return text.slice(0, last.value.end) + `${sep}${k}: ${render(value, true, indent, unit)}` + text.slice(last.value.end)
+}
+
+/** Add `value` as the last item of the array at `path`, written like the array's other items (inline, or one per line). */
+export function appendAt(text, path, value) {
+  const arr = child(locate(text, path), path.at(-1))
+  if (!arr || arr.type !== "array") throw new Error(`not an array at ${path.join(".")}`)
+  const unit = unitOf(text, arr)
+  if (arr.items.length === 0) {
+    if (oneLine(text, arr)) return text.slice(0, arr.start) + `[${inline(value)}]` + text.slice(arr.end)
+    const outer = indentAt(text, arr.start)
+    return text.slice(0, arr.start) + `[\n${outer}${unit}${render(value, true, outer + unit, unit)}\n${outer}]` + text.slice(arr.end)
+  }
+  const last = arr.items.at(-1)
+  if (oneLine(text, arr)) return text.slice(0, last.end) + `, ${inline(value)}` + text.slice(last.end)
+  const indent = indentAt(text, last.start)
+  const sameLine = arr.items.length > 1 && lineStart(text, last.start) === lineStart(text, arr.items[0].start)
+  const sep = sameLine ? ", " : `,\n${indent}`
+  return text.slice(0, last.end) + `${sep}${render(value, !oneLine(text, last), indent, unit)}` + text.slice(last.end)
 }
 
 /** Remove the member (or array item) at `path`, with its comma and its line when it had one. */

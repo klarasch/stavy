@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest"
-import { readFileSync } from "node:fs"
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
+import { spawnSync } from "node:child_process"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 // @ts-expect-error plain ES modules shipped to adopters as-is
 import { formatList, formatPage, listPages, showPage } from "../../scripts/ls.mjs"
 // @ts-expect-error plain ES modules shipped to adopters as-is
-import { fidelitySummary } from "../../scripts/validate.mjs"
+import { fidelitySummary, notSetCount, showFidelity } from "../../scripts/validate.mjs"
 
 const NAMED = {
   product: { name: "T" },
@@ -68,6 +70,34 @@ describe("stavy:ls", () => {
     expect(showPage(m, "nope")).toBeNull()
     listPages(m)
     expect(m).toEqual(NAMED)
+  })
+})
+
+describe("ls: the content folder", () => {
+  it("prints the folder once, in the header, so nobody guesses stavy-content/ at the repo root", () => {
+    const out = formatList([{ id: "a", fidelity: "static", states: 1, url: "/a" }], "public/stavy-content")
+    expect(out.match(/content folder: public\/stavy-content/g)).toHaveLength(1)
+    expect(out.split("\n")[1]).toBe("content folder: public/stavy-content")
+  })
+})
+
+describe("validate: when the fidelity line is printed", () => {
+  it("counts screens with no rung (or an unknown one)", () => {
+    expect(notSetCount([{ fidelity: "static" }, {}, { fidelity: "weird" }])).toBe(2)
+  })
+  it("only when asked, on the first run, or when the count of 'not set' changed", () => {
+    expect(showFidelity({ asked: false, previous: 1, notSet: 1 })).toBe(false)
+    expect(showFidelity({ asked: false, previous: 1, notSet: 2 })).toBe(true)
+    expect(showFidelity({ asked: false, previous: null, notSet: 1 })).toBe(true)
+    expect(showFidelity({ asked: true, previous: 1, notSet: 1 })).toBe(true)
+  })
+  it("the CLI prints it the first time and not the second, and with --fidelity always", () => {
+    const d = mkdtempSync(join(tmpdir(), "stavy-fid-"))
+    writeFileSync(join(d, "stavy.json"), JSON.stringify({ version: "0.1", product: { name: "T" }, pages: [{ id: "a", url: "/a" }], scenarios: [] }))
+    const run = (...a: string[]) => spawnSync(process.execPath, [join(__dirname, "../../scripts/validate.mjs"), join(d, "stavy.json"), ...a], { cwd: d, encoding: "utf8" }).stdout
+    expect(run()).toContain("fidelity: 1 not set")
+    expect(run()).not.toContain("fidelity:")
+    expect(run("--fidelity")).toContain("fidelity: 1 not set")
   })
 })
 

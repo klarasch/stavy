@@ -171,6 +171,7 @@ export function copiedFiles() {
     "scripts/stavy/lib/tweak-fs.mjs": "scripts/lib/tweak-fs.mjs",
     "scripts/stavy/lib/source-map.mjs": "scripts/lib/source-map.mjs",
     "scripts/stavy/lib/guard.mjs": "scripts/lib/guard.mjs", // the dev plugin's request guard
+    "scripts/stavy/lib/dev-server.mjs": "scripts/lib/dev-server.mjs", // the dev plugin reports the project id; scan checks it
     "scripts/stavy/lib/content-fs.mjs": "scripts/lib/content-fs.mjs", // the dev plugin's content writer
     "scripts/stavy/lib/entries.mjs": "scripts/lib/entries.mjs", // decide, migrate, publish and the dev plugin import these two
     "scripts/stavy/lib/entries-fs.mjs": "scripts/lib/entries-fs.mjs",
@@ -181,6 +182,7 @@ export function copiedFiles() {
     "scripts/stavy/address.mjs": "scripts/address.mjs",
     "scripts/stavy/ls.mjs": "scripts/ls.mjs",
     "scripts/stavy/pick.mjs": "scripts/pick.mjs",
+    "scripts/stavy/state.mjs": "scripts/state.mjs",
     "scripts/stavy/lib/exploration.mjs": "scripts/lib/exploration.mjs", // pick, ls and validate import it
     "scripts/stavy/lib/jsonEdit.mjs": "scripts/lib/jsonEdit.mjs",
     "scripts/stavy/checkpoint.mjs": "scripts/checkpoint.mjs",

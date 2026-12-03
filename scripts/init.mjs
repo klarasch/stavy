@@ -312,7 +312,7 @@ const basePath = detectedBase?.base
 const SNAPSHOTS = ".stavy/snapshots" // a cache outside public/, so a build never copies it into dist/
 const want = {
   "stavy:validate": "node scripts/stavy/validate.mjs public/stavy.json --coverage",
-  "stavy:scan": `node scripts/stavy/scan.mjs public/stavy.json --url http://localhost:5173${basePath ? ` --app ${basePath}` : ""} --out ${SNAPSHOTS}`,
+  "stavy:scan": `node scripts/stavy/scan.mjs public/stavy.json${basePath ? ` --app ${basePath}` : ""} --out ${SNAPSHOTS}`,
   "stavy:migrate": "node scripts/stavy/migrate.mjs public/stavy.json",
   "stavy:format": "node scripts/stavy/format.mjs public/stavy.json",
   "stavy:publish": "node scripts/stavy/publish.mjs",
@@ -322,6 +322,7 @@ const want = {
   "stavy:address": "node scripts/stavy/address.mjs",
   "stavy:ls": "node scripts/stavy/ls.mjs --manifest public/stavy.json",
   "stavy:pick": "node scripts/stavy/pick.mjs --manifest public/stavy.json",
+  "stavy:state": "node scripts/stavy/state.mjs --manifest public/stavy.json",
   "stavy:checkpoint": "node scripts/stavy/checkpoint.mjs",
   "stavy:doctor": "node scripts/stavy/doctor.mjs --manifest public/stavy.json",
   "stavy:tests": "node scripts/stavy/gen-tests.mjs public/stavy.json --out tests/stavy",
@@ -384,6 +385,14 @@ if (!isIgnored()) {
   created.push(`.gitignore: ${snapshotsRel2}/`)
 }
 
+// validate keeps the last count of screens with no fidelity rung here (it prints that line only when the count changes).
+const cacheRel = ".stavy/cache"
+const ignoreNow = existsSync(ignoreFile) ? readFileSync(ignoreFile, "utf8") : ""
+if (!ignoreNow.split(/\r?\n/).some((l) => [cacheRel, `${cacheRel}/`, `/${cacheRel}`, `/${cacheRel}/`, ".stavy/cache/*"].includes(l.trim()))) {
+  if (!dryRun) writeFileSync(ignoreFile, `${ignoreNow}${ignoreNow && !ignoreNow.endsWith("\n") ? "\n" : ""}${cacheRel}/\n`)
+  created.push(`.gitignore: ${cacheRel}/`)
+}
+
 if (existsSync(join(target, "public/snapshots")))
   say(`\n! Snapshots are in public/snapshots, so a build copies them into dist/. Move the cache out of public/:
     vite.config:   stavy({ root: "public", snapshots: "${SNAPSHOTS}" })
@@ -441,10 +450,11 @@ Done (Stavy ${short}). Nothing under src/ was touched. Next:
      ("Event search"), not the repo. Home and every page header show it.${opt("--name") ? ` (Set to "${opt("--name")}".)` : ""}
      Register screens in public/stavy.json: one entry per screen, its states as named URLs
      ("states": [{ "id": "empty", "url": "/contacts?scene=empty" }]). Dimensions are optional.
-  5. npm run stavy:scan     → captures new or missing states only (a cache; never committed). Set its --url
-     to your dev server's port in package.json if it isn't 5173.
+  5. npm run stavy:scan     → captures new or missing states only (a cache; never committed). It finds this
+     project's own dev server (vite config port, then common ports) and refuses another project's;
+     pass --url or set STAVY_URL to name it.
      npm run stavy:validate → manifest, boards and references; only a state that won't load is an error
-  6. Add "@STAVY.md" to your CLAUDE.md so agents follow the rules and use the skill to compose boards and docs.
+  6. Add "@STAVY.md" to your CLAUDE.md: that import is what loads the rules (the skill does not read them again).
      Then list where screens, fixtures and the kit live in ${RULES_LOCAL} under "## Where things live" (see the skill's recipes).
   7. Commit, ${LOCK} included. To update later: pull Stavy, then npm run stavy:update.
 Docs: docs/STAVY-SPEC.md · docs/STAVY-UPDATING.md · skill: .claude/skills/${p.skill}/SKILL.md`)

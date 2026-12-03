@@ -14,3 +14,6 @@ dist-viewer/
 dist-viewer.commit
 release/
 .claude/worktrees/
+
+# Stavy script cache (validate's last fidelity count)
+.stavy/cache/

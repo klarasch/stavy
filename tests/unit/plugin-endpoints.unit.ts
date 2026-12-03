@@ -87,6 +87,12 @@ it("N3: a link inside stavy-content that points at rounds/ is refused too", asyn
 describe("N5: every write needs the per-start token, which only the viewer's own page is given", () => {
   const same = () => ({ "sec-fetch-site": "same-origin", origin: `http://localhost:${h.port}` })
   const health = async (headers: Record<string, string>) => JSON.parse((await h.send("GET", "/__stavy/health", { headers })).text)
+  it("health says which project it belongs to (a hash of the root, never the path), so a scan can tell servers apart", async () => {
+    const b = await health({})
+    expect(b.project).toMatch(/^[0-9a-f]{16}$/)
+    expect(JSON.stringify(b)).not.toContain(h.dir)
+  })
+
   it("health gives the token to a same-origin request only", async () => {
     const t = (await health({ "sec-fetch-site": "same-origin" })).token
     expect(t).toMatch(/^[0-9a-f]{32}$/)

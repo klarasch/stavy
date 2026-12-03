@@ -2,7 +2,7 @@
 // plugin, stavy:address and migrate. Every write here is: read the rounds as
 // they are now, apply operations, write only the round files that changed.
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs"
-import { join, resolve, sep } from "node:path"
+import { join, relative, resolve, sep } from "node:path"
 import { execFileSync } from "node:child_process"
 import { ROUNDS_DIR, ROUNDS_INDEX, LEGACY_FILE, LIMITS, applyOp, asRound, cleanText, legacyToRounds, localDate, mergeRounds, reservedRoundId, serializeRound } from "./rounds.mjs"
 
@@ -146,6 +146,9 @@ export function gitInfo(cwd = process.cwd()) {
   const branch = git("rev-parse", "--abbrev-ref", "HEAD")
   return { ...(commit ? { commit } : {}), ...(branch && branch !== "HEAD" ? { branch } : {}) }
 }
+
+/** A path as scripts show it to an agent: relative to the folder it runs in ("public/stavy-content"), never a guess at the literal. */
+export const shownPath = (p, cwd = process.cwd()) => relative(cwd, p).split(sep).join("/") || "."
 
 /** Where stavy-content/ is, from the folder a script runs in. */
 export function findContentDir(cwd = process.cwd()) {

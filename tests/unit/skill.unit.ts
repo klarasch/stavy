@@ -14,6 +14,12 @@ describe("the skill", () => {
     expect(skill.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(760)
   })
 
+  it("does not tell the agent to read STAVY.md again: CLAUDE.md's @STAVY.md import loads it", () => {
+    expect(skill).not.toMatch(/\bRead `STAVY\.md`/i)
+    expect(skill).toContain("@STAVY.md")
+    expect(readFileSync(join(root, "scripts/init.mjs"), "utf8")).toContain('that import is what loads the rules')
+  })
+
   it("every file in its 'Load when asked for' table exists", () => {
     const table = skill.split("## Load when asked for")[1].split("\n## ")[0]
     const files = [...table.matchAll(/`(reference\/[^`]+)`/g)].map((m) => m[1])
