@@ -97,8 +97,14 @@ export function HomePage() {
                   <Link key={d.id} to={docHref(d.id)} className="ps-home-card ps-home-doc">
                     <FileText className="ps-home-doc-icon" />
                     <div>
-                      <div className="ps-home-card-title">{d.title}</div>
-                      {d.description && <div className="ps-sub">{d.description}</div>}
+                      <div className="ps-home-card-title ps-clamp ps-clamp-2" title={d.title}>
+                        {d.title}
+                      </div>
+                      {d.description && (
+                        <div className="ps-sub ps-clamp ps-clamp-3" title={d.description}>
+                          {d.description}
+                        </div>
+                      )}
                     </div>
                   </Link>
                 ))}
@@ -128,8 +134,14 @@ export function HomePage() {
                 {decided.map((d, i) => (
                   <article key={i} className="ps-home-decision">
                     <div className="ps-home-decision-h">
-                      <span className="ps-home-decision-t">{d.title}</span>
-                      {d.status && <span className={cn("ps-chip ps-chip-sm", `ps-status-${d.status.toLowerCase().split(/\W/)[0]}`)}>{d.status}</span>}
+                      <span className="ps-home-decision-t ps-clamp ps-clamp-3" title={d.title}>
+                        {d.title}
+                      </span>
+                      {d.status && (
+                        <span className={cn("ps-chip ps-chip-sm", `ps-status-${d.status.toLowerCase().split(/\W/)[0]}`)} title={d.status}>
+                          {d.status}
+                        </span>
+                      )}
                     </div>
                     {(d.date || d.supersededBy) && (
                       <div className="ps-sub">
@@ -137,9 +149,13 @@ export function HomePage() {
                         {d.supersededBy ? `${d.date ? " · " : ""}replaced by ${d.supersededBy}` : ""}
                       </div>
                     )}
-                    {d.why && <p>{d.why}</p>}
+                    {d.why && (
+                      <p className="ps-clamp ps-clamp-6" title={d.why}>
+                        {d.why}
+                      </p>
+                    )}
                     {d.alternatives && (
-                      <p className="ps-sub">
+                      <p className="ps-sub ps-clamp ps-clamp-3" title={d.alternatives}>
                         <span className="ps-home-k">Instead of</span> {d.alternatives}
                       </p>
                     )}
@@ -187,7 +203,7 @@ function useCommits(): RepoCommit[] | null {
 function ChangeEntry({ section }: { section: Section }) {
   return (
     <article className="ps-home-change">
-      <h3>{section.title}</h3>
+      <h3 title={section.title}>{section.title}</h3>
       <Markdown md={section.body} className="ps-home-md" embedWidth={240} />
     </article>
   )
@@ -223,10 +239,16 @@ function BoardCardLink({ id, title, description }: { id: string; title: string; 
       </div>
       <div className="ps-home-card-body">
         <div className="ps-home-card-h">
-          <span className="ps-home-card-title">{board?.title ?? title}</span>
+          <span className="ps-home-card-title ps-clamp ps-clamp-2" title={board?.title ?? title}>
+            {board?.title ?? title}
+          </span>
           {status && <StatusControl status={status} ready={board?.ready} />}
         </div>
-        {(board?.description ?? description) && <div className="ps-sub">{board?.description ?? description}</div>}
+        {(board?.description ?? description) && (
+          <div className="ps-sub ps-clamp ps-clamp-3" title={board?.description ?? description}>
+            {board?.description ?? description}
+          </div>
+        )}
       </div>
     </Link>
   )

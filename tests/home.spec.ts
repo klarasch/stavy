@@ -68,3 +68,58 @@ test("a doc that doesn't exist says so instead of rendering the app's index.html
   await expect(page.locator(".ps-docs-page")).toContainText("No doc")
   await expect(page.locator(".ps-docs-md")).toHaveCount(0)
 })
+
+// One file per decision (decisions/<date>-<slug>.md), listed by stavy-content/entries.json: Home and Docs
+// show them first, newest date first, and still show the old decisions.md after them.
+const LONG = "An extremely long decision title that keeps going to test wrapping in the cards " + "withoutspaces".repeat(12)
+async function withEntries(page: import("@playwright/test").Page) {
+  await page.route("**/stavy-content/entries.json", (r) => r.fulfill({ json: { decisions: ["2026-11-02-long.md", "2026-11-01-older.md"], changelog: [] } }))
+  await page.route("**/stavy-content/decisions/2026-11-02-long.md", (r) =>
+    r.fulfill({ contentType: "text/markdown", body: `# ${LONG}\n\n**Why:** ${"averyverylongunbrokenword".repeat(10)} and then some words.\n**Alternatives:** ${"x".repeat(300)}\n**Status:** open: waiting on the review of a very long status sentence that must not widen the card\n` })
+  )
+  await page.route("**/stavy-content/decisions/2026-11-01-older.md", (r) => r.fulfill({ contentType: "text/markdown", body: "# Older one\n\n**Why:** w\n**Status:** decided\n" }))
+}
+
+test("Home shows decision files first, newest first, then the old decisions.md", async ({ page }) => {
+  await withEntries(page)
+  await page.goto("/stavy/?view=home")
+  const cards = page.getByTestId("home-decisions").locator("article")
+  await expect(cards).toHaveCount(4)
+  await expect(cards.nth(0)).toContainText("An extremely long decision title")
+  await expect(cards.nth(1)).toContainText("Older one")
+  await expect(cards.nth(2)).toContainText("Rejecting an expense") // the legacy file, after
+  await expect(cards.nth(0).locator(".ps-home-decision-t")).toHaveAttribute("title", LONG)
+})
+
+for (const width of [1920, 1280, 1024, 768, 390]) {
+  test(`decision cards wrap or truncate, never overflow, at ${width}px`, async ({ page }) => {
+    await withEntries(page)
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto("/stavy/?view=home")
+    await expect(page.getByTestId("home-decisions").locator("article")).toHaveCount(4)
+    const wide = await page.evaluate(() => {
+      const bad: string[] = []
+      for (const card of document.querySelectorAll(".ps-home-decision, .ps-home-card, .ps-home-change")) {
+        const box = card.getBoundingClientRect()
+        for (const el of card.querySelectorAll("*")) {
+          const r = el.getBoundingClientRect()
+          if (r.width && (r.right > box.right + 1 || r.left < box.left - 1)) bad.push(`${el.className}`)
+        }
+      }
+      const home = document.querySelector(".ps-home")!
+      if (home.scrollWidth > home.clientWidth) bad.push("page")
+      return bad
+    })
+    expect(wide).toEqual([])
+  })
+}
+
+test("the decisions doc composes the files and the old file, read-only", async ({ page }) => {
+  await withEntries(page)
+  await page.goto("/stavy/?doc=decisions")
+  const h2 = page.locator(".ps-docs-md h2")
+  await expect(h2.first()).toContainText("An extremely long decision title")
+  await expect(h2.nth(1)).toContainText("Older one")
+  await expect(page.locator(".ps-docs-md")).toContainText("Rejecting an expense")
+  await expect(page.getByRole("button", { name: /Edit/ })).toHaveCount(0)
+})
