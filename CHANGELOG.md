@@ -136,6 +136,32 @@ anything, they have to do.
 
 **What you get**
 
+- **Cheaper agent runs.** The skill is a little shorter and no longer tells the
+  agent to read `STAVY.md` a second time: your `CLAUDE.md`'s `@STAVY.md` import
+  is what loads the rules, so keep that line (init step 6 says so). The skill
+  also says that a one-prop or one-class change needs no scan or validate, that
+  a build ends with a `faked:` log line, and that `SCENES.md` is not edited
+  unless the brief asks.
+- **No more guessing where `stavy-content/` is.** `npm run stavy:ls` prints
+  `content folder: <path>` (for example `public/stavy-content`), and
+  `npm run stavy:address -- --list` prints the open comments with their round
+  files. The skill points at those instead of a literal path.
+- **`stavy:scan` scans your own dev server, or says why not.** It reads
+  `server.port` from your vite config (or `--url` / `STAVY_URL`), otherwise
+  probes common ports, and only accepts a server whose `/__stavy/health`
+  reports this project (a hash of its root, not the path). It prints the URL it
+  scanned and refuses a server that belongs to another project. New installs no
+  longer get a port written into the `stavy:scan` script; an existing script
+  with `--url http://localhost:5173` is kept and is now checked the same way.
+  Restart your dev server after updating so health reports the project.
+- **`stavy:validate` prints the `fidelity:` line only when it can matter**:
+  with `--fidelity`, on the first run, or when the number of screens with no
+  fidelity set changed. The last count is kept in `.stavy/cache/validate.json`
+  (init adds `.stavy/cache/` to `.gitignore`).
+- **`npm run stavy:state -- <screen> <state-id> --url "<url>" [--label] [--note] [--dry-run]`**
+  registers a state in `stavy.json` with the format-preserving editor. It
+  refuses an id the screen already has and warns about `state-3` / `v2` style
+  ids. Run `npm run stavy:update` to get the new script and its `package.json` entry.
 - **Decisions and changelog entries no longer conflict between branches.** Each
   one is its own small file, `stavy-content/decisions/<date>-<slug>.md` and
   `stavy-content/changelog/<date>-<slug>.md` (no numbers anywhere: the name is the
