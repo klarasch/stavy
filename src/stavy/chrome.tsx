@@ -338,8 +338,9 @@ export function MockNotice({ className, hint = true }: { className?: string; hin
     <div className={cn("ps flex items-center gap-3 select-none", className)} style={{ color: "var(--ps-muted)", fontSize: 11 }}>
       <span className="flex items-center gap-1.5">
         <span className="inline-block size-1.5 rounded-full" style={{ background: "var(--ps-pin)" }} />
-        <span>
-          Mock only<span className="ps-notice-long"> — not a real product</span>
+        <span className="ps-notice-t">
+          <span>Mock only</span>
+          <span className="ps-notice-long"> — not a real product</span>
         </span>
       </span>
       {hint && <span className="ps-notice-hint flex items-center gap-1.5">

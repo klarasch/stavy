@@ -304,7 +304,12 @@ export function PageView() {
     ro.observe(dockEl)
     return () => ro.disconnect()
   }, [dockEl])
-  const folded = useFold(dockRow, (row) => row.scrollWidth > row.clientWidth + 1, `${sp.get("tb")}|${!!drift}|${!!scenario}|${pageId}`)
+  // Two steps when the dock runs out of room: first it goes compact (the pill drops the screen's area, the
+  // state capsule drops the id and keeps its copy button), then, if that is still too wide, it folds.
+  const overflowing = (row: HTMLElement) => row.scrollWidth > row.clientWidth + 1
+  const foldKey = `${sp.get("tb")}|${!!drift}|${!!scenario}|${pageId}`
+  const compact = useFold(dockRow, overflowing, foldKey)
+  const folded = useFold(dockRow, (row) => compact && overflowing(row), `${compact}|${foldKey}`)
 
   if (!page) {
     return (
@@ -588,7 +593,7 @@ export function PageView() {
                     <GripVertical className="size-3.5" />
                   </span>
                 ),
-                <NavPill key="nav" current={{ kind: "page", id: page.id }} origin={origin} side={barSide === "top" ? "down" : "up"} />,
+                <NavPill key="nav" current={{ kind: "page", id: page.id }} origin={origin} side={barSide === "top" ? "down" : "up"} compact={compact} />,
                 drift && (
                   <Chip key="drift" sm className="ps-chip-warn ps-drift" title={`The prototype navigated to ${drift}, which is not a registered state. Reset to return to this page's state.`}>
                     off the map
@@ -647,10 +652,10 @@ export function PageView() {
                               options={values.map((v) => ({ value: v, label: vLabel(dimId, v) }))}
                               onChange={(v) => setParam(`d_${dimId}`, v)}
                             />,
-                            true
+                            !compact
                           )
                         )
-                      : [<span key="ref" className="ps-stategroup">{stateRef(true)}</span>]
+                      : [<span key="ref" className="ps-stategroup">{stateRef(!compact)}</span>]
                     : [
                         withRef(
                           null,
@@ -664,7 +669,7 @@ export function PageView() {
                               </span>
                             )}
                           </PsButton>,
-                          true
+                          !compact
                         ),
                       ]),
                 <PsDivider key="d1" />,

@@ -165,8 +165,11 @@ export function NavPill({
   origin,
   side = "down",
   className,
+  compact,
 }: {
   current: NavCurrent
+  /** Player only: a tight dock drops the screen's area from the label */
+  compact?: boolean
   /** Player only: where Back goes */
   origin?: { label: string; href: string }
   side?: "down" | "up"
@@ -206,7 +209,7 @@ export function NavPill({
           <ArrowLeft />
         </PsButton>
       )}
-      <Switcher current={current} side={side} install={current.kind === "page" ? (manifest.pages.find((p) => p.id === current.id)?.group ?? install) : install} view={view} />
+      <Switcher current={current} side={side} install={current.kind === "page" ? (compact ? null : (manifest.pages.find((p) => p.id === current.id)?.group ?? install)) : install} view={view} />
     </div>
   )
 }
@@ -476,9 +479,11 @@ function Switcher({
           }
         }}
       >
-        {install && <span className="ps-nav-install">{install}</span>}
-        {view.kind && <span className="ps-nav-kind">{view.kind}</span>}
-        <span className="ps-nav-view">{view.name}</span>
+        <span className="ps-nav-where">
+          {install && <span className="ps-nav-install">{install}</span>}
+          {view.kind && <span className="ps-nav-kind">{view.kind}</span>}
+          <span className="ps-nav-view">{view.name}</span>
+        </span>
         <ChevronDown className="ps-select-chevron" />
       </button>
       {open && (

@@ -642,9 +642,12 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 .ps-dock[data-anchor^="bar-"] .ps-notice-hint { display: none; }
 @media (max-width: 1280px) { .ps-dock[data-anchor^="bar-"] .ps-notice-hint { display: none; } }
 @media (max-width: 1100px) { .ps-dock[data-anchor^="bar-"] .ps-notice-long { display: none; } }
+/* the notice's second half drops out whole when the bar is tight (wraps onto a clipped line), never cut mid-word */
+.ps-notice-t { display: inline-flex; flex-wrap: wrap; align-content: flex-start; height: 1.3em; line-height: 1.3em; overflow: hidden; }
+.ps-notice-t > span { white-space: pre; }
 /* Never clipped: folded, the row keeps nav, state, comment, ⋯ (nav.tsx useFold); the notice takes a line of its own if it has to */
 .ps-dock[data-anchor^="bar-"] > .ps-dock-pill > .ps-dock-row { flex: 1 1 auto; }
-.ps-dock[data-anchor^="bar-"] > .ps-dock-pill > .ps-dock-notice { flex: 0 100 auto; min-width: 78px; justify-content: flex-end; }
+.ps-dock[data-anchor^="bar-"] > .ps-dock-pill > .ps-dock-notice { flex: 0 100 auto; min-width: min-content; justify-content: flex-end; }
 .ps-dock-pill[data-folded="true"] .ps-dock-row { flex-wrap: wrap; row-gap: 2px; }
 .ps-dock[data-anchor^="bar-"]:has(.ps-dock-pill[data-folded="true"]) { padding-top: 4px; padding-bottom: 4px; }
 .ps-dock-row .ps-nav { flex-shrink: 0; }
@@ -1049,6 +1052,7 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 .ps-nav-back.ps-btn { color: var(--ps-muted); }
 .ps-nav-back.ps-btn:hover { color: var(--ps-fg); }
 /* the player's pill: back is its own button; the switcher reads "Area / Screen" (the area muted, like the install name in the top bar) */
+.ps-nav-where { display: contents; }
 .ps-dock .ps-nav-install { color: var(--ps-muted); font-weight: 500; }
 .ps-switch-menu { overflow-y: auto; overscroll-behavior: contain; width: 300px; max-width: calc(100vw - 16px); pointer-events: auto; }
 .ps-switch-menu .ps-menu-h { padding-top: 10px; }
