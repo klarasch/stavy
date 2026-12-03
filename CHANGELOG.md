@@ -7,6 +7,14 @@ anything, they have to do.
 
 ## Unreleased
 
+**Viewer polish (round 2)**
+
+- **No more middle dots.** The viewer, the scripts' output, the skill and the
+  docs separate things with a comma, a slash or a dash. `stavy:log` now writes
+  `HH:MM / states / what / why: ... / commit`; lines written with the old
+  separator still read (checkpoint notes still find "faked" and "decided"
+  lines). Nothing to do.
+
 **After a merge or an update: `npm run stavy:doctor`**
 
 - **New, read-only: `npm run stavy:doctor`.** Says in plain words what a merge
@@ -239,7 +247,7 @@ anything, they have to do.
   ("waiting on legal") is a quiet line under the title.
 - **The comments panel opens on what its badge counts**: on Open when
   something is open, otherwise on Addressed or All, never on "Nothing here."
-  A comment on a named state reads "Contacts · Contacts list" (it named a
+  A comment on a named state reads "Contacts / Contacts list" (it named a
   state of another screen when two screens shared a state id).
 - **Keyboard:** Tab reaches the navigation and the toolbar before the map's
   or a board's cards, and the per-card "Refresh this snapshot" is no longer a
@@ -375,7 +383,7 @@ anything, they have to do.
   dimensions and flows. `--json` for either. Agents use it instead of
   reading a large `stavy.json`.
 - **`stavy:validate` prints a fidelity line** on every run, such as
-  `fidelity: 11 static · 3 navigable · 1 not set`, so screens gaining
+  `fidelity: 11 static, 3 navigable, 1 not set`, so screens gaining
   behaviour show up.
 - **Removed: PRD requirement checks.** `requirements[]`, `validate --refs`
   and the requirement coverage board are gone. Scenario `refs` stay as plain

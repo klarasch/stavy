@@ -5,7 +5,7 @@
 //   npm run stavy:log -- "Roles list replaces the read-only table" "v2 outline agreed" roles-default,roles-with-custom
 //
 // Appends
-//   - HH:MM · <states> · <what> · why: <why> · <short commit>
+//   - HH:MM / <states> / <what> / why: <why> / <short commit>
 // to stavy-content/log/<YYYY-MM-DD>.md. Append-only, one file per day. Use it
 // for every change, every decision made alone ("decided: …") and everything
 // faked ("faked: …"). Never write the log by hand: the time must be the real one.
@@ -21,7 +21,7 @@ const oneLine = (s) => String(s ?? "").replace(/\s+/g, " ").trim()
 
 /** The line, without the leading "- ". */
 export function logLine({ what, why, states, commit, time }) {
-  return [time, oneLine(states) || "all", oneLine(what), ...(oneLine(why) ? [`why: ${oneLine(why)}`] : []), ...(commit ? [commit] : [])].join(" · ")
+  return [time, oneLine(states) || "all", oneLine(what), ...(oneLine(why) ? [`why: ${oneLine(why)}`] : []), ...(commit ? [commit] : [])].join(" / ")
 }
 
 /** Append one line to today's log; returns the file and the line. */

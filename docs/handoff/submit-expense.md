@@ -13,14 +13,14 @@ Multi-step submission flow; each step is a value of the 'step' process dimension
 
 ## Dimensions
 
-- **Flow progress** (`step`): **1 · Details** (default) · 2 · Receipt · 3 · Review · 4 · Done
+- **Flow progress** (`step`): **1. Details** (default), 2. Receipt, 3. Review, 4. Done
 
 ## Pinned states (4)
 
-- Flow progress: 1 · Details
-- Flow progress: 2 · Receipt
-- Flow progress: 3 · Review
-- Flow progress: 4 · Done — Confirmation; links back to the list
+- Flow progress: 1. Details
+- Flow progress: 2. Receipt
+- Flow progress: 3. Review
+- Flow progress: 4. Done — Confirmation; links back to the list
 
 ## Semantic targets (`data-proto`)
 

@@ -112,7 +112,7 @@ export function logSince(contentDir, seen = {}) {
 }
 
 /** "faked: …" and "decided: …" lines, by the convention the skill asks for. The "what" is the third field of the line. */
-const whatOf = (line) => line.split(" · ")[2] ?? line
+const whatOf = (line) => line.split(/ (?:\u00b7|\/) /)[2] ?? line
 export const isFaked = (line) => /\bfak(ed|e)\b|\bfixtures?\b/i.test(whatOf(line))
 export const isDecided = (line) => /\bdecided\b/i.test(whatOf(line))
 

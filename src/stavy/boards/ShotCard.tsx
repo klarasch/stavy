@@ -107,7 +107,7 @@ function VariantCard({ shot, width, href }: { shot: ResolvedShot; width: number;
           <iframe
             ref={iframeRef}
             className={cn("ps-frame ps-card-live", place && "is-ready")}
-            title={`${shot.page.label} · ${shot.label}`}
+            title={`${shot.page.label} / ${shot.label}`}
             src={appUrl(shot.page, shot.dims)}
             tabIndex={-1}
             style={{
@@ -122,16 +122,16 @@ function VariantCard({ shot, width, href }: { shot: ResolvedShot; width: number;
         {missing ? (
           <div className="ps-card-placeholder absolute inset-0 flex flex-col items-center justify-center gap-1.5 px-3 text-center">
             <span className="text-[11.5px] font-medium" style={{ color: "var(--ps-muted)" }}>
-              {shot.page.label} · {shot.label}
+              {shot.page.label} / {shot.label}
             </span>
             <span className="text-[10.5px] ps-mono" style={{ color: "var(--ps-faint)" }}>
               {[shot.variant?.crop && `crop ${shot.variant.crop}`, shot.variant?.do?.length && `${shot.variant.do.length} action${shot.variant.do.length > 1 ? "s" : ""}`, shot.variant?.viewport && `${shot.variant.viewport.width}×${shot.variant.viewport.height}`]
                 .filter(Boolean)
-                .join(" · ")}
+                .join(", ")}
             </span>
           </div>
         ) : (
-          <img className="ps-card-img" src={url!} alt={`${shot.page.label} · ${shot.label}`} draggable={false} loading="lazy" onError={() => setErr(true)} />
+          <img className="ps-card-img" src={url!} alt={`${shot.page.label} / ${shot.label}`} draggable={false} loading="lazy" onError={() => setErr(true)} />
         )}
         {/* The shield: cards are static previews — click opens the player; the inspector hit-tests through it. */}
         <div className="ps-card-shield" onClick={() => navigate(href)} />

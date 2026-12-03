@@ -188,7 +188,7 @@ export function Thread({
           <div className="text-[12px] font-semibold">{c.author || "anonymous"}</div>
           <div className="text-[10.5px] truncate" style={{ color: "var(--ps-faint)" }}>
             {timeAgo(c.createdAt)}
-            {where && <span className="ps-mono"> · {where}</span>}
+            {where && <span className="ps-mono">, {where}</span>}
           </div>
         </div>
         <button className="ml-auto" style={{ color: "var(--ps-faint)" }} onClick={onClose} title="Close">
@@ -204,7 +204,7 @@ export function Thread({
       {c.changeRequest && (
         <div className="mt-1">
           <span className="ps-chip ps-chip-sm" data-ps-change-request title="A change someone asked for; a batch applies these in one run.">
-            Change request{c.change?.source ? ` · ${c.change.source}` : ""}
+            Change request{c.change?.source ? `, ${c.change.source}` : ""}
           </span>
         </div>
       )}

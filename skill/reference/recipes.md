@@ -157,7 +157,7 @@ names an id the page doesn't have, and `console:` shows errors. Fix those,
 scan the same keys again (at most twice), then stop. A person reviews the pictures on the
 canvas. Don't open screenshots or write browser scripts.
 
-`stavy:validate` prints a `fidelity:` line, such as `11 static · 3 navigable`,
+`stavy:validate` prints a `fidelity:` line, such as `11 static, 3 navigable`,
 on the first run, when the count of "not set" changed, or with `--fidelity`.
 If a screen you touched moved above `static`, say which flow or review needed it.
 

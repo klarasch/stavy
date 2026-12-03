@@ -39,7 +39,7 @@ export function ExplorationStrip({ page, width = 300 }: { page: PageDef; width?:
           <div className="ps-sub mb-3">
             <span className="ps-zl inline-flex items-center gap-2">
               <span className="ps-chip ps-chip-sm">Exploration</span>
-              {g.group} · temporary, pick one
+              {g.group}: temporary, pick one
             </span>
           </div>
           <div className="flex flex-wrap items-start gap-5">

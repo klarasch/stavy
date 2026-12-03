@@ -288,12 +288,12 @@ export function BoardView() {
                   ...(writable
                     ? ([
                         ["Edit mode", "E"],
-                        ["Multi-select", "⇧ click · ⇧ drag"],
+                        ["Multi-select", "⇧ click, ⇧ drag"],
                         ["Duplicate", "⌘ D"],
                         ["Delete", "⌫"],
                         ["Nudge", "← → ↑ ↓"],
-                        ["Undo / redo", "⌘ Z · ⇧ ⌘ Z"],
-                        ["Edit text", "double-click · ↵"],
+                        ["Undo / redo", "⌘ Z, ⇧ ⌘ Z"],
+                        ["Edit text", "double-click or ↵"],
                       ] as Array<[string, string]>)
                     : []),
                   ["Live frames", "L"],
@@ -324,7 +324,7 @@ export function BoardView() {
                   <span>drag to move</span>
                   <span>⇧ click or ⇧ drag to select more</span>
                   <span>double-click to edit text</span>
-                  <span>⌘D duplicate · ⌫ delete</span>
+                  <span>⌘D duplicate, ⌫ delete</span>
                 </div>
               )}
             </>

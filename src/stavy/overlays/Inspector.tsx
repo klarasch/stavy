@@ -154,7 +154,7 @@ export function elementReference(el: Element, ctx: { page: { id: string; label: 
   // Components only: host elements show up in the stack as bare tag names (TD, TR).
   const comps = stack.filter((c) => !c.internal && !/^[A-Z0-9]+$/.test(c.name) && /^[A-Z]/.test(c.name)).slice(0, 3).map((c) => c.name)
   return [
-    `Stavy reference — ${page.label} · ${state}`,
+    `Stavy reference — ${page.label} / ${state}`,
     `App URL: ${appUrl(page as Parameters<typeof appUrl>[0], ctx.dims)}`,
     `Element: ${where}${text ? ` — "${text.length > 80 ? text.slice(0, 77) + "…" : text}"` : ""}`,
     comps.length ? `Component: ${comps.join(" in ")}` : null,
@@ -366,7 +366,7 @@ function stylesFor(el: Element, ds: DesignSystemAdapter) {
     if (p?.note) notes.push(p.note)
     if (c?.note) notes.push(c.note)
     const fallback = p?.chain.length ? p.chain[p.chain.length - 1].replace(/^var\(|\)$/g, "") : undefined
-    return { token: c?.cls ?? p?.token ?? fallback, note: notes.length ? notes.join(" · ") : undefined }
+    return { token: c?.cls ?? p?.token ?? fallback, note: notes.length ? notes.join(", ") : undefined }
   }
 
   const size = px(cs.fontSize)

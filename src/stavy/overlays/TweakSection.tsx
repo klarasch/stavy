@@ -209,7 +209,7 @@ export function TweakSection({ el, comp, iframe, ctx }: { el: Element; comp: Com
         {place && (
           <div className="ps-mono text-[11px]" style={{ color: "var(--ps-muted)" }} data-tweak-source>
             {place.rel}:{place.line}
-            {shared ? " · shared" : ""}
+            {shared ? ", shared" : ""}
           </div>
         )}
         {variant && variantTarget && (

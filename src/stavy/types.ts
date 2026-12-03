@@ -149,7 +149,7 @@ export interface PageDef {
   template?: string
   /**
    * How much behaviour this page carries (see SKILL.md "Fidelity ladder"):
-   * static = screens only · navigable = links between states only ·
+   * static = screens only, navigable = links between states only,
    * interactive = real local behaviour (only when a scenario needs it)
    */
   fidelity?: Fidelity

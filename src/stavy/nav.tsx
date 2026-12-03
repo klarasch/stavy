@@ -60,7 +60,7 @@ export type NavCurrent =
 /** The navigation's keys, for every view's shortcuts sheet. */
 export const NAV_SHORTCUTS: Array<[string, string]> = [
   ["Go to… (the switcher)", `${typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"} K`],
-  ["Home · Map · Flows · Docs · Comments · What changed", "G H/M/F/D/C/W"],
+  ["Home / Map / Flows / Docs / Comments / What changed", "G H/M/F/D/C/W"],
 ]
 
 /** Kept for callers that still name the old switcher's type. */

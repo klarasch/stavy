@@ -12,8 +12,8 @@ All expenses visible to the current role, with filters.
 
 ## Dimensions
 
-- **Role** (`role`): **Employee** (default) · Manager · Finance
-- **Data state** (`state`): **Loaded** (default) · Empty · Error
+- **Role** (`role`): **Employee** (default), Manager, Finance
+- **Data state** (`state`): **Loaded** (default), Empty, Error
 
 ## Pinned states (4)
 

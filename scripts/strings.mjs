@@ -25,7 +25,7 @@ const esc = (s) => clean(s).replace(/\|/g, "\\|")
 const lines = [
   `# Copy — ${field(m.product?.name, 120)}`,
   "",
-  `${keys.length} strings · locales: ${locales.map((l) => field(l, 40)).join(", ")} · source: \`${field(m.strings, 120)}\``,
+  `${keys.length} strings, locales: ${locales.map((l) => field(l, 40)).join(", ")}, source: \`${field(m.strings, 120)}\``,
   "",
   `| key | ${locales.map((l) => esc(l)).join(" | ")} |`,
   `|---|${locales.map(() => "---").join("|")}|`,

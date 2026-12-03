@@ -13,11 +13,11 @@ A single expense across its whole lifecycle; actions depend on role × lifecycle
 
 ## Dimensions
 
-- **Expense** (`expense`): **DataConf 2026** (default) · SkyRail
-- **Role** (`role`): **Employee** (default) · Manager · Finance
-- **Expense lifecycle** (`lifecycle`): Draft · **Submitted** (default) · In review · Approved · Rejected · Reimbursed
-- **Locale** (`locale`): English (US) · Deutsch
-- **Overlay** (`overlay`): **No overlay** (default) · Reject confirmation
+- **Expense** (`expense`): **DataConf 2026** (default), SkyRail
+- **Role** (`role`): **Employee** (default), Manager, Finance
+- **Expense lifecycle** (`lifecycle`): Draft, **Submitted** (default), In review, Approved, Rejected, Reimbursed
+- **Locale** (`locale`): English (US), Deutsch
+- **Overlay** (`overlay`): **No overlay** (default), Reject confirmation
 
 ## Pinned states (7)
 

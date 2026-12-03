@@ -104,7 +104,7 @@ describe("validate: when the fidelity line is printed", () => {
 describe("validate: fidelity summary", () => {
   it("counts each rung in ladder order, unset last", () => {
     expect(fidelitySummary([{ fidelity: "interactive" }, { fidelity: "static" }, {}, { fidelity: "static" }])).toBe(
-      "fidelity: 2 static · 1 interactive · 1 not set"
+      "fidelity: 2 static, 1 interactive, 1 not set"
     )
     expect(fidelitySummary([])).toBe("fidelity: no screens")
   })

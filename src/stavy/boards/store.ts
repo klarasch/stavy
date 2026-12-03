@@ -40,7 +40,7 @@ export function useContentIndex(): ContentIndex {
 export const useSnapshotsRev = useLiveSnapshotRev
 
 /* ------------------------------------------------------------------ */
-/* Routing: ?b=<board> · ?doc=<id> · ?view=map · neither = Home        */
+/* Routing: ?b=<board>, ?doc=<id>, ?view=map, neither = Home        */
 /* (the map, when there is no stavy-content/index.json)                */
 /* ------------------------------------------------------------------ */
 

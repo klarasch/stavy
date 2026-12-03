@@ -38,10 +38,10 @@
       "note": "Cropped to the ApprovalActions card, so the buttons read at board size.",
       "layout": "row",
       "items": [
-        { "id": "m-draft", "type": "screen", "screen": "expense-detail", "dims": { "role": "employee", "lifecycle": "draft" }, "crop": "ApprovalActions", "title": "Draft · employee", "note": "Submit, or keep editing.", "w": 300 },
-        { "id": "m-submitted", "type": "screen", "screen": "expense-detail", "dims": { "role": "manager", "lifecycle": "submitted" }, "crop": "ApprovalActions", "title": "Submitted · manager", "note": "Three ways out: approve, reject, ask for changes.", "w": 300 },
-        { "id": "m-review", "type": "screen", "screen": "expense-detail", "dims": { "role": "manager", "lifecycle": "in-review" }, "crop": "ApprovalActions", "title": "In review · manager", "note": "Changes requested once: no second request.", "w": 300 },
-        { "id": "m-approved", "type": "screen", "screen": "expense-detail", "dims": { "role": "finance", "lifecycle": "approved" }, "crop": "ApprovalActions", "title": "Approved · finance", "note": "Finance pays it out.", "w": 300 }
+        { "id": "m-draft", "type": "screen", "screen": "expense-detail", "dims": { "role": "employee", "lifecycle": "draft" }, "crop": "ApprovalActions", "title": "Draft, employee", "note": "Submit, or keep editing.", "w": 300 },
+        { "id": "m-submitted", "type": "screen", "screen": "expense-detail", "dims": { "role": "manager", "lifecycle": "submitted" }, "crop": "ApprovalActions", "title": "Submitted, manager", "note": "Three ways out: approve, reject, ask for changes.", "w": 300 },
+        { "id": "m-review", "type": "screen", "screen": "expense-detail", "dims": { "role": "manager", "lifecycle": "in-review" }, "crop": "ApprovalActions", "title": "In review, manager", "note": "Changes requested once: no second request.", "w": 300 },
+        { "id": "m-approved", "type": "screen", "screen": "expense-detail", "dims": { "role": "finance", "lifecycle": "approved" }, "crop": "ApprovalActions", "title": "Approved, finance", "note": "Finance pays it out.", "w": 300 }
       ]
     },
     {

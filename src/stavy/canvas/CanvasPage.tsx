@@ -172,7 +172,7 @@ function FoldToggle({ page, wdims, open, onToggle, keptOpen }: {
     figures > 0 && (figures === 1 ? "a figure" : `${figures} figures`),
   ].filter(Boolean) as string[]
   if (!more.length) return null
-  const label = n > 1 ? more[0] : more.join(" · ").replace(/^a /, "").replace(/^./, (c) => c.toUpperCase())
+  const label = n > 1 ? more[0] : more.join(", ").replace(/^a /, "").replace(/^./, (c) => c.toUpperCase())
   const what = more.join(", ").replace(/, ([^,]*)$/, " and $1")
   return (
     <button
@@ -1222,7 +1222,7 @@ export function CanvasPage() {
               ...NAV_SHORTCUTS,
               ...(writable ? ([["Edit the map's notes", "E"]] as Array<[string, string]>) : []),
               ["All states / overview", "A"], ["Leave a comment", "M"], ["Wireframe", "W"], ["Inspect", "I"], ["Live frames", "L"], ["Theme", "T"],
-              ["Zoom in / out", "+ −"], ["100% / fit everything", "1 2"], ["Reset view", "0"], ["Fit an area (and open a screen)", "double-click"], ["Pan · zoom", "scroll pinch"], ["Open a screen", "click"],
+              ["Zoom in / out", "+ −"], ["100% / fit everything", "1 2"], ["Reset view", "0"], ["Fit an area (and open a screen)", "double-click"], ["Pan / zoom", "scroll pinch"], ["Open a screen", "click"],
               ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"],
             ]}
           />

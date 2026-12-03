@@ -457,6 +457,6 @@ Done (Stavy ${short}). Nothing under src/ was touched. Next:
   6. Add "@STAVY.md" to your CLAUDE.md: that import is what loads the rules (the skill does not read them again).
      Then list where screens, fixtures and the kit live in ${RULES_LOCAL} under "## Where things live" (see the skill's recipes).
   7. Commit, ${LOCK} included. To update later: pull Stavy, then npm run stavy:update.
-Docs: docs/STAVY-SPEC.md · docs/STAVY-UPDATING.md · skill: .claude/skills/${p.skill}/SKILL.md`)
+Docs: docs/STAVY-SPEC.md, docs/STAVY-UPDATING.md, skill: .claude/skills/${p.skill}/SKILL.md`)
 }
 process.exit(result.skipped.length || result.kept.length ? 1 : 0)

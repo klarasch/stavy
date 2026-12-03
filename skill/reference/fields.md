@@ -94,7 +94,7 @@ Long flows are fine: the board wraps them.
   - `markdown`: `md` (inline) or `src` (`docs/x.md`, or `docs/x.md#heading-slug`)
   - `note`: `text`, `color`?, `author`?
   - `section`: `title`, `items`, `layout`? (`row`|`column`|`grid`), `columns`?
-  - `image`: `src`, `alt`?, `callouts`?  ·  `mermaid`: `code`  ·  `arrow`: `from`, `to`, `label`?, `style`?
+  - `image`: `src`, `alt`?, `callouts`?; `mermaid`: `code`; `arrow`: `from`, `to`, `label`?, `style`?
 - `index.json`: `{ "boards": [{ "id", "title" }], "docs": [{ "id", "title", "src"? }], "links": [...] }`. Entries are objects,
   not bare ids. A doc's file is `docs/<id>.md` unless `src` says otherwise; `changelog` and `decisions` are always
   in Docs (composed from `changelog/` and `decisions/`, then the old `changelog.md` and `decisions.md`) whether listed or not. Keep each `title` the same as the board file's `title` (Home shows the file's).

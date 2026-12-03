@@ -642,7 +642,7 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 .ps-dock[data-anchor^="bar-"] .ps-notice-hint { display: none; }
 @media (max-width: 1280px) { .ps-dock[data-anchor^="bar-"] .ps-notice-hint { display: none; } }
 @media (max-width: 1100px) { .ps-dock[data-anchor^="bar-"] .ps-notice-long { display: none; } }
-/* Never clipped: folded, the row keeps nav · state · comment · ⋯ (nav.tsx useFold); the notice takes a line of its own if it has to */
+/* Never clipped: folded, the row keeps nav, state, comment, ⋯ (nav.tsx useFold); the notice takes a line of its own if it has to */
 .ps-dock[data-anchor^="bar-"] > .ps-dock-pill > .ps-dock-row { flex: 1 1 auto; }
 .ps-dock[data-anchor^="bar-"] > .ps-dock-pill > .ps-dock-notice { flex: 0 100 auto; min-width: 78px; justify-content: flex-end; }
 .ps-dock-pill[data-folded="true"] .ps-dock-row { flex-wrap: wrap; row-gap: 2px; }
@@ -692,7 +692,7 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 /* =====================================================================
    Authored boards and docs (stavy-content/) — src/stavy/boards/
    ===================================================================== */
-/* ---- page switcher (Map · boards · Docs), in the canvas chrome ---- */
+/* ---- page switcher (Map, boards, Docs), in the canvas chrome ---- */
 .ps-switch {
   display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 9px; border-radius: 9px;
   font-size: 13px; font-weight: 600; color: var(--ps-fg); white-space: nowrap; transition: background .12s;
@@ -1043,7 +1043,7 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 .ps-nav-switch { min-width: 0; gap: 6px; padding: 0 7px 0 9px; border-radius: 9px; font-weight: 500; }
 .ps-nav-install { font-weight: 600; color: var(--ps-fg); }
 .ps-nav-kind { color: var(--ps-muted); font-weight: 500; }
-.ps-nav-install + .ps-nav-view::before, .ps-nav-install + .ps-nav-kind::before { content: "·"; color: var(--ps-faint); margin-right: 6px; }
+.ps-nav-install + .ps-nav-view::before, .ps-nav-install + .ps-nav-kind::before { content: "/"; color: var(--ps-faint); margin-right: 6px; }
 .ps-nav-view { color: var(--ps-fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 .ps-nav-install, .ps-nav-kind { flex-shrink: 0; }
 .ps-nav-back.ps-btn { gap: 2px; padding: 0 6px 0 3px; color: var(--ps-muted); font-weight: 500; }

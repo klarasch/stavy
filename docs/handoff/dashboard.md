@@ -13,8 +13,8 @@ Landing page; content adapts to the viewer's role.
 
 ## Dimensions
 
-- **Role** (`role`): **Employee** (default) · Manager · Finance
-- **Data state** (`state`): **Loaded** (default) · Empty
+- **Role** (`role`): **Employee** (default), Manager, Finance
+- **Data state** (`state`): **Loaded** (default), Empty
 
 ## Pinned states (4)
 

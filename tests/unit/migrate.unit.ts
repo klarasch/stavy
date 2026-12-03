@@ -100,8 +100,8 @@ describe("migrate --states", () => {
     const page = legacy().pages[0]
     const { states, idFor } = pageToStates(page)
     expect(states).toEqual([
-      { id: "admin-loaded", label: "admin · loaded", url: "/list?role=admin&state=loaded", note: "default" },
-      { id: "viewer-empty", label: "viewer · empty", url: "/list?role=viewer&state=empty" },
+      { id: "admin-loaded", label: "admin, loaded", url: "/list?role=admin&state=loaded", note: "default" },
+      { id: "viewer-empty", label: "viewer, empty", url: "/list?role=viewer&state=empty" },
     ])
     expect(idFor({ role: "viewer", state: "empty" })).toBe("viewer-empty")
     expect(idFor({})).toBe("admin-loaded") // resolves defaults

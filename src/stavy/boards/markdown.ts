@@ -25,7 +25,7 @@ export interface StavyRef {
 }
 
 /**
- * `stavy:expenses` · `stavy:expenses/empty` · `stavy:expenses?role=manager&state=empty`
+ * `stavy:expenses`, `stavy:expenses/empty`, `stavy:expenses?role=manager&state=empty`
  * (with or without the `stavy:` prefix). Null when it is not a reference.
  */
 export function parseStavyRef(ref: string): StavyRef | null {

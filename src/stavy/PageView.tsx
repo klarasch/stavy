@@ -630,7 +630,7 @@ export function PageView() {
                           {dimEntries.length} dimensions
                           {changed.length > 0 && (
                             <span className="ps-chip ps-chip-sm" style={{ marginLeft: 2 }}>
-                              {changed.map(([d]) => vLabel(d, dims[d])).join(" · ")}
+                              {changed.map(([d]) => vLabel(d, dims[d])).join(", ")}
                             </span>
                           )}
                         </PsButton>,

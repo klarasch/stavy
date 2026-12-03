@@ -142,7 +142,7 @@ export function HomePage() {
                         {d.date}
                         {d.supersededBy && (
                           <>
-                            {d.date ? " · " : ""}replaced by{" "}
+                            {d.date ? ", " : ""}replaced by{" "}
                             <Link to={`${docHref("decisions")}#${encodeURIComponent(d.supersededBy)}`} title={d.supersededBy}>
                               {d.supersededBy}
                             </Link>
@@ -175,7 +175,7 @@ export function HomePage() {
                     <code className="ps-mono">{c.hash.slice(0, 7)}</code>
                     <span className="ps-home-commit-s">{c.subject}</span>
                     <span className="ps-sub">
-                      {c.author} · {relativeDate(c.date)}
+                      {c.author}, {relativeDate(c.date)}
                     </span>
                   </li>
                 ))}
@@ -403,7 +403,7 @@ function LinksSection({ links, writable }: { links: ContentLink[]; writable: boo
               <a key={i} className="ps-home-link" href={l.url} target="_blank" rel="noreferrer noopener">
                 <Icon className="ps-home-link-icon" />
                 <span className="ps-home-link-t">{l.title}</span>
-                <span className="ps-sub">{l.kind ? `${l.kind} · ` : ""}{host(l.url)}</span>
+                <span className="ps-sub">{l.kind ? `${l.kind}, ` : ""}{host(l.url)}</span>
               </a>
             )
           })}
