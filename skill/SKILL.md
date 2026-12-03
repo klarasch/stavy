@@ -6,7 +6,7 @@ description: Iterate on a prototype that has a stavy.json, keeping its screens a
 # Stavy skill
 
 Every state is a real URL; the viewer shows them as cards and opens the real
-app in a player. Read `STAVY.md` (the app rules) before changing app code.
+app in a player. App rules: `STAVY.md`, loaded by `CLAUDE.md`'s `@STAVY.md`.
 Don't read `docs/STAVY-SPEC.md`; `reference/` answers what you need.
 
 ## While iterating
