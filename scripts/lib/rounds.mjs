@@ -59,14 +59,16 @@ function storedComment(c, author) {
   return out
 }
 
-/** A round in its canonical key order (stable diffs). */
+const ROUND_KEYS = ["version", "id", "author", "date", "commit", "branch", "comments", "events"]
+
+/** A round in its canonical key order (stable diffs). Fields this version does not know, written by a newer one, are kept after the known ones. */
 export function tidyRound(r) {
   const out = { version: 1, id: r.id, author: r.author ?? "", date: r.date }
   if (r.commit) out.commit = r.commit
   if (r.branch) out.branch = r.branch
   out.comments = r.comments ?? []
   out.events = r.events ?? []
-  return out
+  return Object.assign(out, keepUnknown(r))
 }
 export const serializeRound = (r) => JSON.stringify(tidyRound(r), null, 2) + "\n"
 
@@ -145,6 +147,91 @@ const cleanChange = (c) => {
   return out
 }
 
+/* ---------------------------------------------------------------- what a newer Stavy may have written
+ * An older install that rewrites a round must not drop fields it does not know.
+ * Unknown top-level fields of a round are kept when they are plain JSON (text
+ * cleaned, shallow, small); a comment's `ref` is kept when it has the shape
+ * below. Nothing here is ever printed raw or acted on: it is only carried. */
+
+export const REF_LIMITS = { field: 200, context: 40, text: 200, total: 1200 }
+const refField = (v, max) => (typeof v === "string" ? line(v, max) : undefined)
+const intIn = (v, lo, hi) => (Number.isInteger(v) && v >= lo && v <= hi ? v : undefined)
+
+/** A comment's `ref`: a few short strings saying which screen and element, or undefined. Unknown keys are dropped. */
+export function cleanRef(r) {
+  if (!r || typeof r !== "object" || Array.isArray(r)) return undefined
+  const out = {}
+  const v = intIn(r.v, 1, 99)
+  if (v !== undefined) out.v = v
+  for (const k of ["screen", "state", "role", "name"]) {
+    const t = refField(r[k], REF_LIMITS.field)
+    if (t !== undefined) out[k] = t
+  }
+  const q = r.quote
+  if (q && typeof q === "object" && !Array.isArray(q)) {
+    const text = refField(q.text, REF_LIMITS.text)
+    if (text !== undefined) {
+      const quote = { text }
+      for (const k of ["before", "after"]) {
+        const t = refField(q[k], REF_LIMITS.context)
+        if (t !== undefined) quote[k] = t
+      }
+      out.quote = quote
+    }
+  }
+  const comp = refField(r.comp, REF_LIMITS.field)
+  if (comp !== undefined) out.comp = comp
+  if (Array.isArray(r.vp) && r.vp.length === 2) {
+    const w = intIn(r.vp[0], 1, 100_000)
+    const h = intIn(r.vp[1], 1, 100_000)
+    if (w !== undefined && h !== undefined) out.vp = [w, h]
+  }
+  // Nothing but a version is not a reference.
+  if (!Object.keys(out).some((k) => k !== "v")) return undefined
+  return JSON.stringify(out).length <= REF_LIMITS.total ? out : undefined
+}
+
+const EXTRA = { keys: 20, key: 40, value: 4000, total: 16_000, depth: 4, items: 50 }
+const UNSAFE_KEY = new Set(["__proto__", "constructor", "prototype"])
+/** Plain JSON as a clean copy (strings cleaned, depth and breadth limited), or undefined when it is anything else. */
+function plainJson(v, depth = 0) {
+  if (v === null || typeof v === "boolean") return v
+  if (typeof v === "number") return Number.isFinite(v) ? v : undefined
+  if (typeof v === "string") return cleanText(v, 1000)
+  if (depth >= EXTRA.depth || typeof v !== "object") return undefined
+  if (Array.isArray(v)) {
+    if (v.length > EXTRA.items) return undefined
+    const items = v.map((x) => plainJson(x, depth + 1))
+    return items.some((x) => x === undefined) ? undefined : items
+  }
+  const keys = Object.keys(v)
+  if (keys.length > EXTRA.items) return undefined
+  const out = {}
+  for (const k of keys) {
+    if (UNSAFE_KEY.has(k) || !/^[A-Za-z_$][\w$-]{0,39}$/.test(k)) return undefined
+    const x = plainJson(v[k], depth + 1)
+    if (x === undefined) return undefined
+    out[k] = x
+  }
+  return out
+}
+/** The unknown top-level fields of a round that are plain JSON within the caps. */
+function keepUnknown(r) {
+  const out = {}
+  let total = 0
+  for (const k of Object.keys(r ?? {})) {
+    if (ROUND_KEYS.includes(k) || UNSAFE_KEY.has(k) || k.length > EXTRA.key || !/^[A-Za-z][\w-]*$/.test(k)) continue
+    if (Object.keys(out).length >= EXTRA.keys) break
+    const v = plainJson(r[k])
+    if (v === undefined) continue
+    const size = JSON.stringify(v).length
+    if (size > EXTRA.value || total + size > EXTRA.total) continue
+    total += size
+    out[k] = v
+  }
+  return out
+}
+
 /** A comment as it is kept: only the fields the viewer writes, as clean text; null when it has no id. */
 export function cleanComment(c) {
   if (!c || typeof c !== "object" || typeof c.id !== "string") return null
@@ -159,6 +246,8 @@ export function cleanComment(c) {
   if (Array.isArray(c.path) && c.path.length <= 100 && c.path.every((n) => Number.isInteger(n) && n >= 0)) out.path = c.path
   const box = cleanBox(c.box)
   if (box) out.box = box
+  const ref = cleanRef(c.ref)
+  if (ref) out.ref = ref
   if (c.changeRequest === true) {
     out.changeRequest = true
     const change = cleanChange(c.change)
@@ -197,11 +286,12 @@ export function asRound(raw) {
   let id = raw.id.slice(0, 200)
   if (reservedRoundId(id)) id = roundId(author, date)
   return tidyRound({
+    ...raw,
     id,
     author,
     date,
-    ...(typeof raw.commit === "string" && REF.test(raw.commit) ? { commit: raw.commit } : {}),
-    ...(line(raw.branch, 100) ? { branch: line(raw.branch, 100) } : {}),
+    commit: typeof raw.commit === "string" && REF.test(raw.commit) ? raw.commit : undefined,
+    branch: line(raw.branch, 100),
     comments: (Array.isArray(raw.comments) ? raw.comments : []).slice(0, LIMITS.comments).map(cleanComment).filter(Boolean),
     events: (Array.isArray(raw.events) ? raw.events : []).slice(0, LIMITS.events).map((e) => (e && typeof e === "object" ? cleanEvent(e) : null)).filter(Boolean),
   })

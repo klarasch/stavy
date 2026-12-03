@@ -7,6 +7,16 @@ anything, they have to do.
 
 ## Unreleased
 
+**Review rounds written by a newer Stavy are no longer damaged by an older one**
+
+- **Newer fields survive a rewrite.** An older install that adds a comment,
+  reply or status to a round used to drop anything it did not know. It now keeps
+  a comment's `ref` (screen, state, role, name, quoted text, viewport; short
+  strings only, unknown keys inside it dropped, control and bidi characters
+  stripped, whole object capped) and any other plain-JSON field on the round
+  itself (small, shallow). Nothing writes `ref` yet; this only means that
+  designers on different Stavy versions in one team lose nothing. Nothing to do.
+
 **Security** (what you get, and what to do)
 
 - **A malformed URL no longer stops your dev server.** A request such as
