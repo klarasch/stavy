@@ -13,17 +13,22 @@ import { planTweak } from "./tweak.mjs"
 
 const MAX_UNDO = 20
 
+/** The refusal for a build whose positions Stavy could not read (source-map.mjs describeProblem). */
+const buildProblem = (reason) => (reason ? { ok: false, code: "build", reason } : null)
+
 /** Folders and names that are never the app's screens, even when compiled. */
 const NOT_APP_DIR = /^(\..*|node_modules|tests?|__tests__|e2e|dist.*|build|coverage)$/i
 const NOT_APP_FILE = /\.(config|test|spec)\.[^/]*$/i
 
 /**
  * @param {string} root the project root
- * @param {{ places?: Map<string, Set<string>>, inGraph?: (realPath: string) => boolean }} [opts] the files and "line:col" places the dev server compiled (source-map.mjs); nothing else is edited.
+ * @param {{ places?: Map<string, Set<string>>, inGraph?: (realPath: string) => boolean, status?: { problems: Map<string, string>, whole: () => string | null } }} [opts] the files and "line:col" places the dev server compiled (source-map.mjs); nothing else is edited.
  *   `inGraph` says whether the file is part of the app's module graph (something imports it): a file that was only
  *   requested by URL is compiled too, but is not the app's. Without it, nothing is edited.
+ *   `status` (source-map.mjs createSourceStatus): when the build's compiled form could not be read, a refusal says that
+ *   in plain words instead of "reload the page".
  */
-export function createTweaker(root, { places = new Map(), inGraph = () => false } = {}) {
+export function createTweaker(root, { places = new Map(), inGraph = () => false, status } = {}) {
   const realRoot = realpathSync(resolve(root))
   /** @type {{ file: string, before: string, after: string, summary: string }[]} */
   const undo = []
@@ -40,7 +45,7 @@ export function createTweaker(root, { places = new Map(), inGraph = () => false 
     if (parts.slice(0, -1).some((d) => NOT_APP_DIR.test(d)) || parts.at(-1).startsWith(".") || NOT_APP_FILE.test(parts.at(-1)))
       return { ok: false, code: "path", reason: "not the app's own file (tests, build output, configs and dot-folders are never edited)" }
     if (![".tsx", ".jsx"].includes(extname(real))) return { ok: false, code: "path", reason: "only .tsx and .jsx files are rewritten" }
-    if (!places.has(real)) return { ok: false, code: "path", reason: "not a file this page was built from — reload the page" }
+    if (!places.has(real)) return buildProblem(status?.whole()) ?? { ok: false, code: "path", reason: "not a file this page was built from — reload the page" }
     if (!inGraph(real)) return { ok: false, code: "path", reason: "not a file this app imports — reload the page" }
     return { ok: true, real, rel: rel.split(sep).join("/") }
   }
@@ -51,7 +56,8 @@ export function createTweaker(root, { places = new Map(), inGraph = () => false 
       const at = locate(file)
       if (!at.ok) return at
       if (!Number.isInteger(line) || !Number.isInteger(col) || line < 1 || col < 1) return { ok: false, code: "position", reason: "no position" }
-      if (!places.get(at.real)?.has(`${line}:${col}`)) return { ok: false, code: "position", reason: "no element was built from that place — reload the page and select again" }
+      if (!places.get(at.real)?.has(`${line}:${col}`))
+        return buildProblem(status?.problems.get(at.real) ?? status?.whole()) ?? { ok: false, code: "position", reason: "no element was built from that place — reload the page and select again" }
       const text = readFileSync(at.real, "utf8")
       const plan = planTweak(text, { line, col, tag }, edit)
       if (!plan.ok) return plan

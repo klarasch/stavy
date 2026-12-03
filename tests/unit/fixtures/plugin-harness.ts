@@ -11,8 +11,8 @@ export type Harness = {
   dir: string
   port: number
   close: () => Promise<void>
-  /** the transform hook of the source-map plugin (what Vite calls for each module) */
-  transform: (code: string, id: string) => unknown
+  /** the transform hook of the source-map plugin (what Vite calls for each module); mappings: the combined source map Vite would give it */
+  transform: (code: string, id: string, mappings?: string | null) => unknown
   /** a raw request: path is sent as is (no URL normalisation) */
   send: (method: string, path: string, opts?: { headers?: Record<string, string>; body?: string | Buffer; noDefaults?: boolean }) => Promise<{ status: number; headers: Record<string, string | string[] | undefined>; text: string }>
   /** a request that looks as the viewer's own does (same-origin, with the token) */
@@ -88,7 +88,7 @@ export async function startPlugin(opts: Record<string, unknown> = {}, layout: "o
     viewer,
     token,
     imported: (file) => void graph.add(realpathSync(file)),
-    transform: (code, id) => sm.transform.call({}, code, id),
+    transform: (code, id, mappings) => sm.transform.call(mappings ? { getCombinedSourcemap: () => ({ mappings }) } : {}, code, id),
     close: () => new Promise<void>((ok) => srv.close(() => ok())),
   }
 }

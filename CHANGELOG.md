@@ -7,6 +7,17 @@ anything, they have to do.
 
 ## Unreleased
 
+- **The tweak panel's Apply works on Vite 8.** Vite 8 (oxc, with
+  `@vitejs/plugin-react` 6) writes the element's file as `fileName: _jsxFileName`
+  instead of a literal path, and Stavy only read the literal, so every Apply was
+  refused with "no element was built from that place". Both forms are read now
+  (checked on Vite 5.4, 6.4 and 8.1–8.3, React 18 and 19). When a build uses a
+  form Stavy does not know, the panel says so in plain words, naming your Vite and
+  plugin-react versions, instead of "reload and select again"; "Suggest change"
+  still works. To check from the terminal while the dev server runs:
+  `npm run stavy:validate -- --tweak-check --url <your dev server>`. Update
+  `scripts/stavy/` and restart the dev server; nothing to change in your code.
+
 **Security** (what you get, and what to do)
 
 - **A malformed URL no longer stops your dev server.** A request such as

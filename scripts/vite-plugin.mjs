@@ -7,7 +7,9 @@
 //   export default defineConfig({ plugins: [react(), stavy()] })
 //
 // What it adds, all under /__stavy/:
-//   GET    /__stavy/health          { ok, writable, rev, scan, refreshing, sourceChangedAt, token? }
+//   GET    /__stavy/health          { ok, writable, rev, scan, refreshing, sourceChangedAt, tweak, token? }
+//                                   tweak: { modules, readable, problem, vite, pluginReact }: whether element
+//                                   positions could be read from this build (no file paths)
 //                                   rev bumps on any content/manifest/snapshot change; token
 //                                   (this start's write token) only for a same-origin page
 //   GET    /stavy-content/entries.json  the names in stavy-content/decisions/ and changelog/ (one file per entry), worked
@@ -56,7 +58,7 @@ import { normalizeManifest, instanceKey, resolveDims, STATE_DIM } from "./lib/mo
 import { FRAME_HOOK } from "./lib/gate.mjs"
 import { ROUNDS_DIR, LEGACY_FILE } from "./lib/rounds.mjs"
 import { createTweaker } from "./lib/tweak-fs.mjs"
-import { sourceMapPlugin } from "./lib/source-map.mjs"
+import { createSourceStatus, sourceMapPlugin } from "./lib/source-map.mjs"
 import { deleteContentFile, isReviewPath, writeContentFile } from "./lib/content-fs.mjs"
 import { buildEntriesIndex } from "./lib/entries-fs.mjs"
 import { guardWrite, exposureWarning, hostAllowed, IMAGE_EXT, LIMITS, mayHaveToken, newToken, tokenMatches } from "./lib/guard.mjs"
@@ -112,6 +114,8 @@ export default function stavy(opts = {}) {
 
   // Files and element places the dev server compiled this session: the only ones a tweak edits.
   const places = new Map()
+  // What could and could not be read from the build (a compiler form Stavy does not know is said, not hidden).
+  const sourceStatus = createSourceStatus()
   // The app's module graph, once the server exists: a compiled file counts only when another module imports it,
   // or a page of the app (an .html file in the project root) loads it with <script src>. A file that was only
   // fetched by its URL is compiled too, but nothing in the app refers to it.
@@ -146,7 +150,7 @@ export default function stavy(opts = {}) {
       return false // fail closed
     }
   }
-  const tweaker = createTweaker(cwd, { places, inGraph })
+  const tweaker = createTweaker(cwd, { places, inGraph, status: sourceStatus })
   // The write token for this start of the dev server (see guard.mjs): given by
   // GET /__stavy/health to the viewer's own page, required on every write.
   const token = opts.writes === false ? null : newToken()
@@ -545,6 +549,7 @@ export default function stavy(opts = {}) {
               autoRefresh: !!auto && !auto.off,
               refreshing: r.refreshing,
               sourceChangedAt: r.sourceChangedAt,
+              tweak: sourceStatus.summary(),
             })
           }
           if (route === "visible") {
@@ -651,5 +656,5 @@ export default function stavy(opts = {}) {
       this.emitFile({ type: "asset", fileName: "stavy-content/entries.json", source: JSON.stringify(buildEntriesIndex(contentDir)) })
     },
   }
-  return [main, sourceMapPlugin({ places }), entries]
+  return [main, sourceMapPlugin({ places, status: sourceStatus, root: cwd }), entries]
 }

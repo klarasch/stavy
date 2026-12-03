@@ -6,6 +6,9 @@
 // the viewer never reads the prototype's source.
 //
 //   node scripts/validate.mjs [stavy.json] [--coverage] [--snapshots <dir>] [--require-schema] [--strict]
+//   node scripts/validate.mjs --tweak-check [--url http://localhost:5173]
+//     asks the running dev server whether the tweak panel can read where elements were written in this
+//     build (Vite / plugin-react version, how many modules it read); exit 1 when it cannot or did not check
 //
 // Exit code 1 on errors; warnings never fail the run. Loose by design (SPEC §0): the
 // errors are what would break the viewer (an unparsable file, a page that cannot be
@@ -477,8 +480,35 @@ export function fidelitySummary(pages = []) {
   return `fidelity: ${parts.length ? parts.join(" · ") : "no screens"}`
 }
 
+/**
+ * --tweak-check: what the running dev server says about reading element positions (GET /__stavy/health → tweak).
+ * @returns {Promise<{ ok: boolean, lines: string[] }>}
+ */
+export async function tweakCheck(url, fetchImpl = fetch) {
+  const base = url.replace(/\/+$/, "")
+  let health
+  try {
+    const r = await fetchImpl(`${base}/__stavy/health`, { signal: AbortSignal.timeout(3000) })
+    health = await r.json()
+  } catch {
+    return { ok: false, lines: [`tweak: no Stavy dev server answered at ${base}. Start it (npm run dev), open one screen in the viewer, and run again; --url if it runs elsewhere.`] }
+  }
+  const t = health?.tweak
+  if (!t || typeof t !== "object") return { ok: false, lines: ["tweak: the dev server answers but reports no tweak status: update Stavy's scripts (npm run init) and restart the dev server."] }
+  const tools = `Vite ${field(t.vite ?? "?", 40)} / plugin-react ${field(t.pluginReact ?? "?", 40)}`
+  if (t.problem) return { ok: false, lines: [`tweak: ${field(t.problem, 400)}.`, "  See docs/INSPECT-ADAPTERS.md §10 (tweak panel requirements and troubleshooting)."] }
+  if (!t.modules) return { ok: false, lines: [`tweak: not checked yet (${tools}): the dev server has compiled no screen with JSX. Open one in the viewer and run again.`] }
+  return { ok: true, lines: [`tweak: ok, element positions read from ${Number(t.readable)} of ${Number(t.modules)} compiled modules (${tools}). Apply can write.`] }
+}
+
 async function main() {
   const argv = process.argv.slice(2)
+  if (argv.includes("--tweak-check")) {
+    const i = argv.lastIndexOf("--url")
+    const r = await tweakCheck(i >= 0 && argv[i + 1] ? argv[i + 1] : "http://localhost:5173")
+    for (const l of r.lines) console.log(l)
+    process.exit(r.ok ? 0 : 1)
+  }
   const flags = { coverage: false, snapshots: null, requireSchema: false, strict: false }
   const positional = []
   for (let i = 0; i < argv.length; i++) {

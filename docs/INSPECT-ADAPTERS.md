@@ -439,9 +439,7 @@ it wraps the app's own `react/jsx-dev-runtime` import and keeps the place in
 a `WeakMap`, so nothing is added to your DOM or props, and no convention is
 imposed on your code. It does not rely on React 19's debug info: it reads the
 `source` argument React's dev JSX call has always been given, in React 18 as
-in 19. **React 18 is expected to work but has not been run yet: verify it
-once on your app** (select an element, the Tweak section shows
-`file:line`; if it doesn't, tell us).
+in 19.
 
 Apply rewrites only an **exact literal** on that element's opening tag:
 `className="a b"`, `className={"a b"}`, `variant="outline"`. It refuses, and
@@ -457,3 +455,31 @@ The change is the smallest possible (one value on one line), the last twenty
 writes can be undone from the panel while the file is untouched since, and a
 published build has no endpoint: reviewers there only get "Suggest change".
 Rendered many times (a list)? One source line is one change for all of them.
+
+### Tweak panel requirements and troubleshooting
+
+Apply needs a Vite dev server (`vite`, not a build or `vite preview`) with
+`@vitejs/plugin-react` (or `-swc`) and the automatic JSX runtime, and
+`stavy()` in `vite.config`. Checked on Vite 5.4, 6.4 and 8.1–8.3 with
+plugin-react 4.7 and 6.0–6.1, React 18 and 19. Compilers write the element's
+file in two forms, both read: a literal path (esbuild, Vite ≤ 7 with
+plugin-react 4) and `fileName: _jsxFileName` with one
+`var _jsxFileName = "/abs/path"` at the top of the module (oxc in Vite 8, and
+Babel). A module may only name its own file inside the project; anything
+else is ignored.
+
+When the panel shows `Stavy could not read source positions from this build:
+Vite X / plugin-react Y produces a form it does not know (…)`, your toolchain
+compiles JSX in a way Stavy does not read yet. Apply stays off for that file;
+"Suggest change" still works. Send us that line (the part in brackets is the
+form it saw). Other messages: "not a file this page was built from" or "no
+element was built from that place" mean the file changed or the server
+restarted since the page loaded; reload and select again. No `file:line` at
+all in the Tweak section means the page was not built by the dev server with
+`stavy()` loaded, or uses another JSX runtime (`jsxImportSource`, such as
+Emotion's); there is nothing to apply then.
+
+To check without the browser: start the dev server, open one screen, then
+`npm run stavy:validate -- --tweak-check --url http://localhost:5173`. It
+prints the Vite and plugin-react versions, how many modules it could read,
+and the same message when it could not (exit 1).
