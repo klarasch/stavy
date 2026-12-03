@@ -20,15 +20,21 @@ refactors. Home shows the latest entries.
 
 ## Decision log
 
-When the person makes a design decision in conversation, record it in
-`stavy-content/decisions.md`, newest first:
+When the person makes a design decision in conversation, record it with the
+script, one file per decision (no numbering, so branches never conflict):
 
-```md
-## 2026-10-20 — Rejecting an expense always asks for a reason
-**Why:** what made this the choice, in their words.
-**Alternatives:** what else was on the table.
-**Status:** decided
+```
+npm run stavy:decide -- "<title>" --why "<their reason, in their words>" \
+  [--alternatives "<what else was on the table>"] \
+  [--status decided|open|superseded] [--superseded-by <file-name-without-.md>]
 ```
 
-Status is `decided`, `open` or `superseded`. Record only what the person
-actually decided; never invent a decision or its reasons, and ask if unsure.
+It writes `stavy-content/decisions/<YYYY-MM-DD>-<slug>.md` and prints the path;
+it never overwrites. The file is `# Title`, then `**Why:**`, `**Alternatives:**`,
+`**Status:**` lines. To change a decision's status, edit that line in its file.
+An old `stavy-content/decisions.md` is still read and shown after these;
+never add to it or rewrite it (`npm run stavy:migrate -- --decisions` splits it
+when the person asks).
+
+Record only what the person actually decided; never invent a decision or its
+reasons, and ask if unsure.

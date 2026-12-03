@@ -154,13 +154,16 @@ try {
   writeFileSync(join(scratch, "package.json"), '{"name":"release-selftest"}\n')
   const init = (...args) => execFileSync("node", [join(stage, "scripts/init.mjs"), scratch, ...args], { encoding: "utf8" })
   init()
-  for (const f of ["public/stavy/index.html", "scripts/stavy/scan.mjs", "scripts/stavy/lib/viewport.mjs", "STAVY.md", ".stavy/lock.json"]) {
+  for (const f of ["public/stavy/index.html", "scripts/stavy/scan.mjs", "scripts/stavy/lib/viewport.mjs", "scripts/stavy/decide.mjs", "scripts/stavy/lib/entries-fs.mjs", "STAVY.md", ".stavy/lock.json"]) {
     if (!existsSync(join(scratch, f))) die(`self-test: install did not write ${f}`)
   }
   const lock = JSON.parse(readFileSync(join(scratch, ".stavy/lock.json"), "utf8"))
   if (lock.upstream.version !== version || lock.upstream.commit !== commit) die("self-test: lock does not record this release")
   if (!/nothing — already on this release/.test(init())) die("self-test: a second run was not a no-op")
   execFileSync("node", [join(scratch, "scripts/stavy/validate.mjs"), join(scratch, "public/stavy.json")], { encoding: "utf8", cwd: scratch })
+  // The installed decide script runs from the installed copy and writes a decision file.
+  const out = execFileSync("node", [join(scratch, "scripts/stavy/decide.mjs"), "Self-test", "--why", "the release checks it"], { encoding: "utf8", cwd: scratch })
+  if (!/stavy-content\/decisions\/\d{4}-\d{2}-\d{2}-self-test\.md/.test(out)) die(`self-test: stavy:decide printed ${out}`)
 } catch (e) {
   die(`self-test failed:\n${e.stdout ?? ""}${e.stderr ?? ""}${e.message}`)
 } finally {

@@ -44,7 +44,7 @@ npm run stavy:log -- "<what>" "<why>" [states]
 It appends a line with the real time and commit to
 `stavy-content/log/<YYYY-MM-DD>.md`. Never write that file or the time by
 hand. Also log decisions you make alone ("decided: ...") and everything you
-fake ("faked: ...").
+fake ("faked: ..."). Decisions the person makes: `reference/handover.md`.
 
 ## Review comments
 

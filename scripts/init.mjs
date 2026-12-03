@@ -317,6 +317,7 @@ const want = {
   "stavy:format": "node scripts/stavy/format.mjs public/stavy.json",
   "stavy:publish": "node scripts/stavy/publish.mjs",
   "stavy:log": "node scripts/stavy/log.mjs",
+  "stavy:decide": "node scripts/stavy/decide.mjs",
   "stavy:address": "node scripts/stavy/address.mjs",
   "stavy:ls": "node scripts/stavy/ls.mjs --manifest public/stavy.json",
   "stavy:pick": "node scripts/stavy/pick.mjs --manifest public/stavy.json",

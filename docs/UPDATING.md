@@ -61,7 +61,7 @@ description: Operate the Acme prototype workspace — register pages, write scen
 - Every scenario starts from the dashboard.
 - Our components come from the Acme kit; never restyle one inline.
 - Every board leads with a markdown block linking the PRD and the ticket.
-- Notes: yellow for open questions only; decisions go in decisions.md.
+- Notes: yellow for open questions only; decisions go in stavy-content/decisions/ (npm run stavy:decide).
 ```
 
 After editing either file, run `npm run stavy:update` to compose them into

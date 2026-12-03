@@ -389,8 +389,9 @@ manifest entries. They sit next to the manifest, in `public/stavy-content/`:
 ```
 stavy-content/
   index.json          which boards and docs exist, in order; `links` (PRD, tickets, Figma, repo) for Home
-  changelog.md        what changed on the map, newest first
-  decisions.md        the decision log
+  changelog/<date>-<slug>.md   one changelog entry per file (no numbers: branches never conflict)
+  decisions/<date>-<slug>.md   one decision per file (npm run stavy:decide)
+  changelog.md, decisions.md   the single files older workspaces have: still read, shown after the entry files
   boards/<id>.json    one board per file
   docs/<id>.md        Markdown docs
   assets/             images and SVGs
