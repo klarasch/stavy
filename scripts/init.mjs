@@ -312,7 +312,7 @@ const basePath = detectedBase?.base
 const SNAPSHOTS = ".stavy/snapshots" // a cache outside public/, so a build never copies it into dist/
 const want = {
   "stavy:validate": "node scripts/stavy/validate.mjs public/stavy.json --coverage",
-  "stavy:scan": `node scripts/stavy/scan.mjs public/stavy.json --url http://localhost:5173${basePath ? ` --app ${basePath}` : ""} --out ${SNAPSHOTS}`,
+  "stavy:scan": `node scripts/stavy/scan.mjs public/stavy.json${basePath ? ` --app ${basePath}` : ""} --out ${SNAPSHOTS}`,
   "stavy:migrate": "node scripts/stavy/migrate.mjs public/stavy.json",
   "stavy:format": "node scripts/stavy/format.mjs public/stavy.json",
   "stavy:publish": "node scripts/stavy/publish.mjs",
@@ -440,8 +440,9 @@ Done (Stavy ${short}). Nothing under src/ was touched. Next:
      ("Event search"), not the repo. Home and every page header show it.${opt("--name") ? ` (Set to "${opt("--name")}".)` : ""}
      Register screens in public/stavy.json: one entry per screen, its states as named URLs
      ("states": [{ "id": "empty", "url": "/contacts?scene=empty" }]). Dimensions are optional.
-  5. npm run stavy:scan     → captures new or missing states only (a cache; never committed). Set its --url
-     to your dev server's port in package.json if it isn't 5173.
+  5. npm run stavy:scan     → captures new or missing states only (a cache; never committed). It finds this
+     project's own dev server (vite config port, then common ports) and refuses another project's;
+     pass --url or set STAVY_URL to name it.
      npm run stavy:validate → manifest, boards and references; only a state that won't load is an error
   6. Add "@STAVY.md" to your CLAUDE.md: that import is what loads the rules (the skill does not read them again).
      Then list where screens, fixtures and the kit live in ${RULES_LOCAL} under "## Where things live" (see the skill's recipes).

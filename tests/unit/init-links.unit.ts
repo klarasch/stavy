@@ -60,7 +60,7 @@ describe("init says what it kept (D4)", () => {
     const r = init()
     expect(r.status, r.stderr).toBe(0)
     expect(r.stdout).toContain("kept your existing stavy:scan")
-    expect(r.stdout).toContain("it would have written: node scripts/stavy/scan.mjs public/stavy.json --url http://localhost:5173 --app /proto/")
+    expect(r.stdout).toContain("it would have written: node scripts/stavy/scan.mjs public/stavy.json --app /proto/")
     expect(r.stdout).toMatch(/base path \/proto\/.*not used/)
     expect(JSON.parse(readFileSync(join(app, "package.json"), "utf8")).scripts["stavy:scan"]).toBe("echo my own scan")
   })

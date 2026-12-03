@@ -9,7 +9,7 @@
 // references, and write <out>/<stem>.webp plus an entry in <out>/index.json
 // keyed by instanceKey / variantKey (scripts/lib/model.mjs).
 //
-//   node scripts/scan.mjs [stavy.json] [--url http://localhost:5173] [--app /base] [--out .stavy/snapshots]
+//   node scripts/scan.mjs [stavy.json] [--url http://localhost:5173 | STAVY_URL] [--app /base] [--out .stavy/snapshots]
 //                         [--keys a,b] [--all] [--only <pageId>] [--workers 4] [--strict]
 //                         [--width 1920] [--height 1080] [--dpr 1] [--dark]
 //
@@ -34,6 +34,7 @@ import { existsSync } from "node:fs"
 import { resolve } from "node:path"
 import { chromium } from "playwright"
 import { runScan } from "./lib/capture.mjs"
+import { chooseUrl } from "./lib/dev-server.mjs"
 
 const argv = process.argv.slice(2)
 const VALUE_OPTS = new Set(["--url", "--app", "--out", "--only", "--width", "--height", "--dpr", "--keys", "--workers"])
@@ -44,11 +45,21 @@ const opt = (name, def) => {
 const positional = argv.filter((a, i) => !a.startsWith("--") && !VALUE_OPTS.has(argv[i - 1]))
 const manifestPath = resolve(positional[0] ?? (existsSync("stavy.json") ? "stavy.json" : "public/stavy.json"))
 
+// Whose server? An explicit address (--url, STAVY_URL) is checked against /__stavy/health and refused when it is another
+// project's; with none, the vite config's port and the common ports are probed for this project's own server.
+const chosen = await chooseUrl({ explicit: opt("--url", process.env.STAVY_URL), app: opt("--app", "") })
+if (chosen.error) {
+  console.error(`stavy:scan: ${chosen.error}`)
+  process.exit(2)
+}
+if (chosen.note) console.error(`stavy:scan: ${chosen.note}`)
+console.log(`scanning ${chosen.url}${opt("--app", "") ? ` (app at ${opt("--app", "")})` : ""}`)
+
 let browser
 const { code } = await runScan(
   {
     manifestPath,
-    url: opt("--url", "http://localhost:5173"),
+    url: chosen.url,
     app: opt("--app", undefined),
     out: opt("--out", undefined),
     only: opt("--only", null),

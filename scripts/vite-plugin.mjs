@@ -59,6 +59,7 @@ import { createTweaker } from "./lib/tweak-fs.mjs"
 import { sourceMapPlugin } from "./lib/source-map.mjs"
 import { deleteContentFile, isReviewPath, writeContentFile } from "./lib/content-fs.mjs"
 import { buildEntriesIndex } from "./lib/entries-fs.mjs"
+import { projectId } from "./lib/dev-server.mjs"
 import { guardWrite, exposureWarning, hostAllowed, IMAGE_EXT, LIMITS, mayHaveToken, newToken, tokenMatches } from "./lib/guard.mjs"
 import { applyOps, gitInfo, migrateLegacy, readRounds } from "./lib/rounds-fs.mjs"
 
@@ -537,6 +538,7 @@ export default function stavy(opts = {}) {
             return json(res, 200, {
               ok: true,
               writable: opts.writes !== false,
+              project: projectId(server.config.root ?? cwd), // which repo this server belongs to (a hash, not the path): stavy:scan checks it
               ...(token && mayHaveToken(req) ? { token } : {}),
               rev,
               user: gitUser(),
