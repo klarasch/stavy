@@ -259,8 +259,8 @@ export function BoardView() {
                         <PsDivider key="d0" />,
                       ]
                     : []),
-                  moreItem({ key: "inspect", label: "Inspect", text: true, toggle: true, tip: "Inspect: hover a screen to read its live DOM", icon: <Crosshair />, keys: ["I"], active: inspect, disabled: editMode, onSelect: () => toggleTool("i") }),
-                  moreItem({ key: "tweak", label: "Tweak", text: true, toggle: true, tip: "Tweak: change spacing, alignment or a variant on a screen", icon: <SlidersVertical />, keys: ["R"], active: tweak, disabled: editMode, onSelect: () => toggleTool("tw") }),
+                  moreItem({ key: "inspect", label: "Inspect", toggle: true, tip: "Inspect: hover a screen to read its live DOM", icon: <Crosshair />, keys: ["I"], active: inspect, disabled: editMode, onSelect: () => toggleTool("i") }),
+                  moreItem({ key: "tweak", label: "Tweak", toggle: true, tip: "Tweak: change spacing, alignment or a variant on a screen", icon: <SlidersVertical />, keys: ["R"], active: tweak, disabled: editMode, onSelect: () => toggleTool("tw") }),
                   moreItem({ key: "live", label: "Live", text: true, toggle: true, tip: "Live frames instead of snapshots for cards near the viewport", icon: <Play />, keys: ["L"], active: liveMode, onSelect: () => setFlag("live", !liveMode) }),
                   <PsDivider key="d1" />,
                   <PsButton
