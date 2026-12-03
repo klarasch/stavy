@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import { BookOpen, ChevronDown, ExternalLink, FileText, Globe, Layers, Link as LinkIcon, Map as MapIcon, Pencil, Plus, Presentation, Trash2 } from "../icons"
 import { cn } from "../cn"
-import { manifest, loadBoard, loadText, useManifestRev, pageUrl, contentUrl } from "../manifest"
+import { manifest, loadBoard, useManifestRev, pageUrl, contentUrl } from "../manifest"
 import { StatusControl, statusLabel } from "../status"
 import { fetchCommits, useContentRev, useDev, type RepoCommit } from "../dev"
 import { HelpButton, ShortcutsSheet, ThemeToggle, cycleTheme, useChrome, useHotkeys } from "../chrome"
@@ -12,13 +12,15 @@ import { PageSwitcher } from "../boards/PageSwitcher"
 import { boardHref, docHref, mapHref, saveLinks, useContentIndex, useSnapshotsRev } from "../boards/store"
 import { boardCover } from "../boards/resolve"
 import type { BoardFile, BoardItem, ContentLink, ReadyMark } from "../types"
-import { parseDecision, relativeDate, splitSections, type Section } from "./sections"
+import { parseDecision, relativeDate, type Section } from "./sections"
+import { allSections, useLogEntries } from "./useLog"
 
 /**
  * Home: the front page of a workspace. What this is, where its work lives
  * elsewhere (links), the boards and docs, what changed lately and what was
- * decided. Everything is read from stavy-content/ — index.json, changelog.md,
- * decisions.md — so an agent keeps it current by editing files.
+ * decided. Everything is read from stavy-content/ — index.json, the entries in
+ * changelog/ and decisions/ (one file each; the old changelog.md and decisions.md
+ * are still read, after them) — so an agent keeps it current by editing files.
  */
 export function HomePage() {
   const index = useContentIndex()
@@ -26,10 +28,10 @@ export function HomePage() {
   const { hidden, theme, setTheme } = useChrome()
   useManifestRev()
   useHotkeys({ t: () => setTheme(cycleTheme(theme)) })
-  const changelog = useText("changelog.md")
-  const decisions = useText("decisions.md")
-  const changes = useMemo(() => (changelog ? splitSections(changelog).slice(0, 3) : []), [changelog])
-  const decided = useMemo(() => (decisions ? splitSections(decisions).slice(0, 4).map(parseDecision) : []), [decisions])
+  const changelog = useLogEntries("changelog", 3)
+  const decisions = useLogEntries("decisions", 4)
+  const changes = useMemo(() => allSections(changelog.files, changelog.legacy).slice(0, 3), [changelog])
+  const decided = useMemo(() => allSections(decisions.files, decisions.legacy).slice(0, 4).map(parseDecision), [decisions])
   const commits = useCommits()
   const boards = index.boards ?? []
   const docs = index.docs ?? []
@@ -110,8 +112,8 @@ export function HomePage() {
                 What changed <Link to={docHref("changelog")} className="ps-home-more">All changes</Link>
               </h2>
               <div className="ps-home-changes">
-                {changes.map((c) => (
-                  <ChangeEntry key={c.title} section={c} />
+                {changes.map((c, i) => (
+                  <ChangeEntry key={`${i}-${c.title}`} section={c} />
                 ))}
               </div>
             </section>
@@ -129,7 +131,12 @@ export function HomePage() {
                       <span className="ps-home-decision-t">{d.title}</span>
                       {d.status && <span className={cn("ps-chip ps-chip-sm", `ps-status-${d.status.toLowerCase().split(/\W/)[0]}`)}>{d.status}</span>}
                     </div>
-                    {d.date && <div className="ps-sub">{d.date}</div>}
+                    {(d.date || d.supersededBy) && (
+                      <div className="ps-sub">
+                        {d.date}
+                        {d.supersededBy ? `${d.date ? " · " : ""}replaced by ${d.supersededBy}` : ""}
+                      </div>
+                    )}
                     {d.why && <p>{d.why}</p>}
                     {d.alternatives && (
                       <p className="ps-sub">
@@ -162,23 +169,6 @@ export function HomePage() {
       </main>
     </div>
   )
-}
-
-/** A Markdown file in stavy-content, live-reloaded in dev; null until loaded or when absent. */
-function useText(file: string): string | null {
-  const rev = useContentRev()
-  const [text, setText] = useState<string | null>(null)
-  useEffect(() => {
-    let off = false
-    loadText(file).then(
-      (t) => !off && setText(t),
-      () => !off && setText(null)
-    )
-    return () => {
-      off = true
-    }
-  }, [file, rev])
-  return text
 }
 
 function useCommits(): RepoCommit[] | null {

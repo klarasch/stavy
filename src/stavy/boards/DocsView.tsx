@@ -6,6 +6,7 @@ import { manifest } from "../manifest"
 import { useDev, writeContent } from "../dev"
 import { HelpButton, PsButton, PsDivider, ShortcutsSheet, ThemeToggle, cycleTheme, useChrome, useHotkeys } from "../chrome"
 import { Markdown, useMarkdownSource } from "./MarkdownView"
+import { composedMarkdown, useLogEntries } from "../home/useLog"
 import { PageSwitcher } from "./PageSwitcher"
 import { createDoc, docHref, useContentIndex } from "./store"
 import { DocCommentLayer } from "../comments/DocCommentLayer"
@@ -73,7 +74,14 @@ export function DocsView() {
   const id = sp.get("doc") || docs[0]?.id || ""
   const current = docs.find((d) => d.id === id)
   const docComments = comments.filter((c) => c.doc === id && !c.resolved).length
-  const { text, error } = useMarkdownSource(id ? docPath(current, id) : undefined)
+  // The changelog and the decision log are one file per entry (changelog/, decisions/) plus, in older
+  // workspaces, one single file; shown as one document, read-only (each entry is edited as its own file).
+  const logKind = (id === "changelog" || id === "decisions") && (!current?.src || current.src === BUILTIN_DOCS.find((b) => b.id === id)?.src) ? id : null
+  const log = useLogEntries(logKind)
+  const plain = useMarkdownSource(id && !logKind ? docPath(current, id) : undefined)
+  const logText = logKind && log.ready ? composedMarkdown(logKind, log.files, log.legacy) : null
+  const text = logKind ? logText : plain.text
+  const error = logKind ? (log.ready && !logText?.replace(/^#.*$/m, "").trim() ? "No entries yet." : null) : plain.error
   const [saving, setSaving] = useState(false)
   const [newTitle, setNewTitle] = useState<string | null>(null)
   useEffect(() => setEditing(null), [id])
@@ -112,7 +120,7 @@ export function DocsView() {
             <PageSwitcher current={{ kind: "docs" }} />
           </div>
           <div className="ps-glass rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
-            {dev?.writable && current && (
+            {dev?.writable && current && !logKind && (
               <>
                 {editing == null ? (
                   <PsButton tip="Edit this doc as Markdown" tipBelow onClick={() => setEditing(text ?? "")} disabled={text == null}>

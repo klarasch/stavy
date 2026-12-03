@@ -28,6 +28,8 @@ export interface Decision {
   why?: string
   alternatives?: string
   status?: string
+  /** The file name (without .md) of the decision that replaced this one */
+  supersededBy?: string
 }
 
 /** `## 2026-10-12 — Decision` with `**Why:**`, `**Alternatives:**`, `**Status:**` lines. */
@@ -35,8 +37,11 @@ export function parseDecision(s: Section): Decision {
   const m = /^(\d{4}-\d{2}-\d{2})\s*[—–-]\s*(.+)$/.exec(s.title)
   const d: Decision = m ? { date: m[1], title: m[2] } : { title: s.title }
   for (const line of s.body.split("\n")) {
-    const f = /^(why|alternatives|status)\s*:\s*(.*)$/i.exec(line.replace(/[*_]/g, "").replace(/^[\s>-]+/, ""))
-    if (f) d[f[1].toLowerCase() as "why" | "alternatives" | "status"] = f[2].trim()
+    const f = /^(why|alternatives|status|superseded by)\s*:\s*(.*)$/i.exec(line.replace(/[*_]/g, "").replace(/^[\s>-]+/, ""))
+    if (!f) continue
+    const k = f[1].toLowerCase()
+    if (k === "superseded by") d.supersededBy = f[2].trim()
+    else d[k as "why" | "alternatives" | "status"] = f[2].trim()
   }
   return d
 }

@@ -286,3 +286,19 @@ describe("G7: the content writer's JSON check is not case-sensitive", () => {
     }
   })
 })
+
+describe("decisions/ and changelog/ hold one file per entry", () => {
+  it("the viewer can write an entry file there, and the listing names it (newest first)", async () => {
+    const put = await h.viewer("PUT", "/__stavy/content/decisions/2026-10-17-x.md", "# X\n\n**Why:** y\n")
+    expect(put.status).toBe(200)
+    await h.viewer("PUT", "/__stavy/content/decisions/2026-10-18-a.md", "# A\n")
+    await h.viewer("PUT", "/__stavy/content/changelog/2026-10-01-c.md", "# C\n")
+    const r = await h.send("GET", "/stavy-content/entries.json")
+    expect(r.status).toBe(200)
+    expect(JSON.parse(r.text)).toEqual({ decisions: ["2026-10-18-a.md", "2026-10-17-x.md"], changelog: ["2026-10-01-c.md"] })
+    expect((await h.send("GET", "/stavy-content/entries.json", { headers: { host: "evil.com" } })).text).toBe("next")
+  })
+  it("the listing is empty, not an error, when there are no entry folders", async () => {
+    expect(JSON.parse((await h.send("GET", "/stavy-content/entries.json")).text)).toEqual({ decisions: [], changelog: [] })
+  })
+})

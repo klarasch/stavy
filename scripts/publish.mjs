@@ -35,6 +35,7 @@ import { join, resolve, dirname } from "node:path"
 import { spawnSync, spawn, execFileSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { homedir } from "node:os"
+import { buildEntriesIndex } from "./lib/entries-fs.mjs"
 import { RULES, createDistServer, dirSize, kb, listenLocal, listTree, scanLeaks, scanWarnings, stripReviews, summariseTree } from "./lib/publish-check.mjs"
 
 const argv = process.argv.slice(2)
@@ -129,6 +130,11 @@ if (!existsSync(manifest)) {
   console.error(`publish: ${manifest} not found — is --dist right, and does the build copy public/ (stavy.json, stavy/, stavy-content/)?`)
   process.exit(1)
 }
+
+// The viewer finds the per-entry decision and changelog files (stavy-content/decisions/, changelog/) through a
+// listing, as a static host can not list a folder. Made here from what is really in dist/, after the strip.
+mkdirSync(join(dist, "stavy-content"), { recursive: true })
+writeFileSync(join(dist, "stavy-content", "entries.json"), JSON.stringify(buildEntriesIndex(join(dist, "stavy-content"))))
 
 // Stamp the build with the commit and branch it was made from, so a comment
 // made on the published viewer records the version it was made on.
