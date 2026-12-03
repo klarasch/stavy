@@ -26,9 +26,31 @@ export function listEntryNames(contentDir, kind) {
   )
 }
 
+/** Checkpoint notes, `changes/<date>-<name>.md`, newest first (the .json facts and picture folders are not listed). */
+export function listChangeNotes(contentDir) {
+  const dir = join(contentDir, "changes")
+  if (!existsSync(dir)) return []
+  let names
+  try {
+    names = readdirSync(dir)
+  } catch {
+    return []
+  }
+  return sortEntryNames(
+    names.filter((n) => {
+      if (!ENTRY_NAME.test(n)) return false
+      try {
+        return lstatSync(join(dir, n)).isFile()
+      } catch {
+        return false
+      }
+    })
+  )
+}
+
 /** What the viewer asks for as `stavy-content/entries.json`: the entry names of every log, newest first. */
 export function buildEntriesIndex(contentDir) {
-  return { decisions: listEntryNames(contentDir, "decisions"), changelog: listEntryNames(contentDir, "changelog") }
+  return { decisions: listEntryNames(contentDir, "decisions"), changelog: listEntryNames(contentDir, "changelog"), changes: listChangeNotes(contentDir) }
 }
 
 /**

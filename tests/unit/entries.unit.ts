@@ -87,7 +87,15 @@ describe("on disk", () => {
     expect(listEntryNames(root, "decisions")).toEqual(["2026-10-17-b.md", "2026-10-09-a.md"])
     expect(listEntryNames(root, "changelog")).toEqual([])
     put("changelog/2026-10-01-c.md", "# C")
-    expect(buildEntriesIndex(root)).toEqual({ decisions: ["2026-10-17-b.md", "2026-10-09-a.md"], changelog: ["2026-10-01-c.md"] })
+    expect(buildEntriesIndex(root)).toEqual({ decisions: ["2026-10-17-b.md", "2026-10-09-a.md"], changelog: ["2026-10-01-c.md"], changes: [] })
+  })
+  it("lists checkpoint notes (changes/*.md) newest first, not the facts, folders or other names", () => {
+    put("changes/2026-11-14-rbac-v1.md", "# v1")
+    put("changes/2026-11-20-rbac-v2.md", "# v2")
+    put("changes/2026-11-20-rbac-v2.json", "{}")
+    put("changes/notes.md", "x")
+    mkdirSync(join(root, "changes/2026-11-21-folder.md"))
+    expect(buildEntriesIndex(root).changes).toEqual(["2026-11-20-rbac-v2.md", "2026-11-14-rbac-v1.md"])
   })
   it("writes a new file, never overwrites, and suffixes a same-day same-title entry", () => {
     const a = writeEntry(root, "decisions", "2026-10-17", "Same title", "# one\n")
