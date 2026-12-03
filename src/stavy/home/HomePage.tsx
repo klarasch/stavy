@@ -1,14 +1,15 @@
 import { isSafeLink } from "./safeLink"
 import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
-import { BookOpen, ChevronDown, ExternalLink, FileText, Globe, Layers, Link as LinkIcon, Map as MapIcon, Pencil, Plus, Presentation, Trash2 } from "../icons"
+import { BookOpen, ChevronDown, ExternalLink, FileText, Globe, Link as LinkIcon, Map as MapIcon, Pencil, Plus, Presentation, Trash2 } from "../icons"
 import { cn } from "../cn"
 import { manifest, loadBoard, useManifestRev, pageUrl, contentUrl } from "../manifest"
 import { StatusControl, statusLabel } from "../status"
 import { fetchCommits, useContentRev, useDev, type RepoCommit } from "../dev"
-import { HelpButton, ShortcutsSheet, ThemeToggle, cycleTheme, useChrome, useHotkeys } from "../chrome"
+import { ShortcutsSheet, cycleTheme, useChrome, useHotkeys } from "../chrome"
+import { NAV_SHORTCUTS, NavPill, TopBar, useChromeItems } from "../nav"
+import { DesignFile } from "../mark"
 import { Markdown } from "../boards/MarkdownView"
-import { PageSwitcher } from "../boards/PageSwitcher"
 import { boardHref, docHref, mapHref, saveLinks, useContentIndex, useSnapshotsRev } from "../boards/store"
 import { boardCover } from "../boards/resolve"
 import type { BoardFile, BoardItem, ContentLink, ReadyMark } from "../types"
@@ -36,26 +37,12 @@ export function HomePage() {
   const boards = index.boards ?? []
   const docs = index.docs ?? []
   const product = manifest.product
+  const chromeItems = useChromeItems()
 
   return (
     <div className="ps h-screen flex flex-col" style={{ background: "var(--ps-canvas-bg)" }} data-testid="home">
-      {!hidden && (
-        <div className="ps-topbar-flow">
-          <div className="ps-glass ps-bar-title rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
-            <Layers className="size-4" style={{ color: "var(--ps-muted)" }} />
-            <span className="font-semibold text-[13px]">Stavy</span>
-            <span style={{ color: "var(--ps-faint)" }}>/</span>
-            <span className="font-medium text-[13px]">{product.name}</span>
-            <span style={{ color: "var(--ps-faint)" }}>/</span>
-            <PageSwitcher current={{ kind: "home" }} />
-          </div>
-          <div className="ps-glass ps-bar-tools rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
-            <ThemeToggle tipBelow />
-            <HelpButton tipBelow />
-          </div>
-        </div>
-      )}
-      <ShortcutsSheet items={[["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"]]} />
+      {!hidden && <TopBar flow nav={<NavPill current={{ kind: "home" }} />} tools={chromeItems} />}
+      <ShortcutsSheet items={[...NAV_SHORTCUTS, ["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"]]} />
 
       <main className="flex-1 min-h-0 overflow-y-auto">
         <div className="ps-home">
@@ -342,7 +329,7 @@ function ReadySection({ boardIds }: { boardIds: string[] }) {
 
 /* ---------------- links ---------------- */
 
-const KIND_ICON: Record<string, typeof Globe> = { prd: FileText, doc: BookOpen, repo: LinkIcon, figma: Layers, ticket: ExternalLink }
+const KIND_ICON: Record<string, (p: React.SVGProps<SVGSVGElement>) => React.ReactNode> = { prd: FileText, doc: BookOpen, repo: LinkIcon, figma: DesignFile, ticket: ExternalLink }
 
 function host(url: string) {
   try {

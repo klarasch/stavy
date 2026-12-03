@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { Crosshair, Layers, Maximize2, MessageCircle, MessageCirclePlus, Minus, Pencil, Play, Plus, Redo2, Undo2 } from "../icons"
+import { Crosshair, Maximize2, MessageCircle, MessageCirclePlus, Minus, Pencil, Play, Plus, Redo2, Undo2 } from "../icons"
 import { cn } from "../cn"
 import { manifest } from "../manifest"
 import { Inspector } from "../overlays/Inspector"
 import { cardHit } from "../canvas/cardHit"
 import { useDev } from "../dev"
-import { HelpButton, PsButton, PsDivider, ShortcutsSheet, ThemeToggle, cycleTheme, useChrome, useHotkeys } from "../chrome"
+import { PsButton, PsDivider, ShortcutsSheet, cycleTheme, useChrome, useHotkeys } from "../chrome"
+import { NAV_SHORTCUTS, NavPill, TopBar, moreItem, useChromeItems } from "../nav"
 import { PanZoom, clampK, type PanZoomHandle, type Transform } from "../canvas/PanZoom"
 import { CanvasInspectContext, CanvasViewportContext, type CanvasInspect, type CanvasViewport } from "../canvas/visibility"
 import type { BoardFile } from "../types"
 import { findItem, walkItems } from "./layout"
 import { AddPalette } from "./Palette"
-import { PageSwitcher } from "./PageSwitcher"
 import { rememberView } from "./store"
 import { SurfaceCommentLayer } from "../comments/SurfaceCommentLayer"
 import { CommentsPanel } from "../comments/CommentsPanel"
@@ -43,6 +43,7 @@ export function BoardView() {
   const dev = useDev()
   const writable = !!dev?.writable
   const { hidden, theme, setTheme, setHidden } = useChrome()
+  const chromeItems = useChromeItems()
 
   /* ---------------- modes ---------------- */
 
@@ -139,7 +140,9 @@ export function BoardView() {
       const v = `${Math.round(t.x)},${Math.round(t.y)},${t.k.toFixed(3)}`
       rememberView(`b:${id}`, v)
       if (sp.get("v") === v) return
-      const next = new URLSearchParams(sp)
+      // From the live URL: when the reader has just left this board (the mark, the switcher), never pull them back.
+      const next = new URLSearchParams(window.location.search)
+      if (next.get("b") !== id) return
       next.set("v", v)
       setSp(next, { replace: true })
     }, 300)
@@ -235,101 +238,93 @@ export function BoardView() {
           {!hidden && (
             <>
               <div className="ps-topstack">
-              <div className="ps-topbar">
-              <div className="ps ps-glass ps-bar-title rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
-                <Layers className="size-4" style={{ color: "var(--ps-muted)" }} />
-                <span className="font-semibold text-[13px]">Stavy</span>
-                <span style={{ color: "var(--ps-faint)" }}>/</span>
-                <span className="font-medium text-[13px]">{manifest.product.name}</span>
-                <span style={{ color: "var(--ps-faint)" }}>/</span>
-                <PageSwitcher current={{ kind: "board", id }} board={board} />
-                {board && (
-                  <StatusControl
-                    status={board.status}
-                    ready={board.ready}
-                    onChange={
-                      writable
-                        ? (v) => {
-                            const { status: _s, ready: _r, ...rest } = board
-                            commit({
-                              ...rest,
-                              ...(v ? { status: v } : {}),
-                              ...(v === "ready" ? { ready: { at: new Date().toISOString().slice(0, 10), ...(dev?.user ? { by: dev.user } : {}) } } : {}),
-                            })
-                          }
-                        : undefined
-                    }
-                  />
-                )}
-              </div>
-
-              <div className="ps ps-glass ps-bar-tools rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
-                {writable && (
-                  <>
-                    <PsButton active={editMode} tip="Edit this board" keys={["E"]} tipBelow onClick={() => setFlag("e", !editMode)}>
-                      <Pencil /> Edit
-                    </PsButton>
-                    {editMode && (
-                      <>
-                        <AddPalette onAdd={addItem} />
-                        <PsButton icon tip="Undo" keys={["⌘", "Z"]} tipBelow disabled={!canUndo} onClick={doUndo}>
-                          <Undo2 />
-                        </PsButton>
-                        <PsButton icon tip="Redo" keys={["⇧", "⌘", "Z"]} tipBelow disabled={!canRedo} onClick={doRedo}>
-                          <Redo2 />
-                        </PsButton>
-                        <span className={cn("ps-save", saveState === "error" && "is-error")} aria-live="polite">
-                          {saveState === "saving" ? "Saving…" : saveState === "error" ? "Not saved" : saveState === "saved" ? "Saved" : ""}
-                        </span>
-                      </>
-                    )}
-                    <PsDivider />
-                  </>
-                )}
-                <PsButton active={inspect} tip="Inspect: hover a screen to read its live DOM" keys={["I"]} tipBelow disabled={editMode} onClick={() => setFlag("i", !inspect)}>
-                  <Crosshair /> Inspect
-                </PsButton>
-                <PsButton active={liveMode} tip="Live frames instead of snapshots for cards near the viewport" keys={["L"]} tipBelow onClick={() => setFlag("live", !liveMode)}>
-                  <Play /> Live
-                </PsButton>
-                <PsDivider />
-                <PsButton
-                  icon
-                  active={placing}
-                  tip="Leave a comment: click an item or the board"
-                  keys={["M"]}
-                  tipBelow
-                  onClick={() => setPlacing((p) => !p)}
-                  style={placing ? { color: "var(--ps-comment)", background: "var(--ps-comment-soft)" } : undefined}
-                >
-                  <MessageCirclePlus />
-                </PsButton>
-                <PsButton icon active={commentsOpen} tip="Comments" tipBelow onClick={() => setParam("comments", commentsOpen ? null : "1")} className="relative">
-                  <MessageCircle />
-                  {boardComments > 0 && <span className="ps-ccount">{boardComments}</span>}
-                </PsButton>
-                <PsDivider />
-                <PsButton icon tip="Zoom out" keys={["−"]} tipBelow onClick={() => pz.current?.zoomBy(1 / 1.5, true)}>
-                  <Minus />
-                </PsButton>
-                <PsButton className="ps-mono tabular-nums px-1.5 w-14 justify-center" tip="Fit the board" keys={["0"]} tipBelow onClick={() => fit(true)}>
-                  <span ref={zoomLabel}>{fmtZoom(t.k)}</span>
-                </PsButton>
-                <PsButton icon tip="Zoom in" keys={["+"]} tipBelow onClick={() => pz.current?.zoomBy(1.5, true)}>
-                  <Plus />
-                </PsButton>
-                <PsButton icon tip="Fit the board" keys={["2"]} tipBelow onClick={() => fit(true)}>
-                  <Maximize2 />
-                </PsButton>
-                <PsDivider />
-                <ThemeToggle tipBelow />
-                <HelpButton tipBelow />
-              </div>
-              </div>
+              <TopBar
+                retry={`${editMode}`}
+                nav={<NavPill current={{ kind: "board", id, board }} />}
+                meta={
+                  board && (
+                    <div className="ps ps-glass ps-bar-meta rounded-2xl" data-ps-ui>
+                      <StatusControl
+                        status={board.status}
+                        ready={board.ready}
+                        onChange={
+                          writable
+                            ? (v) => {
+                                const { status: _s, ready: _r, ...rest } = board
+                                commit({
+                                  ...rest,
+                                  ...(v ? { status: v } : {}),
+                                  ...(v === "ready" ? { ready: { at: new Date().toISOString().slice(0, 10), ...(dev?.user ? { by: dev.user } : {}) } } : {}),
+                                })
+                              }
+                            : undefined
+                        }
+                      />
+                    </div>
+                  )
+                }
+                tools={[
+                  ...(writable
+                    ? [
+                        <PsButton key="edit" active={editMode} tip="Edit this board" keys={["E"]} tipBelow onClick={() => setFlag("e", !editMode)}>
+                          <Pencil /> Edit
+                        </PsButton>,
+                        ...(editMode
+                          ? [
+                              <AddPalette key="add" onAdd={addItem} />,
+                              <PsButton key="undo" icon tip="Undo" keys={["⌘", "Z"]} tipBelow disabled={!canUndo} onClick={doUndo}>
+                                <Undo2 />
+                              </PsButton>,
+                              <PsButton key="redo" icon tip="Redo" keys={["⇧", "⌘", "Z"]} tipBelow disabled={!canRedo} onClick={doRedo}>
+                                <Redo2 />
+                              </PsButton>,
+                              <span key="save" className={cn("ps-save", saveState === "error" && "is-error")} aria-live="polite">
+                                {saveState === "saving" ? "Saving…" : saveState === "error" ? "Not saved" : saveState === "saved" ? "Saved" : ""}
+                              </span>,
+                            ]
+                          : []),
+                        <PsDivider key="d0" />,
+                      ]
+                    : []),
+                  moreItem({ key: "inspect", label: "Inspect", text: true, toggle: true, tip: "Inspect: hover a screen to read its live DOM", icon: <Crosshair />, keys: ["I"], active: inspect, disabled: editMode, onSelect: () => setFlag("i", !inspect) }),
+                  moreItem({ key: "live", label: "Live", text: true, toggle: true, tip: "Live frames instead of snapshots for cards near the viewport", icon: <Play />, keys: ["L"], active: liveMode, onSelect: () => setFlag("live", !liveMode) }),
+                  <PsDivider key="d1" />,
+                  <PsButton
+                    key="comment"
+                    icon
+                    active={placing}
+                    tip="Leave a comment: click an item or the board"
+                    keys={["M"]}
+                    tipBelow
+                    onClick={() => setPlacing((p) => !p)}
+                    style={placing ? { color: "var(--ps-comment)", background: "var(--ps-comment-soft)" } : undefined}
+                  >
+                    <MessageCirclePlus />
+                  </PsButton>,
+                  <PsButton key="comments" icon active={commentsOpen} tip="Comments" tipBelow onClick={() => setParam("comments", commentsOpen ? null : "1")} className="relative">
+                    <MessageCircle />
+                    {boardComments > 0 && <span className="ps-ccount">{boardComments}</span>}
+                  </PsButton>,
+                  <PsDivider key="d2" />,
+                  <PsButton key="zout" icon tip="Zoom out" keys={["−"]} tipBelow onClick={() => pz.current?.zoomBy(1 / 1.5, true)}>
+                    <Minus />
+                  </PsButton>,
+                  <PsButton key="zl" className="ps-mono tabular-nums px-1.5 w-14 justify-center" tip="Fit the board" keys={["0"]} tipBelow onClick={() => fit(true)}>
+                    <span ref={zoomLabel}>{fmtZoom(t.k)}</span>
+                  </PsButton>,
+                  <PsButton key="zin" icon tip="Zoom in" keys={["+"]} tipBelow onClick={() => pz.current?.zoomBy(1.5, true)}>
+                    <Plus />
+                  </PsButton>,
+                  moreItem({ key: "fit", label: "Fit the board", icon: <Maximize2 />, keys: ["2"], onSelect: () => fit(true) }),
+                  <PsDivider key="d3" />,
+                  ...chromeItems,
+                ]}
+              />
               </div>
 
               <ShortcutsSheet
                 items={[
+                  ...NAV_SHORTCUTS,
                   ...(writable
                     ? ([
                         ["Edit mode", "E"],

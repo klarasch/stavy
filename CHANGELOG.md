@@ -136,6 +136,28 @@ anything, they have to do.
 
 **What you get**
 
+- **One navigation everywhere.** The top-left of the map, boards, docs, Home and
+  the player is one pill: the Stavy mark takes you Home from anywhere (the map
+  when there is no Home), and the rest is one switcher that lists every part of
+  the install: Home, Map, Flows (each walkthrough), Docs, Comments, What
+  changed, and every board. In the player the same pill reads `Map › Contacts`:
+  Back to where you came from, then the screen, which switches screens. `⌘K` /
+  `Ctrl K` opens it on a "Go to…" field that finds screens, states, boards,
+  docs and flows; `G` then a letter (`G H`, `G M`, `G F`, `G D`, `G C`, `G W`)
+  jumps straight there. It is a real menu from the keyboard: Enter or ↓ opens it
+  on the current page, arrows move, Esc closes and gives focus back. On a phone
+  it opens as a sheet from the bottom. The mark is Stavy's own glyph now;
+  Figma links on Home have their own icon. **What you do:** nothing.
+- **Nothing in the chrome overlaps or runs off-screen, from 1920 px to a
+  phone.** The toolbar shares a row with the navigation only when both fit;
+  otherwise its less used actions (All states, Wireframe, Inspect, Live, fit,
+  theme, shortcuts) fold into a `⋯` menu, and it takes a second row if it still
+  needs one. The player's dock does the same below about 1100 px (it keeps the
+  screen, the state and Comment; the rest is in `⋯`), and as a docked bar it
+  grows to two rows on a phone, with the prototype's viewport shrinking to
+  match. Docs below 1024 px: the list of docs folds into a disclosure above the
+  page, the page takes the full width, wide tables scroll inside it and
+  embedded screens are never wider than the page. **What you do:** nothing.
 - **Decisions and changelog entries no longer conflict between branches.** Each
   one is its own small file, `stavy-content/decisions/<date>-<slug>.md` and
   `stavy-content/changelog/<date>-<slug>.md` (no numbers anywhere: the name is the

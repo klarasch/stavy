@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom"
-import { Crosshair, FileText, Layers, MessageCircle, MessageCirclePlus, Pencil, Plus } from "../icons"
+import { ChevronDown, Crosshair, FileText, MessageCircle, MessageCirclePlus, Pencil, Plus } from "../icons"
 import { cn } from "../cn"
-import { manifest } from "../manifest"
 import { useDev, writeContent } from "../dev"
-import { HelpButton, PsButton, PsDivider, ShortcutsSheet, ThemeToggle, cycleTheme, useChrome, useHotkeys } from "../chrome"
+import { PsButton, PsDivider, ShortcutsSheet, cycleTheme, useChrome, useHotkeys } from "../chrome"
+import { NAV_SHORTCUTS, NavPill, TopBar, moreItem, useChromeItems } from "../nav"
 import { Markdown, useMarkdownSource } from "./MarkdownView"
 import { composedMarkdown, useLogEntries } from "../home/useLog"
 import { entryId, resolveEntryRef } from "../../../scripts/lib/entries.mjs"
-import { PageSwitcher } from "./PageSwitcher"
 import { createDoc, docHref, useContentIndex } from "./store"
 import { DocCommentLayer } from "../comments/DocCommentLayer"
 import { CommentsPanel } from "../comments/CommentsPanel"
@@ -38,6 +37,7 @@ export function DocsView() {
   const dev = useDev()
   const { hidden, theme, setTheme } = useChrome()
   const { comments } = useComments()
+  const chromeItems = useChromeItems()
   const [placing, setPlacing] = useState(false)
   const [article, setArticle] = useState<HTMLElement | null>(null)
   const commentsOpen = sp.get("comments") === "1"
@@ -85,7 +85,26 @@ export function DocsView() {
   const error = logKind ? (log.ready && !logText?.replace(/^#.*$/m, "").trim() ? "No entries yet." : null) : plain.error
   const [saving, setSaving] = useState(false)
   const [newTitle, setNewTitle] = useState<string | null>(null)
-  useEffect(() => setEditing(null), [id])
+  // Below 1024 the list of docs folds into a disclosure above the page, closed once a doc is picked.
+  const [listOpen, setListOpen] = useState(false)
+  useEffect(() => {
+    setEditing(null)
+    setListOpen(false)
+  }, [id])
+  // Embedded screens take the article's width up to 560: never wider than the page they sit in.
+  const [embedW, setEmbedW] = useState(560)
+  useEffect(() => {
+    if (!article) return
+    const measure = () => {
+      const cs = getComputedStyle(article)
+      const inner = article.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)
+      setEmbedW(Math.max(200, Math.min(560, Math.floor(inner))))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(article)
+    return () => ro.disconnect()
+  }, [article])
   // Boards link to a doc's section (`?doc=import#errors`): land on that heading.
   const { hash } = useLocation()
   // In the decision log a section is named by its id (`#2026-10-17-the-slug`) or, when it is the only one, by its bare slug.
@@ -130,39 +149,32 @@ export function DocsView() {
     <CanvasInspectContext.Provider value={inspectCtx}>
     <div className="ps h-screen flex flex-col" style={{ background: "var(--ps-canvas-bg)" }}>
       {!hidden && (
-        <div className="ps-topbar-flow">
-          <div className="ps-glass ps-bar-title rounded-2xl pl-3.5 pr-1.5 py-1.5 flex items-center gap-2.5" data-ps-ui>
-            <Layers className="size-4" style={{ color: "var(--ps-muted)" }} />
-            <span className="font-semibold text-[13px]">Stavy</span>
-            <span style={{ color: "var(--ps-faint)" }}>/</span>
-            <span className="font-medium text-[13px]">{manifest.product.name}</span>
-            <span style={{ color: "var(--ps-faint)" }}>/</span>
-            <PageSwitcher current={{ kind: "docs" }} />
-          </div>
-          <div className="ps-glass ps-bar-tools rounded-2xl px-1.5 py-1 flex items-center gap-0.5" data-ps-ui>
-            {dev?.writable && current && !logKind && (
-              <>
-                {editing == null ? (
-                  <PsButton tip="Edit this doc as Markdown" tipBelow onClick={() => setEditing(text ?? "")} disabled={text == null}>
-                    <Pencil /> Edit
-                  </PsButton>
-                ) : (
-                  <>
-                    <PsButton tip="Discard changes" tipBelow onClick={() => setEditing(null)}>
+        <TopBar
+          flow
+          retry={`${editing != null}`}
+          nav={<NavPill current={{ kind: "docs", id, title: current?.title }} />}
+          tools={[
+            ...(dev?.writable && current && !logKind
+              ? editing == null
+                ? [
+                    <PsButton key="edit" tip="Edit this doc as Markdown" tipBelow onClick={() => setEditing(text ?? "")} disabled={text == null}>
+                      <Pencil /> Edit
+                    </PsButton>,
+                    <PsDivider key="d0" />,
+                  ]
+                : [
+                    <PsButton key="cancel" tip="Discard changes" tipBelow onClick={() => setEditing(null)}>
                       Cancel
-                    </PsButton>
-                    <button type="button" className="ps-btn ps-btn-primary" disabled={saving} onClick={() => void save()}>
+                    </PsButton>,
+                    <button key="save" type="button" className="ps-btn ps-btn-primary" disabled={saving} onClick={() => void save()}>
                       {saving ? "Saving…" : "Save"}
-                    </button>
-                  </>
-                )}
-                <PsDivider />
-              </>
-            )}
-            <PsButton active={inspect} tip="Inspect: hover an embedded screen to read its live DOM" keys={["I"]} tipBelow disabled={editing != null} onClick={() => setParam("i", inspect ? null : "1")}>
-              <Crosshair /> Inspect
-            </PsButton>
+                    </button>,
+                    <PsDivider key="d0" />,
+                  ]
+              : []),
+            moreItem({ key: "inspect", label: "Inspect", text: true, toggle: true, tip: "Inspect: hover an embedded screen to read its live DOM", icon: <Crosshair />, keys: ["I"], active: inspect, disabled: editing != null, onSelect: () => setParam("i", inspect ? null : "1") }),
             <PsButton
+              key="comment"
               icon
               active={placing}
               tip="Leave a comment: select text, or click a paragraph"
@@ -172,21 +184,26 @@ export function DocsView() {
               style={placing ? { color: "var(--ps-comment)", background: "var(--ps-comment-soft)" } : undefined}
             >
               <MessageCirclePlus />
-            </PsButton>
-            <PsButton icon active={commentsOpen} tip="Comments" tipBelow onClick={() => setParam("comments", commentsOpen ? null : "1")} className="relative">
+            </PsButton>,
+            <PsButton key="comments" icon active={commentsOpen} tip="Comments" tipBelow onClick={() => setParam("comments", commentsOpen ? null : "1")} className="relative">
               <MessageCircle />
               {docComments > 0 && <span className="ps-ccount">{docComments}</span>}
-            </PsButton>
-            <PsDivider />
-            <ThemeToggle tipBelow />
-            <HelpButton tipBelow />
-          </div>
-        </div>
+            </PsButton>,
+            <PsDivider key="d1" />,
+            ...chromeItems,
+          ]}
+        />
       )}
-      <ShortcutsSheet items={[["Inspect embedded screens", "I"], ["Leave a comment", "M"], ["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"]]} />
+      <ShortcutsSheet items={[...NAV_SHORTCUTS, ["Inspect embedded screens", "I"], ["Leave a comment", "M"], ["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"]]} />
 
       <div className="ps-docs-layout flex-1 min-h-0 flex gap-4 p-4">
-        <nav className="ps-docs-nav ps-glass rounded-2xl p-1.5 shrink-0" aria-label="Docs">
+        <button type="button" className="ps-docs-disclose ps-glass rounded-2xl" aria-expanded={listOpen} aria-controls="ps-docs-list" onClick={() => setListOpen((o) => !o)}>
+          <FileText className="size-3.5 shrink-0" />
+          <span className="ps-docs-disclose-k">Docs</span>
+          <span className="truncate">{current?.title ?? id}</span>
+          <ChevronDown className="ps-select-chevron ml-auto" style={listOpen ? { transform: "rotate(180deg)" } : undefined} />
+        </button>
+        <nav id="ps-docs-list" className="ps-docs-nav ps-glass rounded-2xl p-1.5 shrink-0" aria-label="Docs" data-open={listOpen ? "true" : undefined}>
           <div className="ps-toc-h">Docs</div>
           {docs.map((d) => (
             <button key={d.id} type="button" className={cn("ps-toc-item", d.id === id && "is-on")} onClick={() => navigate(docHref(d.id))}>
@@ -236,7 +253,7 @@ export function DocsView() {
                   </ul>
                 </div>
               )}
-              <Markdown md={text} className="ps-docs-md" embedWidth={560} />
+              <Markdown md={text} className="ps-docs-md" embedWidth={embedW} />
             </article>
           )}
         </main>

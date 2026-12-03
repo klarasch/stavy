@@ -286,7 +286,7 @@ export function ShortcutsSheet({ items }: { items: Array<[string, string]> }) {
   return (
     <StavyLayer>
     <div className="ps-sheet" onClick={() => setHelp(false)}>
-      <div className="ps ps-glass-strong rounded-2xl p-5 w-[420px]" onClick={(e) => e.stopPropagation()}>
+      <div className="ps ps-glass-strong rounded-2xl p-5 w-[420px] max-w-[calc(100vw-24px)] max-h-[calc(100vh-24px)] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 mb-4">
           <Keyboard className="size-4" style={{ color: "var(--ps-muted)" }} />
           <span className="font-semibold text-[13px]">Keyboard shortcuts</span>
