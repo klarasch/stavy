@@ -48,5 +48,16 @@ An old `stavy-content/decisions.md` is still read and shown after these;
 never add to it or rewrite it (`npm run stavy:migrate -- --decisions` splits it
 when the person asks).
 
+A decision's id is its file name without `.md` (`<date>-<slug>`); it never
+changes, so a later title edit keeps the id (never rename the file). Refer to
+one by id, or by the bare slug when only one file has it, in `--superseded-by`,
+docs and notes (`?doc=decisions#<id>`). A slug that fits several files shows
+them all; use the full id then.
+
+To read the whole log or changelog as one document, newest first with the old
+single file under "Earlier": `npm run stavy:compose -- decisions|changelog`
+(prints; `--out <file>` writes a new file; `--ref <id|slug>` prints one entry).
+It writes nothing into the repo by default.
+
 Record only what the person actually decided; never invent a decision or its
 reasons, and ask if unsure.

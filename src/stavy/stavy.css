@@ -1013,3 +1013,5 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
   .ps-docs-page { padding: 24px 18px 40px; border-radius: 14px; }
   .ps-docs-editor { padding: 18px; }
 }
+.ps-docs-ambiguous { margin: 0 0 20px; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--ps-border); background: var(--ps-hover); font-size: 13px; }
+.ps-docs-ambiguous ul { margin: 6px 0 0; padding-left: 18px; }

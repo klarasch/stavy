@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest"
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 // @ts-expect-error plain ES modules shipped to adopters as-is
@@ -146,5 +146,45 @@ describe("stavy:decide", () => {
     symlinkSync(outside, join(root, "decisions"))
     expect(() => decide(root, { title: "t", why: "x" })).toThrow(/link|outside/)
     rmSync(outside, { recursive: true, force: true })
+  })
+})
+
+describe("referencing a decision without a number", () => {
+  it("resolves the full id or the bare slug; a slug that fits several lists them", async () => {
+    // @ts-expect-error plain ES module
+    const { resolveEntryRef, entryId } = await import("../../scripts/lib/entries.mjs")
+    const names = ["2026-10-17-pick-a.md", "2026-10-09-pick-a.md", "2026-10-12-two-approvers.md"]
+    expect(resolveEntryRef("2026-10-12-two-approvers", names)).toEqual({ kind: "match", name: "2026-10-12-two-approvers.md" })
+    expect(resolveEntryRef("Two-Approvers.md", names)).toEqual({ kind: "match", name: "2026-10-12-two-approvers.md" })
+    expect(resolveEntryRef("2026-10-09-pick-a", names)).toEqual({ kind: "match", name: "2026-10-09-pick-a.md" })
+    expect(resolveEntryRef("pick-a", names)).toEqual({ kind: "ambiguous", names: ["2026-10-17-pick-a.md", "2026-10-09-pick-a.md"] })
+    expect(resolveEntryRef("nope", names)).toEqual({ kind: "none" })
+    expect(entryId("2026-10-17-pick-a.md")).toBe("2026-10-17-pick-a")
+  })
+  it("the composed document shows each id, and stavy:compose prints it without writing anything", async () => {
+    // @ts-expect-error plain ES module
+    const { composeFromDisk } = await import("../../scripts/compose.mjs")
+    put("decisions/2026-10-17-b.md", "# B\n\n**Why:** y\n")
+    put("decisions.md", "# Decisions\n\n## 2026-10-01 — Old\n\n**Why:** z\n")
+    const md = composeFromDisk(root, "decisions")
+    expect(md).toContain("`2026-10-17-b`")
+    expect(md.indexOf("— B")).toBeLessThan(md.indexOf("Earlier"))
+    const { spawnSync } = await import("node:child_process")
+    const script = new URL("../../scripts/compose.mjs", import.meta.url).pathname
+    const run = (...a: string[]) => spawnSync("node", [script, ...a, "--dir", root], { encoding: "utf8" })
+    const before = readdirSync(root).sort()
+    const r = run("decisions")
+    expect(r.status).toBe(0)
+    expect(r.stdout).toContain("## 2026-10-17 — B")
+    expect(readdirSync(root).sort()).toEqual(before)
+    expect(run("decisions", "--ref", "b").stdout).toContain("# B")
+    put("decisions/2026-10-18-b.md", "# B again\n")
+    const amb = run("decisions", "--ref", "b")
+    expect(amb.status).toBe(2)
+    expect(amb.stderr).toContain("2026-10-17-b")
+    expect(amb.stderr).toContain("2026-10-18-b")
+    const out = join(root, "out.md")
+    expect(run("changelog", "--out", out).status).toBe(0)
+    expect(run("changelog", "--out", out).status).toBe(2) // never overwrites
   })
 })

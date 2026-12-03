@@ -43,6 +43,24 @@ export function sortEntryNames(names) {
     })
 }
 
+/** An entry's id: its file name without .md (`<date>-<slug>`). It never changes: a title can be edited, the file is not renamed. */
+export const entryId = (name) => String(name).replace(/\.md$/i, "")
+
+/**
+ * Find the entry a reference points at. `ref` is the full id or the bare slug (a `.md` is ignored, case is not
+ * significant). { kind: "match", name } when one entry fits; { kind: "ambiguous", names } when a bare slug fits
+ * several (the caller lists them, never picks one); { kind: "none" }.
+ */
+export function resolveEntryRef(ref, names) {
+  const r = String(ref ?? "").trim().replace(/\.md$/i, "").toLowerCase()
+  const exact = names.find((n) => entryId(n) === r)
+  if (exact) return { kind: "match", name: exact }
+  const bySlug = names.filter((n) => parseEntryName(n)?.slug === r)
+  if (bySlug.length === 1) return { kind: "match", name: bySlug[0] }
+  if (bySlug.length > 1) return { kind: "ambiguous", names: bySlug }
+  return { kind: "none" }
+}
+
 const ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789"
 const randomSuffix = () => Array.from({ length: 4 }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join("")
 
@@ -95,7 +113,7 @@ export function composeLog(kind, files, legacyText) {
   for (const f of files) {
     const e = parseEntryFile(f.text, f.name)
     const date = parseEntryName(f.name)?.date
-    out.push(`## ${date ? `${date} — ` : ""}${e.title}`, "", e.body, "")
+    out.push(`## ${date ? `${date} — ` : ""}${e.title}`, "", `*id:* \`${entryId(f.name)}\``, "", e.body, "")
   }
   if (legacyText?.trim()) {
     const body = legacyText.replace(/^﻿/, "").replace(/^\s*#\s+.*\r?\n/, "").trim()

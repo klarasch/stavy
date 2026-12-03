@@ -176,6 +176,7 @@ export function copiedFiles() {
     "scripts/stavy/lib/entries-fs.mjs": "scripts/lib/entries-fs.mjs",
     "scripts/stavy/lib/entries-migrate.mjs": "scripts/lib/entries-migrate.mjs", // migrate --decisions / --changelog
     "scripts/stavy/decide.mjs": "scripts/decide.mjs",
+    "scripts/stavy/compose.mjs": "scripts/compose.mjs",
     "scripts/stavy/log.mjs": "scripts/log.mjs",
     "scripts/stavy/address.mjs": "scripts/address.mjs",
     "scripts/stavy/ls.mjs": "scripts/ls.mjs",

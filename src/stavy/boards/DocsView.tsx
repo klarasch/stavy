@@ -7,6 +7,7 @@ import { useDev, writeContent } from "../dev"
 import { HelpButton, PsButton, PsDivider, ShortcutsSheet, ThemeToggle, cycleTheme, useChrome, useHotkeys } from "../chrome"
 import { Markdown, useMarkdownSource } from "./MarkdownView"
 import { composedMarkdown, useLogEntries } from "../home/useLog"
+import { entryId, resolveEntryRef } from "../../../scripts/lib/entries.mjs"
 import { PageSwitcher } from "./PageSwitcher"
 import { createDoc, docHref, useContentIndex } from "./store"
 import { DocCommentLayer } from "../comments/DocCommentLayer"
@@ -87,11 +88,30 @@ export function DocsView() {
   useEffect(() => setEditing(null), [id])
   // Boards link to a doc's section (`?doc=import#errors`): land on that heading.
   const { hash } = useLocation()
+  // In the decision log a section is named by its id (`#2026-10-17-the-slug`) or, when it is the only one, by its bare slug.
+  // A bare slug that fits several decisions lists them instead of picking one.
+  const [ambiguous, setAmbiguous] = useState<{ ref: string; names: string[] } | null>(null)
   useEffect(() => {
+    setAmbiguous(null)
     if (!article || !hash || hash.length < 2) return
-    const el = article.querySelector(`#${CSS.escape(decodeURIComponent(hash.slice(1)))}`)
+    let ref = hash.slice(1)
+    try {
+      ref = decodeURIComponent(ref)
+    } catch {
+      /* use as is */
+    }
+    if (logKind === "decisions") {
+      const names = log.files.map((f) => f.name)
+      const r = resolveEntryRef(ref, names)
+      if (r.kind === "ambiguous") return setAmbiguous({ ref, names: r.names })
+      if (r.kind === "match") {
+        article.querySelectorAll("h2")[names.indexOf(r.name)]?.scrollIntoView({ block: "start" })
+        return
+      }
+    }
+    const el = article.querySelector(`#${CSS.escape(ref)}`)
     el?.scrollIntoView({ block: "start" })
-  }, [article, hash, text])
+  }, [article, hash, text, logKind, log.files])
 
   const save = async () => {
     if (editing == null) return
@@ -204,6 +224,18 @@ export function DocsView() {
             id ? <div className="ps-docs-page"><div className="ps-skeleton" style={{ height: 240 }} /></div> : null
           ) : (
             <article ref={setArticle} className={cn("ps-docs-page", placing && "ps-docs-placing")}>
+              {ambiguous && (
+                <div className="ps-docs-ambiguous" role="alert" data-testid="docs-ambiguous">
+                  <b>{ambiguous.ref}</b> matches more than one decision. Open the one you mean:
+                  <ul>
+                    {ambiguous.names.map((n) => (
+                      <li key={n}>
+                        <a href={`${docHref("decisions")}#${entryId(n)}`}>{entryId(n)}</a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <Markdown md={text} className="ps-docs-md" embedWidth={560} />
             </article>
           )}

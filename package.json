@@ -13,6 +13,7 @@
     "stavy:format": "node scripts/format.mjs",
     "stavy:log": "node scripts/log.mjs",
     "stavy:decide": "node scripts/decide.mjs",
+    "stavy:compose": "node scripts/compose.mjs",
     "stavy:address": "node scripts/address.mjs",
     "stavy:ls": "node scripts/ls.mjs",
     "stavy:pick": "node scripts/pick.mjs",

@@ -146,7 +146,14 @@ export function HomePage() {
                     {(d.date || d.supersededBy) && (
                       <div className="ps-sub">
                         {d.date}
-                        {d.supersededBy ? `${d.date ? " · " : ""}replaced by ${d.supersededBy}` : ""}
+                        {d.supersededBy && (
+                          <>
+                            {d.date ? " · " : ""}replaced by{" "}
+                            <Link to={`${docHref("decisions")}#${encodeURIComponent(d.supersededBy)}`} title={d.supersededBy}>
+                              {d.supersededBy}
+                            </Link>
+                          </>
+                        )}
                       </div>
                     )}
                     {d.why && (

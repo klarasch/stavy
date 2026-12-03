@@ -8,3 +8,5 @@ export declare function entryName(date: string, title: string, taken?: Set<strin
 export declare function parseEntryFile(text: string, name?: string): { title: string; body: string }
 export declare function renderDecision(d: { title: string; why: string; alternatives?: string; status?: string; supersededBy?: string }): string
 export declare function composeLog(kind: "decisions" | "changelog", files: Array<{ name: string; text: string }>, legacyText?: string | null): string
+export declare const entryId: (name: string) => string
+export declare function resolveEntryRef(ref: string, names: string[]): { kind: "match"; name: string } | { kind: "ambiguous"; names: string[] } | { kind: "none" }

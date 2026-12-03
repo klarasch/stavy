@@ -150,6 +150,12 @@ anything, they have to do.
   which `stavy:publish` leaves out). The viewer finds the entry files through
   `stavy-content/entries.json`, which the dev server and `vite build` / `stavy:publish`
   produce for you; nothing to commit.
+  A decision's id is its file name without `.md`; link to it as
+  `?doc=decisions#<id>` or by the bare slug (if two files share a slug the page lists
+  them instead of picking one). Docs and Home still show the changelog and the
+  decisions as one composed, newest-first page; `npm run stavy:compose -- changelog`
+  (or `decisions`) prints the same page as Markdown and writes nothing unless you
+  pass `--out <file>`.
 - **Home cards and the top bars fit narrow windows.** Long decision, board and doc
   titles wrap or end in an ellipsis (the full text is in the tooltip) instead of
   spilling out of their card, and a long status is cut to one line. On the map, a
