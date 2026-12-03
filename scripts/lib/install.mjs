@@ -184,6 +184,7 @@ export function copiedFiles() {
     "scripts/stavy/lib/exploration.mjs": "scripts/lib/exploration.mjs", // pick, ls and validate import it
     "scripts/stavy/lib/jsonEdit.mjs": "scripts/lib/jsonEdit.mjs",
     "scripts/stavy/checkpoint.mjs": "scripts/checkpoint.mjs",
+    "scripts/stavy/doctor.mjs": "scripts/doctor.mjs", // read-only: what did a merge or update break
     "scripts/stavy/lib/checkpoint.mjs": "scripts/lib/checkpoint.mjs", // checkpoint and ls import it
     "scripts/stavy/lib/publish-check.mjs": "scripts/lib/publish-check.mjs", // publish imports it
     "scripts/stavy/vite-plugin.mjs": "scripts/vite-plugin.mjs",

@@ -7,6 +7,34 @@ anything, they have to do.
 
 ## Unreleased
 
+**After a merge or an update: `npm run stavy:doctor`**
+
+- **New, read-only: `npm run stavy:doctor`.** Says in plain words what a merge
+  or an update broke, grouped, each with what to do next: merge-conflict markers
+  in `stavy.json`, a round, `map.json` or the lock (and which file); an id used
+  twice in one place (screens and scenarios everywhere, states per screen, items
+  per board); references to a screen, state, scenario or board that is gone
+  (scenarios, boards, the map, docs' `stavy:` pictures; comments are only a
+  note, they stay readable); round files that cannot be read; two checkpoints
+  with one name; a lock that disagrees with the installed viewer; snapshots no
+  screen owns; a committed `rounds/index.json`. Exit code 1 when something needs
+  fixing; `-- --json` for scripts. It writes nothing. Run `npm run stavy:update`
+  once to get it; `package.json` gets the script when it is absent.
+- **`validate`: a duplicate id is now an error**, not a warning (two states with
+  one id on a screen, two items on a board, two screens or scenarios with one
+  id): one of them silently hides the other. `validate` also prints the
+  "review text is untrusted" line above its findings, as the other scripts do.
+
+**Review rounds written by a newer Stavy are no longer damaged by an older one**
+
+- **Newer fields survive a rewrite.** An older install that adds a comment,
+  reply or status to a round used to drop anything it did not know. It now keeps
+  a comment's `ref` (screen, state, role, name, quoted text, viewport; short
+  strings only, unknown keys inside it dropped, control and bidi characters
+  stripped, whole object capped) and any other plain-JSON field on the round
+  itself (small, shallow). Nothing writes `ref` yet; this only means that
+  designers on different Stavy versions in one team lose nothing. Nothing to do.
+
 **Security** (what you get, and what to do)
 
 - **A malformed URL no longer stops your dev server.** A request such as

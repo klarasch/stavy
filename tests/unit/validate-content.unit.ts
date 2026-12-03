@@ -94,7 +94,7 @@ describe("validate: stavy-content", () => {
     expect(warnings.some((w) => w.includes('doc "nodoc"'))).toBe(true)
   })
 
-  it("warns (never errors) for unknown types, duplicate ids and unknown references", async () => {
+  it("warns (never errors) for unknown types and unknown references; a duplicate item id is an error", async () => {
     put("stavy-content/index.json", JSON.stringify({ boards: [{ id: "b", title: "B" }] }))
     put(
       "stavy-content/boards/b.json",
@@ -115,9 +115,8 @@ describe("validate: stavy-content", () => {
       }),
     )
     const { errors, warnings } = await run()
-    expect(errors).toEqual([])
+    expect(errors).toEqual([expect.stringContaining('duplicate item id "a"')])
     const text = warnings.join("\n")
-    expect(text).toContain('duplicate item id "a"')
     expect(text).toContain('unknown type "wobble"')
     expect(text).toContain('unknown screen "ghost"')
     expect(text).toContain('has no state "ghost"')
