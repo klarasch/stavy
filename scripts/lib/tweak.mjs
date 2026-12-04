@@ -666,3 +666,18 @@ export function planCatalog(text, edit) {
   const clip = (l) => (l.length > 200 ? l.slice(0, 200) + "…" : l)
   return { ok: true, text: next, before: clip(lineOf(text, at < 0 ? 0 : at).trim()), after: clip(lineOf(next, at < 0 ? 0 : at).trim()), line: next.slice(0, Math.max(at, 0)).split("\n").length }
 }
+
+/**
+ * A copy change request (a comment, never written to code by the viewer): { type: "copy", field, from, to, key?, locale? }.
+ * The new text must be plain text by the same rule as an edit; key and locale are short names. Returns a refusal or null.
+ */
+export function checkCopySuggestion(e) {
+  if (!e || typeof e !== "object" || Array.isArray(e) || e.type !== "copy") return refuse("unsupported", "not a copy suggestion")
+  if (!COPY_FIELDS.includes(e.field)) return refuse("unsupported", "unknown field")
+  if (typeof e.from !== "string" || e.from.length > 2000) return refuse("unsupported", "from must be a string")
+  const bad = copyTextProblem(e.to)
+  if (bad) return refuse("unsupported", bad)
+  const name = (v) => v === undefined || (typeof v === "string" && v.length > 0 && v.length <= 200 && !CONTROL.test(v) && !BLOCKED_KEYS.has(v))
+  if (!name(e.key) || !name(e.locale)) return refuse("unsupported", "bad key or locale")
+  return null
+}

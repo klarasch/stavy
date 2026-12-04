@@ -54,6 +54,8 @@ export function summariseEdit(edit) {
     return `class: ${[...add, ...rem].join(" ")}`.trim()
   }
   if (edit.type === "prop") return `prop ${tok(edit.name)}=${tok(typeof edit.to === "string" ? edit.to : String(edit.to ?? ""))}`
+  // The new text is free text: it is in the comment's quoted body, never in this marker.
+  if (edit.type === "copy") return `copy ${tok(edit.field)}${edit.key !== undefined ? ` key ${tok(edit.key)}${edit.locale !== undefined ? ` (${tok(edit.locale)})` : ""}` : ""}`
   return "(edit hidden)"
 }
 

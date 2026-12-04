@@ -15,7 +15,7 @@
 // one operation (a comment, an event, an imported round) applied to the rounds
 // as they are, so a comment can only leave through its own "remove" event.
 
-import { checkEdit } from "./tweak.mjs"
+import { checkCopySuggestion, checkEdit } from "./tweak.mjs"
 
 export const ROUNDS_DIR = "rounds"
 export const ROUNDS_INDEX = "index.json"
@@ -138,10 +138,13 @@ const cleanBox = (b) => {
 }
 const cleanChange = (c) => {
   if (!c || typeof c !== "object" || Array.isArray(c)) return undefined
-  // The edit must be exactly a shape the tweak endpoint would accept; anything else is not an edit.
-  if (checkEdit(c.edit)) return undefined
+  // The edit must be exactly a shape the tweak endpoint would accept (or a copy suggestion of plain text); anything else is not an edit.
   const e = c.edit
-  const edit = e.type === "class" ? { type: "class", remove: [...e.remove], add: [...e.add], ...(e.expect != null ? { expect: cleanText(e.expect, 2000) } : {}) } : { type: "prop", name: e.name, from: e.from == null ? null : cleanText(e.from, 2000), to: e.to }
+  const copy = e?.type === "copy"
+  if (copy ? checkCopySuggestion(e) : checkEdit(e)) return undefined
+  const edit = copy
+    ? { type: "copy", field: e.field, from: cleanText(e.from, 2000), to: e.to, ...(e.key !== undefined ? { key: e.key } : {}), ...(e.locale !== undefined ? { locale: e.locale } : {}) }
+    : e.type === "class" ? { type: "class", remove: [...e.remove], add: [...e.add], ...(e.expect != null ? { expect: cleanText(e.expect, 2000) } : {}) } : { type: "prop", name: e.name, from: e.from == null ? null : cleanText(e.from, 2000), to: e.to }
   const out = { edit, element: cleanText(c.element, 200) }
   if (typeof c.source === "string" && SOURCE.test(c.source) && c.source.length <= 200) out.source = c.source
   return out

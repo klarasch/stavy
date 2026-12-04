@@ -239,6 +239,17 @@ export async function fetchCommits(limit = 10, path?: string): Promise<RepoCommi
 
 export { contentUrl }
 
+/** The copy ops of the same endpoint ("copy": where text comes from; "plan"/"apply" with a text or catalog edit; "undo"). The answer is read by src/stavy/overlays/CopySection.tsx. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function postCopy(body: Record<string, unknown>): Promise<Record<string, any>> {
+  try {
+    const r = await send("tweak", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })
+    return await r.json()
+  } catch (e) {
+    return { ok: false, code: "network", reason: String(e) }
+  }
+}
+
 /** Ask the dev server to rewrite one literal where an element was written (scripts/lib/tweak.mjs). `plan` writes nothing. */
 export async function postTweak(body: { op: "plan" | "apply"; file: string; line: number; col: number; tag?: string; edit: unknown } | { op: "undo" }): Promise<
   { ok: true; file?: string; line?: number; before?: string; after?: string; canUndo?: boolean; undone?: string } | { ok: false; code: string; reason: string }

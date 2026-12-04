@@ -103,6 +103,22 @@ describe("rounds: a change request keeps only an edit the tweak endpoint would a
     expect(cr({ edit: { type: "class", remove: [], add: ["a"] }, element: "div", source: "../../etc/passwd x" }).change).not.toHaveProperty("source")
     expect(cr({ edit: { type: "class", remove: [], add: ["a"] }, element: "div", source: "src/a/b.tsx" }).change.source).toBe("src/a/b.tsx")
   })
+  it("a copy suggestion is kept when its new text is plain text; otherwise the change is dropped", () => {
+    const ok = cr({ edit: { type: "copy", field: "children", from: "Save", to: "Keep it", key: "a.b", locale: "en-US" }, element: "button", source: "src/App.tsx:3" })
+    expect(ok.change).toEqual({ edit: { type: "copy", field: "children", from: "Save", to: "Keep it", key: "a.b", locale: "en-US" }, element: "button", source: "src/App.tsx:3" })
+    for (const edit of [
+      { type: "copy", field: "children", from: "a", to: "{evil()}" },
+      { type: "copy", field: "children", from: "a", to: "a\u202eb" },
+      { type: "copy", field: "onClick", from: "a", to: "b" },
+      { type: "copy", field: "children", from: "a", to: "b", key: "__proto__" },
+      { type: "copy", field: "children", from: 5, to: "b" },
+      { type: "copy", field: "children", from: "a", to: "b", extra: "kept?" },
+    ]) {
+      const c = cr({ edit, element: "x" })
+      if ((edit as any).extra) expect(c.change.edit).not.toHaveProperty("extra")
+      else expect(c.change, JSON.stringify(edit)).toBeUndefined()
+    }
+  })
   it("a comment that is not a change request carries no change", () => {
     expect(asRound(round({}, { change: { edit: { type: "class", remove: [], add: ["a"] }, element: "x" } })).comments[0].change).toBeUndefined()
   })
