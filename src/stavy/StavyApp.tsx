@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react"
+import { Suspense, useEffect } from "react"
 import { Route, Routes, useLocation, useSearchParams } from "react-router-dom"
 import { CanvasPage } from "./canvas/CanvasPage"
 import { PageView } from "./PageView"
@@ -8,13 +8,14 @@ import { useManifestSync } from "./dev"
 import { contentIndex } from "./manifest"
 import { LiveSnapshots } from "./snapshots"
 import { rememberOrigin } from "./origin"
+import { lazyChunk } from "./stale-chunk"
 
 const hasContent = () => Object.keys(contentIndex).length > 0
 
 // Boards and docs are their own chunks (with the Markdown renderer): the map and the player never pay for them.
-const BoardView = lazy(() => import("./boards/BoardView").then((m) => ({ default: m.BoardView })))
-const DocsView = lazy(() => import("./boards/DocsView").then((m) => ({ default: m.DocsView })))
-const HomePage = lazy(() => import("./home/HomePage").then((m) => ({ default: m.HomePage })))
+const BoardView = lazyChunk(() => import("./boards/BoardView").then((m) => ({ default: m.BoardView })))
+const DocsView = lazyChunk(() => import("./boards/DocsView").then((m) => ({ default: m.DocsView })))
+const HomePage = lazyChunk(() => import("./home/HomePage").then((m) => ({ default: m.HomePage })))
 const Blank = () => <div className="h-screen" style={{ background: "var(--ps-canvas-bg)" }} />
 
 /**

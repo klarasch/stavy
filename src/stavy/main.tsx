@@ -4,6 +4,9 @@ import { BrowserRouter } from "react-router-dom"
 import "./stavy.css"
 import { loadManifest } from "./manifest"
 import { StavyApp } from "./StavyApp"
+import { installStaleChunkGuard } from "./stale-chunk"
+
+installStaleChunkGuard()
 
 /**
  * The viewer is a standalone static page, served next to the prototype

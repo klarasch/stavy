@@ -7,6 +7,47 @@ anything, they have to do.
 
 ## Unreleased
 
+**An open tab survives an update**
+
+- **A viewer tab left open across an update no longer goes blank.** After
+  the viewer's files are replaced (a new install, a rebuild), the hashed
+  chunk names an open tab knows are gone, and opening Home, a board or the
+  docs used to fail with "Failed to fetch dynamically imported module". The
+  viewer now reloads once, on the same URL, and picks up the new build. If
+  the chunk is still missing right after that reload, it shows a short
+  message with a Reload button instead of reloading again. Serve the
+  viewer's `index.html` with `Cache-Control: no-cache` (the dev plugin and
+  `vite preview` already do) so that reload is fresh. Nothing else to do.
+
+**Calm transitions**
+
+- **A state switch is one quiet cross-fade.** While the next state loads
+  behind the current one, the current screen dims very slightly, so you can
+  see the switch is under way; once the new screen has settled it is already
+  in place underneath, and the old one fades out over it (about 160 ms). No
+  blank frame, no layout jump. `viewer.stateSwitch: "push"` and changes inside
+  the same document stay instant. With "reduce motion" turned on in the
+  system settings every switch is an instant swap. Nothing to do.
+
+- **Guide steps answer Next at once.** The card shows the next step's number,
+  title and text as soon as you press Next, and stays where it is until the
+  next target is found, then glides there. It no longer jumps to the bottom
+  of the screen with a "Loading this screen" line on every step; that line
+  now appears only when a screen takes longer than about a quarter of a
+  second. The halo fades out and in when the step loads a new screen, and
+  glides from target to target when the app changes in place. Reduce motion
+  turns all of this into plain cuts. Nothing to do.
+
+- **Fixed: a state switch made right after opening could undo itself.** If
+  the app touched its own URL while the next state was still loading (many
+  apps tidy their URL as they boot), the viewer took that for navigation and
+  went back. It no longer follows the outgoing screen during a switch.
+
+- **Fixed: a guide's halo vanished about 6 s after opening.** When the guide
+  had only advanced inside the app since it opened, a safety timer from the
+  first load marked the step as still loading: the halo disappeared and
+  "Loading this screen" stayed. Nothing to do.
+
 **Faster guides**
 
 - **Next no longer waits 1.5 s for an app that cannot arrive by URL.** When

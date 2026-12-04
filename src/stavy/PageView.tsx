@@ -61,6 +61,8 @@ function anchorFor(x: number, y: number): ToolbarAnchor {
  */
 /** Quiet window before a back-frame swap (the old frame stays visible); a first, veiled load keeps settleFrame's default. */
 const SWAP_QUIET_MS = 70
+/** How long the outgoing frame stays on top while it fades out (CSS --ps-dur-fade, plus a frame or two of slack). */
+const LEAVE_MS = 220
 
 export function PageView() {
   const [sp, setSp] = useSearchParams()
@@ -161,6 +163,11 @@ export function PageView() {
   // the reviewer sees that state's snapshot (or nothing), never the boot,
   // the skeletons or the entrance animation — then the live frame, finished.
   const [veil, setVeil] = useState<{ src: string | null } | null>(null)
+  // A swap reads as one calm transition: while the next state loads behind it the shown frame dims a
+  // few percent (something is happening), then it fades out over the new one, which is already in place.
+  const [dimmed, setDimmed] = useState(false)
+  const [leaving, setLeaving] = useState<0 | 1 | null>(null)
+  const leaveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   // The URL the shown frame's document was loaded (or followed) for. Until it equals `desired` a load is pending
   // and the tour must not point at anything: the frame still holds the outgoing document.
   const [settled, setSettled] = useState<string | null>(null)
@@ -171,6 +178,9 @@ export function PageView() {
       const seq = ++loadSeq.current
       // This load replaces any load still under way: its veil (and its safety timeout) must not outlive it.
       clearTimeout(veilTimer.current)
+      // A frame still fading out is the one this load is about to reuse: it goes at once.
+      clearTimeout(leaveTimer.current)
+      setLeaving(null)
       // Opt-in (`viewer.stateSwitch: "push"`): the shown frame already has a live
       // same-origin document, so switch state inside it — history push + popstate,
       // no back frame, no veil, no swap. Only for apps that re-read every
@@ -185,6 +195,7 @@ export function PageView() {
         }
         if (sameOrigin) {
           setVeil(null)
+          setDimmed(false)
           const t0 = performance.now()
           navigateFrame(frame, href)
           setSettled(href)
@@ -207,6 +218,7 @@ export function PageView() {
       const back = shown && shown !== "about:blank" ? frames.current[backIdx] : null
       const target = back ?? frame
       if (!back) setVeil({ src: cover })
+      setDimmed(!!back)
       const t0 = performance.now()
       const onLoad = () => {
         target.removeEventListener("load", onLoad)
@@ -215,9 +227,16 @@ export function PageView() {
         // (push mode uses the same window). FREEZE_CSS and the scene check are unchanged.
         void settleFrame(target, back ? { quiet: SWAP_QUIET_MS } : undefined).then(() => {
           if (loadSeq.current !== seq) return
+          // Settled: the safety net below must not fire later and mark this (by then older) state as the shown one.
+          clearTimeout(veilTimer.current)
+          setDimmed(false)
           if (back) {
             setFront(backIdx)
             setIframe(back)
+            setLeaving((1 - backIdx) as 0 | 1)
+            leaveTimer.current = setTimeout(() => {
+              if (loadSeq.current === seq) setLeaving(null)
+            }, LEAVE_MS)
             // Free the old document once the swap has painted.
             setTimeout(() => {
               if (loadSeq.current === seq) loadFrame(frame, "about:blank")
@@ -235,6 +254,7 @@ export function PageView() {
       veilTimer.current = setTimeout(() => {
         if (loadSeq.current !== seq) return
         setVeil(null)
+        setDimmed(false)
         setSettled(href)
       }, 6000)
       loadFrame(target, href)
@@ -242,6 +262,7 @@ export function PageView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [page, dims]
   )
+  useEffect(() => () => clearTimeout(leaveTimer.current), [])
   useEffect(() => {
     if (!iframe || !page || !desired) return
     const held = holdFrame.current
@@ -263,9 +284,13 @@ export function PageView() {
   }, [iframe, desired])
 
   const lastHref = useRef<string | null>(null)
+  // While a state the viewer asked for is loading, the shown frame is the outgoing one: whatever its app does to its
+  // URL meanwhile (a booting app tidies it) is not the reviewer navigating, and following it would undo the switch.
+  const switching = !!desired && settled !== desired && holdFrame.current !== desired
   useEffect(() => {
     if (!iframe || !page) return
     const tick = () => {
+      if (switching) return
       const href = frameHref(iframe)
       if (!href || href === lastHref.current) return
       lastHref.current = href
@@ -561,8 +586,8 @@ export function PageView() {
               (loadFrame — a fresh document, so the app boots into exactly that
               state) and veils the frame until it has settled. */}
           {/* Only the shown frame is `.ps-frame` (tests and generated flow tests find the prototype by it). */}
-          <iframe ref={frontRef} className={front === 0 ? "ps-frame" : "ps-frame-back"} title={front === 0 ? page.label : undefined} style={frameStyle} tabIndex={front === 0 ? undefined : -1} aria-hidden={front === 0 ? undefined : true} inert={front === 0 ? undefined : true} />
-          <iframe ref={backRef} className={front === 1 ? "ps-frame" : "ps-frame-back"} title={front === 1 ? page.label : undefined} style={frameStyle} tabIndex={front === 1 ? undefined : -1} aria-hidden={front === 1 ? undefined : true} inert={front === 1 ? undefined : true} />
+          <iframe ref={frontRef} className={front === 0 ? "ps-frame" : "ps-frame-back"} data-dim={dimmed && front === 0 ? "" : undefined} data-leaving={leaving === 0 ? "" : undefined} title={front === 0 ? page.label : undefined} style={frameStyle} tabIndex={front === 0 ? undefined : -1} aria-hidden={front === 0 ? undefined : true} inert={front === 0 ? undefined : true} />
+          <iframe ref={backRef} className={front === 1 ? "ps-frame" : "ps-frame-back"} data-dim={dimmed && front === 1 ? "" : undefined} data-leaving={leaving === 1 ? "" : undefined} title={front === 1 ? page.label : undefined} style={frameStyle} tabIndex={front === 1 ? undefined : -1} aria-hidden={front === 1 ? undefined : true} inert={front === 1 ? undefined : true} />
           {veil && (
             <div className="ps-frame-veil" aria-hidden>
               {veil.src && <img src={veil.src} alt="" />}
@@ -572,7 +597,7 @@ export function PageView() {
           <CommentLayer iframe={iframe} doc={doc} pageId={page.id} dims={dims} offMap={drift ? appRelative(drift) : null} placing={placing} onPlaced={() => setPlacing(false)} openId={openCommentId} onOpenChange={(id) => setParam("c", id)} />
         </div>
         {annotMode && page.annotations && <AnnotationOverlay annotations={page.annotations} iframe={iframe} doc={doc} mode={annotMode} />}
-        {scenario && <TourOverlay scenario={scenario} stepIdx={tourStep} iframe={iframe} doc={doc} exitUrl={exitUrl} carry={carry} pending={!!desired && settled !== desired} onAdvanceInPlace={advanceTourInPlace} onExitInPlace={exitTourInPlace} />}
+        {scenario && <TourOverlay scenario={scenario} stepIdx={tourStep} iframe={iframe} doc={doc} exitUrl={exitUrl} carry={carry} pending={switching} onAdvanceInPlace={advanceTourInPlace} onExitInPlace={exitTourInPlace} />}
         {panelOn && <div ref={setInspectSlot} className="ps-inspect-slot" style={slotStyle} />}
         {panelOn && shield && (
           <Inspector key={tweakOn ? "tweak" : "inspect"} mode={tweakOn ? "tweak" : "inspect"} host={shield} hit={hit} onClose={() => setParam(tweakOn ? "tw" : "i", null)} placement="docked" slot={inspectSlot} dock={dock} onDock={setDock} />
