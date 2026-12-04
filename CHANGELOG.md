@@ -7,6 +7,18 @@ anything, they have to do.
 
 ## Unreleased
 
+**Faster guides**
+
+- **Next no longer waits 1.5 s for an app that cannot arrive by URL.** When
+  Next clicks a step's target and the app changes in place without ever
+  reaching the next step's registered state, the guide now checks briefly
+  (about 150 ms) and then loads that scene, instead of waiting a fixed 1.5 s
+  first. The step you land on is the same registered scene as before. Only a
+  reviewer's own click on the target still gets the long wait, and `hold` and
+  `"via": "click"` steps behave as they did. With `?debug=1` the console says
+  how each step advanced (`in-place`, `navigate`, `fallback after N ms`).
+  Nothing to do.
+
 **Viewer polish (round 2)**
 
 - **No more middle dots.** The viewer, the scripts' output, the skill and the

@@ -21,6 +21,9 @@ const MISSING_GRACE_MS = 2500
 /** After the app got the click: how long the next step may take to show up before we navigate to it. */
 const ADVANCE_WAIT_MS = 1500
 const ADVANCE_POLL_MS = 50
+/** When Next itself clicked the target there is no reviewer to wait for: the app either answered at once or the next
+ *  step is loaded as its registered scene (the same end state as after the long wait). One short check, no more. */
+const NEXT_CHECK_MS = 150
 
 /** Diagnostics ("target not found") are for authors: `?debug=1` shows them, viewers get the step as a plain card. */
 const debugOn = () => {
@@ -29,6 +32,11 @@ const debugOn = () => {
   } catch {
     return false
   }
+}
+
+/** `?debug=1`: one line per advance saying how the tour got to the next step. */
+function logAdvance(scenario: Scenario, from: number, how: string) {
+  if (debugOn()) console.info(`[stavy] tour "${scenario.id}" step ${from + 1} -> ${from + 2}: ${how}`)
 }
 
 const CLICKABLE = "a,button,input,select,textarea,summary,label,[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=switch],[tabindex]"
@@ -234,6 +242,8 @@ export function TourOverlay({
   // reach what the next step needs; only if it never does, navigate there.
   const pendingRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const lastPress = useRef(0)
+  /** Set while Next itself is clicking the target (the reviewer did not): the app only gets a short check to answer. */
+  const viewerClick = useRef(false)
   const cancelPending = () => {
     if (pendingRef.current != null) clearInterval(pendingRef.current)
     pendingRef.current = null
@@ -244,6 +254,8 @@ export function TourOverlay({
 
   /** The app has just received the click on this step's target. */
   const afterTargetClick = () => {
+    const byNext = viewerClick.current
+    viewerClick.current = false
     if (pendingRef.current != null || !iframe) return
     if (isLast) {
       // Nothing more to wait for: leave the tour with the app as the click left it.
@@ -259,23 +271,29 @@ export function TourOverlay({
       holdNext.current = true
       holdFrame(iframe, true)
     }
-    waitForNext(next)
+    // Next clicked it, and the next step is a registered scene of its own (not held, not reached by a click
+    // inside the app): give the app one short check, then load the scene. Only a reviewer's own click earns the long wait.
+    waitForNext(next, byNext && !next.hold && next.via !== "click")
   }
 
-  /** Move on once the app shows `next`; navigate there if it doesn't within ADVANCE_WAIT_MS. */
-  const waitForNext = (next: ScenarioStep) => {
+  /** Move on once the app shows `next`; navigate there if it doesn't within ADVANCE_WAIT_MS (or, `brief`, NEXT_CHECK_MS). */
+  const waitForNext = (next: ScenarioStep, brief = false) => {
     if (!iframe) return
     const started = Date.now()
+    const limit = brief ? NEXT_CHECK_MS : ADVANCE_WAIT_MS
     pendingRef.current = setInterval(() => {
+      const waited = Date.now() - started
       if (stepSatisfied(iframe, next)) {
         cancelPending()
+        logAdvance(scenario, stepIdx, "in-place")
         if (onAdvanceInPlace) onAdvanceInPlace(stepIdx + 1)
         else goNext()
-      } else if (Date.now() - started >= ADVANCE_WAIT_MS) {
+      } else if (waited >= limit) {
         cancelPending()
+        logAdvance(scenario, stepIdx, brief ? `navigate after ${waited} ms` : `fallback after ${waited} ms`)
         goNext()
       }
-    }, ADVANCE_POLL_MS)
+    }, brief ? Math.min(ADVANCE_POLL_MS, 30) : ADVANCE_POLL_MS)
   }
 
   useEffect(() => {
@@ -324,13 +342,20 @@ export function TourOverlay({
     const d = iframe && frameDoc(iframe)
     const el = step?.target && d ? findTarget(d, step.target) : null
     if (el && isClickable(el)) {
+      viewerClick.current = true
       ;(el as HTMLElement).click()
+      viewerClick.current = false
       return
     }
     // Nothing to click. Stay put when the next step is already on screen.
     const next = scenario.steps[stepIdx + 1]
-    if (!isLast && iframe && next && stepSatisfied(iframe, next) && onAdvanceInPlace) onAdvanceInPlace(stepIdx + 1)
-    else goNext()
+    if (!isLast && iframe && next && stepSatisfied(iframe, next) && onAdvanceInPlace) {
+      logAdvance(scenario, stepIdx, "in-place")
+      onAdvanceInPlace(stepIdx + 1)
+    } else {
+      if (!isLast) logAdvance(scenario, stepIdx, "navigate")
+      goNext()
+    }
   }
 
   useHotkeys({
