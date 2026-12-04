@@ -7,6 +7,18 @@ anything, they have to do.
 
 ## Unreleased
 
+**Edit copy from the Tweak panel**
+
+- **The Tweak panel now edits text.** Pin an element and its Copy section
+  says where each piece of text comes from: written right there in the JSX
+  (Apply rewrites that one text), a key of your string catalog (Apply edits
+  that entry in the locale on screen and says which), or data (Suggest change
+  sends the new text as a change request). Inspect shows the same as a
+  read-only line. Dev server only, through the same endpoint and token as the
+  class and variant tweaks; plain text only, undoable. Nothing to do; for
+  catalog keys, `strings` in your manifest must point at the JSON file your
+  code reads.
+
 **An open tab survives an update**
 
 - **A viewer tab left open across an update no longer goes blank.** After

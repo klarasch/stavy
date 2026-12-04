@@ -465,6 +465,35 @@ writes can be undone from the panel while the file is untouched since, and a
 published build has no endpoint: reviewers there only get "Suggest change".
 Rendered many times (a list)? One source line is one change for all of them.
 
+### Editing copy
+
+The Tweak panel also has a **Copy** section: each piece of text on the pinned
+element (its text, `placeholder`, `title`, `aria-label`, `alt`, `label`),
+where it comes from, and a field to change it, previewed live in the frame.
+The Inspect panel's Source section shows the same answer as one read-only
+line. The dev server reads the code at the element's recorded place and
+says one of three things, never a guess:
+
+- **written here at `file:line`**: one static JSX text child, `{"text"}`, or a
+  plain string prop. Apply rewrites exactly that text (plain text only, `&`
+  and quotes written as entities), reads the element again and refuses if
+  anything else changed.
+- **catalog key `jobs.download`, locale `en-US`**: the element renders
+  `t("jobs.download")` (any call with one string argument), the key exists in
+  the file your manifest's `strings` names, and its entry is what the page
+  shows. Apply changes that one entry, in the locale on screen (your `kind:
+  "locale"` dimension), and keeps the file's formatting. Nothing in your code
+  has to change for this.
+- **from data**, with the reason: a variable, a fixture, a template, text next
+  to an expression or split by elements, a call with values, or text that
+  differs from the code. These, text inside `sharedPaths`, and everything in a
+  published build become a change request carrying the new text.
+
+Refused outright, with the reason shown: `{ } < >`, backticks, line breaks,
+control and direction-changing characters, empty text, and more than 300
+characters. Undo works as for classes. Both writes go through the same
+endpoint, token and file rules as Apply.
+
 ### Tweak panel requirements and troubleshooting
 
 Apply needs a Vite dev server (`vite`, not a build or `vite preview`) with
