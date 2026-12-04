@@ -25,6 +25,13 @@ anything, they have to do.
   across states and travels in a link like wireframe or inspect. M and the
   comments button show the layer again. It is in the `?` sheet and in the
   comments button's tooltip (in More, when the dock is narrow). Nothing to do.
+- **Each person has their own colour.** A comment's pin, its avatar in the
+  thread and in the comments panel, and each reply's avatar take a colour
+  picked from the author's name (the same on every machine): eight hues
+  chosen to pass contrast in both themes and to stay clear of the teal of
+  comments and the amber of notes. Claude (and an unnamed author) is always a
+  neutral grey. The initials stay, and the panel lists who is who, so colour
+  is never the only way to tell people apart. Nothing to do.
 
 **An open tab survives an update**
 

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom"
 import { MessageCirclePlus } from "../icons"
 import { normText } from "./anchor"
 import { useComments, initials, type Comment } from "./store"
+import { authorStyle } from "./authorColor"
 import { Composer, Thread, clampCard } from "./Thread"
 
 /* ------------------------------------------------------------------ */
@@ -255,7 +256,8 @@ export function DocCommentLayer({
               <button
                 key={m.c.id}
                 className="ps-cbubble ps-cmargin"
-                style={{ top: m.top }}
+                data-au=""
+                style={{ top: m.top, ...authorStyle(m.c.author) }}
                 data-comment-id={m.c.id}
                 data-resolved={m.c.resolved ? "true" : undefined}
                 title={`${m.c.author || "anonymous"}: ${m.c.body.slice(0, 80)}`}

@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useReducer, useRef, useSta
 import { createPortal } from "react-dom"
 import { CanvasViewportContext } from "../canvas/visibility"
 import { useComments, initials, type Comment } from "./store"
+import { authorStyle } from "./authorColor"
 import { Composer, Thread, clampCard } from "./Thread"
 
 /**
@@ -207,6 +208,8 @@ export function SurfaceCommentLayer({
                   className="ps-cbubble"
                   data-resolved={p.c.resolved ? "true" : undefined}
                   data-comment-id={p.c.id}
+                  data-au=""
+                  style={authorStyle(p.c.author)}
                   title={`${p.c.author || "anonymous"}: ${p.c.body.slice(0, 80)}`}
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {

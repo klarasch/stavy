@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react"
 import { Check, RotateCcw, Trash2, X, CornerDownRight } from "../icons"
 import { PsButton } from "../chrome"
 import { initials, timeAgo, useComments, type Comment } from "./store"
+import { authorStyle } from "./authorColor"
 import { writeHeaders } from "../dev"
 
 /* The composer and the thread card, shared by every comment layer (player, boards, map, docs). */
@@ -95,7 +96,7 @@ export function Composer({
       onWheel={(e) => e.stopPropagation()}
     >
       <div className="flex items-center gap-2 mb-2">
-        <span className="ps-cbubble" style={{ position: "static", transform: "none", ...(asAnnotation ? { background: "var(--ps-pin)", color: "var(--ps-pin-fg)" } : {}) }}>
+        <span className="ps-cbubble" data-au={asAnnotation ? undefined : ""} data-chrome="" style={{ position: "static", transform: "none", ...(asAnnotation ? { background: "var(--ps-pin)", color: "var(--ps-pin-fg)" } : authorStyle(author)) }}>
           {asAnnotation ? "!" : initials(author || "?")}
         </span>
         <span className="text-[12px] font-semibold">{asAnnotation ? "New design annotation" : "New comment"}</span>
@@ -181,7 +182,7 @@ export function Thread({
       onWheel={(e) => e.stopPropagation()}
     >
       <div className="flex items-center gap-2 mb-2">
-        <span className="ps-cbubble" style={{ position: "static", transform: "none" }} data-resolved={c.resolved ? "true" : undefined}>
+        <span className="ps-cbubble" data-au="" data-chrome="" style={{ position: "static", transform: "none", ...authorStyle(c.author) }} data-resolved={c.resolved ? "true" : undefined}>
           {initials(c.author || "?")}
         </span>
         <div className="leading-tight min-w-0">
@@ -220,6 +221,9 @@ export function Thread({
         <div className="mt-2 flex flex-col gap-1.5" style={{ borderLeft: "2px solid var(--ps-border)", paddingLeft: 10 }}>
           {c.replies.map((r) => (
             <div key={r.id} className="text-[12px]">
+              <span className="ps-cbubble ps-cbubble-xs" data-au="" data-chrome="" style={authorStyle(r.author)} aria-hidden>
+                {initials(r.author || "?")}
+              </span>{" "}
               <span className="font-semibold">{r.author || "anonymous"}</span> <span style={{ color: "var(--ps-faint)" }}>{timeAgo(r.createdAt)}</span>
               <div className="whitespace-pre-wrap">{r.body}</div>
             </div>

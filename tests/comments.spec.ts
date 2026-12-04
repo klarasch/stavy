@@ -566,3 +566,20 @@ test("K hides the comment layer and shows it again; the choice is URL state and 
   await page.locator("body").press("?")
   await expect(page.getByText("Show / hide comments")).toBeVisible()
 })
+
+test("each person's pin and avatar take their own colour, Claude is neutral, and the panel lists who is who", async ({ page, request }) => {
+  const at = { page: "expenses", dims: { role: "manager", state: "loaded" }, createdAt: new Date().toISOString() }
+  await seedRound(request, "Dana", [{ id: "p1", ...at, x: 20, y: 20, body: "One" }])
+  await seedRound(request, "Ann", [{ id: "p2", ...at, x: 60, y: 60, body: "Two" }])
+  await seedRound(request, "Claude", [{ id: "p3", ...at, x: 40, y: 80, body: "Three" }])
+  await page.goto("/stavy/?p=expenses&d_role=manager&d_state=loaded&comments=1")
+  const bg = (id: string) => page.locator(`.ps-cbubble[data-comment-id="${id}"]`).evaluate((el) => getComputedStyle(el).backgroundColor)
+  await expect(page.locator('.ps-cbubble[data-comment-id="p3"]')).toBeVisible()
+  const [dana, ann, claude] = [await bg("p1"), await bg("p2"), await bg("p3")]
+  expect(new Set([dana, ann, claude]).size).toBe(3)
+  expect(claude).toBe("rgb(82, 82, 91)")
+  // Initials stay on every pin; the legend names everyone.
+  await expect(page.locator('.ps-cbubble[data-comment-id="p1"]')).toContainText("DA")
+  const legend = page.locator("[data-ps-people]")
+  for (const name of ["Dana", "Ann", "Claude"]) await expect(legend).toContainText(name)
+})

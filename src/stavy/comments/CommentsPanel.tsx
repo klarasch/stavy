@@ -4,6 +4,7 @@ import { X, MessageCircle, Link as LinkIcon, FileText, Upload, Check } from "../
 import { PsButton, Kbd } from "../chrome"
 import { useComments, shareUrl, linkPlan, toMarkdown, decodeRounds, describeAnchor, timeAgo, downloadText, commentHref, initials, type Comment } from "./store"
 import { manifest } from "../manifest"
+import { authorKey, authorStyle } from "./authorColor"
 
 export interface CommentsHere {
   /** What "here" is, e.g. the page's or board's name */
@@ -46,6 +47,21 @@ export function CommentsPanel({ onClose, onAdd, wireframe, here }: { onClose: ()
         .sort((a, b) => b.createdAt - a.createdAt),
     [comments, filter, scope, here]
   )
+  // Who is talking here (every status, the current scope): the key to the colours, never the only signal.
+  const people = useMemo(() => {
+    const by = new Map<string, { name: string; n: number }>()
+    for (const c of comments) {
+      if (here && scope === "here" && !here.test(c)) continue
+      for (const name of [c.author, ...c.replies.map((r) => r.author)]) {
+        const shown = name?.trim() || "anonymous"
+        const k = authorKey(shown)
+        const e = by.get(k) ?? { name: shown, n: 0 }
+        if (name === c.author) e.n++
+        by.set(k, e)
+      }
+    }
+    return [...by.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name))
+  }, [comments, here, scope])
   const say = (msg: string) => {
     setFlash(msg)
     setTimeout(() => setFlash(null), 1600)
@@ -94,6 +110,19 @@ export function CommentsPanel({ onClose, onAdd, wireframe, here }: { onClose: ()
         )}
       </div>
 
+      {people.length > 0 && (
+        <ul className="ps-people" aria-label="People in these comments" data-ps-people>
+          {people.map((p) => (
+            <li key={p.name} className="ps-person" title={p.n ? `${p.name}: started ${p.n} thread${p.n === 1 ? "" : "s"}` : `${p.name}: replied`}>
+              <span className="ps-cbubble ps-cbubble-xs" data-au="" data-chrome="" style={authorStyle(p.name === "anonymous" ? "" : p.name)} aria-hidden>
+                {initials(p.name === "anonymous" ? "?" : p.name)}
+              </span>
+              <span className="ps-person-name">{p.name}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
       <div className="flex-1 overflow-y-auto">
         {list.length === 0 ? (
           <div className="px-4 py-8 text-center ps-sub">
@@ -120,7 +149,7 @@ export function CommentsPanel({ onClose, onAdd, wireframe, here }: { onClose: ()
                 }}
                 title="Open it where it is"
               >
-                <span className="ps-cbubble" style={{ position: "static", transform: "none", flexShrink: 0 }} data-resolved={c.resolved ? "true" : undefined}>
+                <span className="ps-cbubble" data-au="" data-chrome="" style={{ position: "static", transform: "none", flexShrink: 0, ...authorStyle(c.author) }} data-resolved={c.resolved ? "true" : undefined}>
                   {initials(c.author || "?")}
                 </span>
                 <span className="min-w-0 flex-1">

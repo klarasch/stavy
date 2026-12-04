@@ -1246,3 +1246,15 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 .ps-tour-card[data-quiet] { opacity: 0; pointer-events: none; }
 .ps-btn[data-hidden="true"] { color: var(--ps-muted); }
 .ps-btn[data-hidden="true"] .ps-ccount { background: var(--ps-active); color: var(--ps-muted); }
+
+/* ---- one colour per person (comments/authorColor.ts): pins keep the deep tone on any page; avatars in the dark chrome take the tint ---- */
+.ps-cbubble[data-au] { background: var(--ps-au); color: #ffffff; }
+:root[data-ps-theme="dark"] .ps-cbubble[data-au][data-chrome] { background: var(--ps-au-tint); color: #18181b; border-color: transparent; }
+@media (prefers-color-scheme: dark) {
+  :root[data-ps-theme="system"] .ps-cbubble[data-au][data-chrome] { background: var(--ps-au-tint); color: #18181b; border-color: transparent; }
+}
+.ps-cbubble-xs { position: static; width: 16px; height: 16px; border-width: 0; font-size: 7.5px; vertical-align: -3px; box-shadow: none; cursor: default; }
+.ps-cbubble-xs:hover { scale: 1; }
+.ps-people { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 8px 16px; list-style: none; border-bottom: 1px solid var(--ps-border); max-height: 76px; overflow-y: auto; }
+.ps-person { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 11px; color: var(--ps-muted); }
+.ps-person-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
