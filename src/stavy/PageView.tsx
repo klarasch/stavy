@@ -59,6 +59,9 @@ function anchorFor(x: number, y: number): ToolbarAnchor {
  * registered page is followed (the viewer URL updates); anything else is
  * shown as drift with a reset.
  */
+/** Quiet window before a back-frame swap (the old frame stays visible); a first, veiled load keeps settleFrame's default. */
+const SWAP_QUIET_MS = 70
+
 export function PageView() {
   const [sp, setSp] = useSearchParams()
   const pageId = sp.get("p") ?? ""
@@ -208,7 +211,9 @@ export function PageView() {
       const onLoad = () => {
         target.removeEventListener("load", onLoad)
         const t1 = performance.now()
-        void settleFrame(target).then(() => {
+        // A swap keeps the old frame on screen meanwhile, so it needs less quiet than the veiled first load
+        // (push mode uses the same window). FREEZE_CSS and the scene check are unchanged.
+        void settleFrame(target, back ? { quiet: SWAP_QUIET_MS } : undefined).then(() => {
           if (loadSeq.current !== seq) return
           if (back) {
             setFront(backIdx)

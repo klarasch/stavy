@@ -211,3 +211,24 @@ test("the card shows a working state while the next screen loads, and no halo un
   await expect(page.locator("[data-ps-working]")).toHaveCount(0)
   await expect(page.locator(".ps-halo")).toBeVisible()
 })
+
+test("a swap into the back frame settles on a shorter quiet window than the first open", async ({ page }) => {
+  // The 150 ms quiet floor is only paid where nothing is on screen yet (the first, veiled load); a swap keeps
+  // the old frame visible meanwhile, so its quiet window is shorter. Best of three, so a busy machine cannot fail it.
+  const settles: number[] = []
+  page.on("console", (m) => {
+    const x = /shown after \d+ ms \(app load \d+ ms, settle (\d+) ms\)/.exec(m.text())
+    if (x) settles.push(Number(x[1]))
+  })
+  await page.goto("/stavy/?debug=1&p=expenses&d_role=employee&d_state=loaded")
+  await expect(page.locator(".ps-frame-veil")).toHaveCount(0)
+  await expect.poll(() => settles.length).toBe(1)
+  expect(settles[0]).toBeGreaterThanOrEqual(150)
+  for (const [i, who] of ["Manager", "Finance", "Employee"].entries()) {
+    await page.getByRole("button", { name: /^Role/ }).click()
+    await page.getByRole("option", { name: who }).click()
+    await expect.poll(() => settles.length).toBe(i + 2)
+  }
+  expect(settles.length).toBe(4)
+  expect(Math.min(...settles.slice(1))).toBeLessThan(150)
+})
