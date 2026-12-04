@@ -1244,3 +1244,5 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 .ps-gd-note { padding: 0 8px; font-size: 12px; font-weight: 600; color: var(--ps-fg); }
 .ps-tour-card { transition: opacity var(--ps-dur-fade) var(--ps-ease); }
 .ps-tour-card[data-quiet] { opacity: 0; pointer-events: none; }
+.ps-btn[data-hidden="true"] { color: var(--ps-muted); }
+.ps-btn[data-hidden="true"] .ps-ccount { background: var(--ps-active); color: var(--ps-muted); }

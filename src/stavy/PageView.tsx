@@ -1,7 +1,7 @@
 import { NAV_SHORTCUTS, NavPill, Slots, moreItem, useChromeItems, useFold } from "./nav"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { Check, Copy, SlidersVertical, Map as MapIcon, MessageSquare, Crosshair, Play, PencilRuler, SlidersHorizontal, RotateCcw, GripVertical, MessageCircle, MessageCirclePlus, PanelBottom, PictureInPicture2, ExternalLink } from "./icons"
+import { Check, Copy, SlidersVertical, Map as MapIcon, MessageSquare, Crosshair, Play, PencilRuler, SlidersHorizontal, RotateCcw, GripVertical, MessageCircle, MessageCircleOff, MessageCirclePlus, PanelBottom, PictureInPicture2, ExternalLink } from "./icons"
 import { cn } from "./cn"
 import {
   canvasUrl,
@@ -151,6 +151,8 @@ export function PageView() {
   // Inspect (developers) and Tweak (designers) share the picking surface: one at a time, Tweak wins a tie.
   const tweakOn = sp.get("tw") === "1"
   const inspectOn = sp.get("i") === "1" && !tweakOn
+  // K hides the comment layer (pins, an open thread, the panel) without losing what was open: `cm=0`.
+  const commentsHidden = sp.get("cm") === "0"
   const commentsOpen = sp.get("comments") === "1"
   const openCommentId = sp.get("c")
 
@@ -160,6 +162,7 @@ export function PageView() {
   if (inspectOn) carry.i = "1"
   if (tweakOn) carry.tw = "1"
   if (wireOn) carry.w = "1"
+  if (commentsHidden) carry.cm = "0"
 
   /* ---- the frame follows the viewer URL, and the viewer follows the frame ---- */
   const desired = page ? appUrl(page, dims) : null
@@ -501,20 +504,38 @@ export function PageView() {
     setDrift(null)
   }
 
+  const toggleCommentsShown = () => {
+    if (!commentsHidden) setPlacing(false)
+    setParam("cm", commentsHidden ? null : "0")
+  }
+  /** The comments panel: opening it shows the comments on the page too. */
+  const toggleCommentsPanel = () => {
+    const next = new URLSearchParams(sp)
+    if (commentsOpen && !commentsHidden) next.delete("comments")
+    else next.set("comments", "1")
+    next.delete("cm")
+    setSp(next, { replace: true })
+  }
+  const commentsTip = commentsHidden ? "All comments (hidden on the page). Show them:" : "All comments. Hide them on the page:"
+
   useHotkeys({
     n: cycleAnnot,
     i: () => toggleTool("i"),
     r: () => toggleTool("tw"),
     w: () => setParam("w", wireOn ? null : "1"),
-    m: () => setPlacing((p) => !p),
+    m: () => {
+      if (commentsHidden) setParam("cm", null)
+      setPlacing((p) => !p)
+    },
+    k: toggleCommentsShown,
     d: () => setDimPanel((o) => !o),
     c: () => navigate(playerOrigin(canvasUrl({ ...wCarry, ...(wireOn ? { w: "1" } : {}) })).href),
     t: () => setTheme(cycleTheme(theme)),
     Escape: () => {
       if (placing) setPlacing(false)
-      else if (openCommentId) setParam("c", null)
+      else if (openCommentId && !commentsHidden) setParam("c", null)
       else if (dimPanel) setDimPanel(false)
-      else if (commentsOpen) setParam("comments", null)
+      else if (commentsOpen && !commentsHidden) setParam("comments", null)
       else if (scenario) exitTourInPlace()
       else if (inspectOn) setParam("i", null)
       else if (tweakOn) setParam("tw", null)
@@ -602,7 +623,7 @@ export function PageView() {
             </div>
           )}
           {panelOn && <div ref={setShield} className="ps-shield" data-mode={tweakOn ? "tweak" : "inspect"} />}
-          <CommentLayer iframe={iframe} doc={doc} pageId={page.id} dims={dims} offMap={drift ? appRelative(drift) : null} placing={placing} onPlaced={() => setPlacing(false)} openId={openCommentId} onOpenChange={(id) => setParam("c", id)} />
+          {!commentsHidden && <CommentLayer iframe={iframe} doc={doc} pageId={page.id} dims={dims} offMap={drift ? appRelative(drift) : null} placing={placing} onPlaced={() => setPlacing(false)} openId={openCommentId} onOpenChange={(id) => setParam("c", id)} />}
         </div>
         {annotMode && page.annotations && <AnnotationOverlay annotations={page.annotations} iframe={iframe} doc={doc} mode={annotMode} />}
         {guiding && scenario && <TourOverlay scenario={scenario} stepIdx={tourStep} iframe={iframe} doc={doc} exitUrl={exitUrl} carry={carry} pending={switching} onAdvanceInPlace={advanceTourInPlace} onExitInPlace={exitTourInPlace} controls={guideApi} quiet={guideMenu} insets={isBar && !hidden ? { top: barSide === "top" ? barH : 0, bottom: barSide === "bottom" ? barH : 0 } : undefined} />}
@@ -793,17 +814,21 @@ export function PageView() {
                 moreItem({ key: "tweak", label: "Tweak: spacing, alignment, variants", tip: "Tweak: change spacing, alignment or a variant on an element", toggle: true, icon: <SlidersVertical />, keys: ["R"], active: tweakOn, onSelect: () => toggleTool("tw") }),
                 moreItem({ key: "wire", label: "Wireframe", toggle: true, icon: <PencilRuler />, keys: ["W"], active: wireOn, onSelect: () => setParam("w", wireOn ? null : "1") }),
                 <PsDivider key="d2" />,
-                <PsButton key="comment" icon active={placing} tip="Leave a comment: click anywhere on the page" keys={["M"]} onClick={() => setPlacing((p) => !p)} style={placing ? { color: "var(--ps-comment)", background: "var(--ps-comment-soft)" } : undefined}>
+                <PsButton key="comment" icon active={placing} tip="Leave a comment: click anywhere on the page" keys={["M"]} onClick={() => {
+                  if (commentsHidden) setParam("cm", null)
+                  setPlacing((p) => !p)
+                }} style={placing ? { color: "var(--ps-comment)", background: "var(--ps-comment-soft)" } : undefined}>
                   <MessageCirclePlus />
                 </PsButton>,
                 tight
-                  ? moreItem({ key: "comments", label: commentCount ? `All comments (${commentCount} here)` : "All comments", icon: <MessageCircle />, active: commentsOpen, toggle: true, onSelect: () => setParam("comments", commentsOpen ? null : "1") })
+                  ? moreItem({ key: "comments", label: commentCount ? `All comments (${commentCount} here)` : "All comments", icon: <MessageCircle />, active: commentsOpen && !commentsHidden, toggle: true, onSelect: toggleCommentsPanel })
                   : (
-                    <PsButton key="comments" icon active={commentsOpen} tip="All comments" onClick={() => setParam("comments", commentsOpen ? null : "1")} className="relative">
-                      <MessageCircle />
+                    <PsButton key="comments" icon active={commentsOpen && !commentsHidden} tip={commentsTip} keys={["K"]} onClick={toggleCommentsPanel} className="relative" data-hidden={commentsHidden ? "true" : undefined}>
+                      {commentsHidden ? <MessageCircleOff /> : <MessageCircle />}
                       {commentCount > 0 && <span className="ps-ccount">{commentCount}</span>}
                     </PsButton>
                   ),
+                tight && moreItem({ key: "comments-shown", label: "Comments on the page", icon: commentsHidden ? <MessageCircleOff /> : <MessageCircle />, keys: ["K"], toggle: true, active: !commentsHidden, onSelect: toggleCommentsShown }),
                 <PsDivider key="d3" />,
                 tight
                   ? moreItem({ key: "open", group: "out", label: "Open this state in the prototype (new tab)", icon: <ExternalLink />, onSelect: () => desired && window.open(desired, "_blank", "noopener") })
@@ -823,14 +848,14 @@ export function PageView() {
         </div>
       )}
       {drag && <DockTargetGhost anchor={drag.target} />}
-      {commentsOpen && !hidden && <CommentsPanel
+      {commentsOpen && !hidden && !commentsHidden && <CommentsPanel
           wireframe={wireOn}
           here={{ label: page.label, test: (c) => placeOf(c) === "page" && c.page === page.id && commentDimsEqual(c.dims, dims), open: (c) => setParam("c", c.id) }}
           onClose={() => setParam("comments", null)} onAdd={() => { setParam("comments", null); setPlacing(true) }} />}
       <ShortcutsSheet
         items={[
           ...NAV_SHORTCUTS,
-          ["Annotations: hidden → on hover → all", "N"], ["Inspect", "I"], ["Tweak", "R"], ["Wireframe", "W"], ["Leave a comment", "M"], ["Dimensions panel", "D"], ["Back to where you came from", "C"],
+          ["Annotations: hidden → on hover → all", "N"], ["Inspect", "I"], ["Tweak", "R"], ["Wireframe", "W"], ["Leave a comment", "M"], ["Show / hide comments", "K"], ["Dimensions panel", "D"], ["Back to where you came from", "C"],
           ["Guide: next / previous", "→ ←"], ["Exit guide / close", "Esc"], ["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"],
         ]}
       />

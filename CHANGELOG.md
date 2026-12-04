@@ -19,6 +19,12 @@ anything, they have to do.
   card closes and the dock says "Guide paused" with "Resume at step N" and
   Exit, instead of carrying on over the wrong screen. The card's Next and Prev
   keep their names, so tests that click them keep working. Nothing to do.
+- **K shows or hides the comments on the page.** In the player, K hides the
+  comment layer (pins, an open thread and the comments panel) and K again
+  brings back what was open. The choice is URL state (`cm=0`), so it carries
+  across states and travels in a link like wireframe or inspect. M and the
+  comments button show the layer again. It is in the `?` sheet and in the
+  comments button's tooltip (in More, when the dock is narrow). Nothing to do.
 
 **An open tab survives an update**
 

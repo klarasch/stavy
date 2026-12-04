@@ -532,3 +532,37 @@ test("an unreadable round file is reported in the viewer", async ({ page, reques
   await page.goto("/stavy/?p=expenses&d_role=manager&d_state=loaded&comments=1")
   await expect(page.locator("[data-ps-comments-warning]")).toContainText("2026-11-14-lee.json")
 })
+
+test("K hides the comment layer and shows it again; the choice is URL state and survives a reload", async ({ page, request }) => {
+  await seedRound(request, "Dana", [{ id: "k1", page: "expenses", dims: { role: "manager", state: "loaded" }, x: 20, y: 20, body: "The label is wrong", createdAt: new Date().toISOString() }])
+  await page.goto("/stavy/?p=expenses&d_role=manager&d_state=loaded&comments=1")
+  const pin = page.locator('.ps-cbubble[data-comment-id="k1"]')
+  await expect(pin).toBeVisible()
+  await expect(page.locator("[data-comment-row]")).toHaveCount(1)
+
+  await page.locator("body").press("k")
+  await expect(page).toHaveURL(/[?&]cm=0(&|$)/)
+  await expect(pin).toHaveCount(0)
+  await expect(page.locator("[data-comment-row]")).toHaveCount(0)
+  // The dock says the layer is hidden and how to bring it back (here, a tight dock: in More, with its key).
+  await page.getByRole("button", { name: "More actions" }).click()
+  const item = page.getByRole("menuitemcheckbox", { name: /Comments on the page/ })
+  await expect(item).toBeVisible()
+  await expect(item).toHaveAttribute("aria-checked", "false")
+  await page.keyboard.press("Escape")
+
+  await page.reload()
+  await expect(page.frameLocator("iframe.ps-frame").locator("body")).toBeVisible()
+  await page.waitForTimeout(400)
+  await expect(pin).toHaveCount(0)
+
+  await page.locator("body").press("k")
+  await expect(page).not.toHaveURL(/cm=0/)
+  await expect(pin).toBeVisible()
+  // What was open before hiding is open again.
+  await expect(page.locator("[data-comment-row]")).toHaveCount(1)
+
+  // The key is in the ? sheet.
+  await page.locator("body").press("?")
+  await expect(page.getByText("Show / hide comments")).toBeVisible()
+})

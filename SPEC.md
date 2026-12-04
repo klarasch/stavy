@@ -897,7 +897,7 @@ A conforming viewer SHOULD provide:
 - **Deep links**: every page × dimension assignment has a URL
   (`/stavy/?p=<pageId>&d_<dim>=<value>&...`), so any state is shareable.
   Viewer modes are URL state too (`w=1` wireframe, `i=1` inspect,
-  `tour=<id>&ts=<n>`), and the canvas persists its viewport (`v=x,y,zoom`)
+  `cm=0` comments hidden on the page, `tour=<id>&ts=<n>`), and the canvas persists its viewport (`v=x,y,zoom`)
   and flags (`notes=1`, `w=1`, `live=1`, `map=0`, and what is open:
   `x`, `fl`, `bx`, `states=all`) — a link reproduces exactly
   what the sender saw.
