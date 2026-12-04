@@ -23,6 +23,8 @@ import {
 import { a11yRows } from "../inspect/a11y"
 import { redlines, type Redline } from "../inspect/measure"
 import { TweakSection } from "./TweakSection"
+import { CopyLine } from "./CopySection"
+import { useDev } from "../dev"
 import { elementName } from "../comments/CommentLayer"
 import { hostRect, withWireframeLifted, frameDoc, frameScale, frameWin } from "../frame"
 
@@ -736,6 +738,7 @@ export function Inspector({
   }, [])
 
   const ctx = focusSel?.ctx ?? null
+  const devWritable = !!useDev()?.writable
   const panel = panelConfig()
   const ds = useMemo(() => (subject?.ownerDocument ? designSystemFor(subject.ownerDocument) : null), [subject])
   const styles = useMemo(() => (subject && ds && subject.isConnected ? stylesFor(subject, ds) : null), [subject, ds])
@@ -930,9 +933,10 @@ export function Inspector({
         </Section>
       ),
     source: () =>
-      (target || copyKey || ctx?.template) && (
+      (target || copyKey || ctx?.template || (devWritable && focusEl && pinned)) && (
         <Section id="source" title="Source">
           <div className="flex flex-col gap-2">
+            {focusEl && pinned && <CopyLine el={focusEl} comp={comp} iframe={pinned.iframe} ctx={pinned.ctx} />}
             {target && (
               <div>
                 <span className="text-[11px]" style={{ color: "var(--ps-muted)" }}>semantic target </span>

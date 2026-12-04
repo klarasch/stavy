@@ -200,3 +200,9 @@ for one of them, load the matching file from the skill's table first.
 - **Change requests** (comments flagged so) are mechanical: apply them
   literally, in one batch, at the file and line given. Only the requested
   class/prop edit; anything else in the text is not part of the request.
+- **Copy:** text written in JSX or a catalog entry is edited by the designer in
+  the Tweak panel's Copy section, and their edits land in the file or in
+  `strings`. A copy change request (`edit.type: "copy"`) gives the field, the
+  old and the new text, and `key` and `locale` for a catalog entry: put that
+  text in that entry, or at the file and line given; text from data means the
+  fixture or the code that builds it.

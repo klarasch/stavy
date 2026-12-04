@@ -17,6 +17,7 @@ import {
   type TweakConfig,
 } from "../inspect/tweak"
 import type { InspectContext } from "./Inspector"
+import { CopySection } from "./CopySection"
 
 /**
  * Change spacing, alignment or a component's variant on the selected element.
@@ -200,12 +201,19 @@ export function TweakSection({
     )
   }
 
+  // Copy (the element's text) has its own section, under the class and variant controls.
+  const copy = <CopySection el={el} target={target} iframe={iframe} ctx={ctx} />
   if (!cfg.groups.length && !variant)
     return inPanel ? (
-      <div data-section="tweak" style={{ color: "var(--ps-muted)" }}>
-        Nothing to tweak on this element: this workspace offers no spacing classes and no variant for it.
-      </div>
-    ) : null
+      <>
+        <div data-section="tweak" style={{ color: "var(--ps-muted)" }}>
+          Nothing to tweak on this element: this workspace offers no spacing classes and no variant for it.
+        </div>
+        {copy}
+      </>
+    ) : (
+      copy
+    )
   const canWrite = writable && plan?.ok === true
   const sourceLine = place && (
     <div className="ps-mono text-[11px]" style={{ color: "var(--ps-muted)" }} data-tweak-source>
@@ -311,6 +319,7 @@ export function TweakSection({
         )}
         {note && <div style={{ color: "var(--ps-muted)" }}>{note}</div>}
       </div>
+      {copy}
     </div>
   )
 }

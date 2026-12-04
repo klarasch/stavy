@@ -31,7 +31,10 @@
 //                                   written: content PUT/DELETE refuses rounds/ and comments.json.
 //   POST   /__stavy/tweak          { op: "plan" | "apply" | "undo", file, line, col, tag?, edit } → rewrite ONE literal
 //                                   (a class string, a prop) in the app's own .tsx/.jsx file, where the element was
-//                                   written (scripts/lib/tweak.mjs); refuses anything computed or ambiguous
+//                                   written (scripts/lib/tweak.mjs); refuses anything computed or ambiguous.
+//                                   edit.type "text": one JSX text node or string prop (planCopy); "catalog": one
+//                                   entry of the manifest's strings file (planCatalog, through an element that shows it).
+//                                   op "copy": where an element's text comes from (read-only, no source lines returned).
 //   GET    /__stavy/git-log         ?limit=20[&path=…] → [{ hash, date, author, subject }], [] outside a repo
 // and, when stavy.json is not inside public/, serves /stavy.json and
 // /stavy-content/** from where they are.
@@ -151,7 +154,18 @@ export default function stavy(opts = {}) {
       return false // fail closed
     }
   }
-  const tweaker = createTweaker(cwd, { places, inGraph, status: sourceStatus })
+  // The string catalog is whatever the manifest's `strings` names right now (a URL path the prototype serves: under the project, or under public/).
+  const catalogFile = () => {
+    try {
+      const m = JSON.parse(readFileSync(manifestPath, "utf8"))
+      if (typeof m.strings !== "string" || /^[a-z][a-z0-9+.-]*:|^\/\//i.test(m.strings)) return null
+      const rel = m.strings.replace(/^\//, "")
+      return [resolve(cwd, rel), resolve(cwd, "public", rel), resolve(root, rel)].find((p) => existsSync(p)) ?? null
+    } catch {
+      return null
+    }
+  }
+  const tweaker = createTweaker(cwd, { places, inGraph, status: sourceStatus, catalogFile })
   // The write token for this start of the dev server (see guard.mjs): given by
   // GET /__stavy/health to the viewer's own page, required on every write.
   const token = opts.writes === false ? null : newToken()
@@ -601,6 +615,7 @@ export default function stavy(opts = {}) {
             if (req.method !== "POST") return json(res, 405, { ok: false })
             const body = JSON.parse((await readBody(req)).toString() || "{}")
             if (body.op === "undo") return json(res, 200, tweaker.undo())
+            if (body.op === "copy") return json(res, 200, tweaker.copy(body))
             if (body.op !== "plan" && body.op !== "apply") return json(res, 400, { ok: false, code: "op", reason: "unknown op" })
             const done = tweaker.run(body, body.op === "plan")
             if (done.ok && body.op === "apply") bump()
