@@ -412,6 +412,10 @@ export function PsSkeleton({ className, style }: { className?: string; style?: R
 export interface PsOption {
   value: string
   label: ReactNode
+  /** Shown at the option's end (e.g. a count) */
+  after?: ReactNode
+  /** The option's accessible name when the label alone does not say everything (the count in words) */
+  ariaLabel?: string
 }
 
 /**
@@ -431,6 +435,8 @@ export function PsSelect({
   display,
   className,
   onOpenChange,
+  marker,
+  markerLabel,
 }: {
   value: string
   options: PsOption[]
@@ -447,12 +453,16 @@ export function PsSelect({
   className?: string
   /** Told when the menu opens or closes (a guide's card steps aside while its step menu is open). */
   onOpenChange?: (open: boolean) => void
+  /** A small mark after the value (e.g. the current state has open comments), with its words for screen readers. */
+  marker?: ReactNode
+  markerLabel?: string
 }) {
   const [open, setOpen] = useState(false)
   useEffect(() => onOpenChange?.(open), [open]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => onOpenChange?.(false), []) // eslint-disable-line react-hooks/exhaustive-deps
   const ref = useRef<HTMLDivElement>(null)
   const current = options.find((o) => o.value === value)
+  const withAfter = options.some((o) => o.after)
 
   useEffect(() => {
     if (!open) return
@@ -475,6 +485,8 @@ export function PsSelect({
       <span className={cn("ps-select ps-select-ro", className)} title={title} data-readonly="true">
         {prefix && <span className="ps-chip-k">{prefix}</span>}
         <span className="ps-trunc">{display ?? current?.label ?? placeholder}</span>
+        {marker}
+        {markerLabel && <span className="sr-only">, {markerLabel}</span>}
       </span>
     )
 
@@ -491,6 +503,8 @@ export function PsSelect({
       >
         {prefix && <span className="ps-chip-k">{prefix}</span>}
         <span className="ps-trunc">{display ?? current?.label ?? placeholder}</span>
+        {marker}
+        {markerLabel && <span className="sr-only">, {markerLabel}</span>}
         <ChevronDown className="ps-select-chevron" />
       </button>
       {open && (
@@ -505,6 +519,7 @@ export function PsSelect({
               type="button"
               role="option"
               aria-selected={o.value === value}
+              aria-label={o.ariaLabel}
               className="ps-menu-item"
               onClick={() => {
                 onChange(o.value)
@@ -512,7 +527,9 @@ export function PsSelect({
               }}
             >
               <span className="flex-1 text-left">{o.label}</span>
-              {o.value === value && <Check className="size-3.5" style={{ color: "var(--ps-accent)" }} />}
+              {o.after}
+              {/* With counts at the end, every row keeps the check's room so the counts line up. */}
+              {(o.value === value || withAfter) && <Check className="size-3.5 shrink-0" style={{ color: "var(--ps-accent)", visibility: o.value === value ? undefined : "hidden" }} />}
             </button>
           ))}
         </div>

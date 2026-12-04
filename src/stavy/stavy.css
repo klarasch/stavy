@@ -1258,3 +1258,8 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 .ps-people { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 8px 16px; list-style: none; border-bottom: 1px solid var(--ps-border); max-height: 76px; overflow-y: auto; }
 .ps-person { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 11px; color: var(--ps-muted); }
 .ps-person-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---- comments per state in the State selector ---- */
+.ps-scount { display: inline-flex; align-items: center; justify-content: center; flex: none; min-width: 18px; height: 16px; padding: 0 5px; border-radius: 8px; font-size: 10px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ps-muted); background: var(--ps-hover); }
+.ps-scount[data-open] { color: color-mix(in srgb, var(--ps-comment) 78%, var(--ps-fg)); background: var(--ps-comment-soft); font-weight: 700; }
+.ps-state-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--ps-comment); }

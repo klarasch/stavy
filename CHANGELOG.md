@@ -32,6 +32,16 @@ anything, they have to do.
   comments and the amber of notes. Claude (and an unnamed author) is always a
   neutral grey. The initials stay, and the panel lists who is who, so colour
   is never the only way to tell people apart. Nothing to do.
+- **The State selector shows where the comments are.** In the player, each
+  state in a dimension's menu shows how many comments it has: open ones as
+  a teal count, addressed and closed ones as a quiet grey count, and the
+  menu item says it in words ("Loaded, 2 open comments"). The selector
+  itself shows a small teal dot (and "N open comments" to a screen reader)
+  when the state on screen has open comments. It counts every round, on the
+  exact page and the full dimension assignment, and updates as comments are
+  added, addressed or closed. Comments made off the map (on an app URL that
+  is not a registered state) are not counted on the state they came from.
+  Nothing to do.
 
 **An open tab survives an update**
 

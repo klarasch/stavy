@@ -583,3 +583,46 @@ test("each person's pin and avatar take their own colour, Claude is neutral, and
   const legend = page.locator("[data-ps-people]")
   for (const name of ["Dana", "Ann", "Claude"]) await expect(legend).toContainText(name)
 })
+
+test("the State selector shows each state's comments, in words too, and follows adds and resolves live", async ({ page, request }) => {
+  const at = (state: string) => ({ page: "expenses", dims: { role: "manager", state }, createdAt: new Date().toISOString() })
+  await seedRound(request, "Dana", [
+    { id: "s1", ...at("loaded"), x: 20, y: 20, body: "Open one" },
+    { id: "s2", ...at("empty"), x: 20, y: 20, body: "Closed one" },
+    // Made off the map: not counted on the state it came from.
+    { id: "s3", ...at("error"), url: "/expenses?weird=1", x: 20, y: 20, body: "Off the map" },
+  ])
+  const closed = await request.post(API, { data: { ops: [{ author: "Dana", date: localDate(), op: { op: "event", event: { thread: "s2", type: "status", status: "closed" } } }] } })
+  expect(closed.ok()).toBe(true)
+  await page.addInitScript(() => localStorage.setItem("ps-author", "Tester"))
+  await page.goto("/stavy/?p=expenses&d_role=manager&d_state=loaded")
+  const selector = page.getByRole("button", { name: /^Data state/ })
+  // The button says the current state has open comments.
+  await expect(selector).toHaveAccessibleName(/1 open comment/)
+  await expect(selector.locator(".ps-state-dot")).toBeVisible()
+
+  await selector.click()
+  await expect(page.getByRole("option", { name: "Loaded, 1 open comment" })).toBeVisible()
+  await expect(page.getByRole("option", { name: "Empty, 1 closed comment" })).toBeVisible()
+  await expect(page.getByRole("option", { name: "Error", exact: true })).toBeVisible()
+  await expect(page.getByRole("option", { name: /Loaded/ }).locator(".ps-scount[data-open]")).toHaveText("1")
+  await expect(page.getByRole("option", { name: /Empty/ }).locator(".ps-scount:not([data-open])")).toHaveText("1")
+  await page.keyboard.press("Escape")
+
+  // Live: a new comment here...
+  const frame = page.frameLocator("iframe.ps-frame")
+  const title = frame.getByRole("heading", { name: "Expenses" })
+  await expect(title).toBeVisible()
+  await page.locator("body").press("m")
+  const box = (await title.boundingBox())!
+  await page.mouse.click(box.x + 5, box.y + 5)
+  await page.getByPlaceholder("What should change, and why?").fill("Another")
+  await page.getByRole("button", { name: "Post" }).click()
+  await expect(selector).toHaveAccessibleName(/2 open comments/)
+  // ...and resolving it.
+  await page.locator('.ps-cbubble[data-comment-id="s1"]').click()
+  await page.locator(".ps-cthread").getByRole("button", { name: "Resolve" }).click()
+  await expect(selector).toHaveAccessibleName(/1 open comment/)
+  await selector.click()
+  await expect(page.getByRole("option", { name: "Loaded, 1 open, 1 closed comments" })).toBeVisible()
+})

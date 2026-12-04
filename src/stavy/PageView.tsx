@@ -39,6 +39,7 @@ import type { ToolbarAnchor } from "./types"
 import { CommentLayer, appRelative } from "./comments/CommentLayer"
 import { CommentsPanel } from "./comments/CommentsPanel"
 import { useComments, placeOf, dimsEqual as commentDimsEqual } from "./comments/store"
+import { countOnState, describeCount, type StateCount } from "./comments/stateCounts"
 import { playerOrigin } from "./origin"
 import { useFrameDocument, frameHref, setWireframe, bridgeFrameKeys, elementAt, loadFrame, navigateFrame, frameWin, settleFrame } from "./frame"
 
@@ -494,6 +495,18 @@ export function PageView() {
   const changed = dimEntries.filter(([d]) => dims[d] !== defaultOf(d))
   const inlineDims = dimEntries.length <= 3
   const primaryDim = dimEntries.find(([d]) => d === STATE_DIM) ?? dimEntries[0]
+  // Comments per state, in the selectors: every round, the exact page and full assignment (stateCounts.ts). Live:
+  // the store's list re-renders this as comments are added, addressed or closed.
+  const stateOptions = (dimId: string, values: string[]) =>
+    values.map((v) => {
+      const n = countOnState(allComments, page.id, { ...dims, [dimId]: v })
+      const words = describeCount(n)
+      return { value: v, label: vLabel(dimId, v), after: <StateCommentCount n={n} />, ariaLabel: words ? `${vLabel(dimId, v)}, ${words}` : undefined }
+    })
+  const hereCount = countOnState(allComments, page.id, dims)
+  const hereMark = hereCount.open
+    ? { marker: <span className="ps-state-dot" aria-hidden title={describeCount(hereCount)} />, markerLabel: `${hereCount.open} open comment${hereCount.open === 1 ? "" : "s"}` }
+    : {}
   const resetDims = () => {
     const next = new URLSearchParams(sp)
     for (const [d] of dimEntries) next.delete(`d_${d}`)
@@ -721,7 +734,8 @@ export function PageView() {
                               value={dims[primaryDim[0]]}
                               readOnly={guiding}
                               title={guiding ? "The guide sets the state: use its controls, or exit the guide" : undefined}
-                              options={primaryDim[1].map((v) => ({ value: v, label: vLabel(primaryDim[0], v) }))}
+                              {...hereMark}
+                              options={stateOptions(primaryDim[0], primaryDim[1])}
                               onChange={(v) => setParam(`d_${primaryDim[0]}`, v)}
                             />,
                             false
@@ -745,7 +759,8 @@ export function PageView() {
                               readOnly={guiding}
                               title={guiding ? "The guide sets the state: use its controls, or exit the guide" : undefined}
                               value={dims[dimId]}
-                              options={values.map((v) => ({ value: v, label: vLabel(dimId, v) }))}
+                              {...(dimId === refDim ? hereMark : {})}
+                              options={stateOptions(dimId, values)}
                               onChange={(v) => setParam(`d_${dimId}`, v)}
                             />,
                             !compact
@@ -861,6 +876,13 @@ export function PageView() {
       />
     </div>
   )
+}
+
+/** A state's comments in the selector's menu: open ones stand out (comment teal), addressed and closed ones stay quiet. Named in the option's label. */
+function StateCommentCount({ n }: { n: StateCount }) {
+  if (n.open) return <span className="ps-scount" data-open="" aria-hidden>{n.open}</span>
+  const rest = n.addressed + n.closed
+  return rest ? <span className="ps-scount" aria-hidden>{rest}</span> : null
 }
 
 function DockTargetGhost({ anchor }: { anchor: ToolbarAnchor }) {
