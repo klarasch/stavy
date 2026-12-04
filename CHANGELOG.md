@@ -7,6 +7,18 @@ anything, they have to do.
 
 ## Unreleased
 
+**An open tab survives an update**
+
+- **A viewer tab left open across an update no longer goes blank.** After
+  the viewer's files are replaced (a new install, a rebuild), the hashed
+  chunk names an open tab knows are gone, and opening Home, a board or the
+  docs used to fail with "Failed to fetch dynamically imported module". The
+  viewer now reloads once, on the same URL, and picks up the new build. If
+  the chunk is still missing right after that reload, it shows a short
+  message with a Reload button instead of reloading again. Serve the
+  viewer's `index.html` with `Cache-Control: no-cache` (the dev plugin and
+  `vite preview` already do) so that reload is fresh. Nothing else to do.
+
 **Faster guides**
 
 - **Next no longer waits 1.5 s for an app that cannot arrive by URL.** When
