@@ -307,12 +307,16 @@ export function PageView() {
     ro.observe(dockEl)
     return () => ro.disconnect()
   }, [dockEl])
-  // Two steps when the dock runs out of room: first it goes compact (the pill drops the screen's area, the
-  // state capsule drops the id and keeps its copy button), then, if that is still too wide, it folds.
+  // Three steps when the dock runs out of room, least useful first:
+  //   compact: the pill drops the screen's area, the state capsule its id (the copy button stays);
+  //   tight:   the secondary icons (annotations, inspect, tweak, wireframe, all comments, open, bar, chrome)
+  //            move into More; the state, the dimensions, Play and Comment stay visible controls;
+  //   folded:  only then do the dimensions and Play fold too (narrow windows).
   const overflowing = (row: HTMLElement) => row.scrollWidth > row.clientWidth + 1
   const foldKey = `${sp.get("tb")}|${!!drift}|${!!scenario}|${pageId}`
   const compact = useFold(dockRow, overflowing, foldKey)
-  const folded = useFold(dockRow, (row) => compact && overflowing(row), `${compact}|${foldKey}`)
+  const tight = useFold(dockRow, (row) => compact && overflowing(row), `${compact}|${foldKey}`)
+  const folded = useFold(dockRow, (row) => tight && overflowing(row), `${tight}|${compact}|${foldKey}`)
 
   if (!page) {
     return (
@@ -600,7 +604,7 @@ export function PageView() {
           <div ref={dockRow} className="ps-dock-row" role="toolbar" aria-label="Player">
             <Slots
               side={barSide === "top" ? "down" : "up"}
-              folded={folded}
+              folded={tight}
               slots={[
                 !isBar && (
                   <span key="grip" className="ps-grip" title="Drag to move the toolbar" onPointerDown={startDrag}>
@@ -709,7 +713,7 @@ export function PageView() {
                         />,
                       ]
                   : []),
-                folded
+                tight
                   ? moreItem({ key: "annot", label: `Annotations: ${annotLabel}`, icon: <MessageSquare />, keys: ["N"], active: annotOn, onSelect: cycleAnnot })
                   : (
                     <PsButton key="annot" icon active={annotOn} tip={`Annotations: ${annotLabel} (click to cycle)`} keys={["N"]} onClick={cycleAnnot} className="relative">
@@ -731,7 +735,7 @@ export function PageView() {
                 <PsButton key="comment" icon active={placing} tip="Leave a comment: click anywhere on the page" keys={["M"]} onClick={() => setPlacing((p) => !p)} style={placing ? { color: "var(--ps-comment)", background: "var(--ps-comment-soft)" } : undefined}>
                   <MessageCirclePlus />
                 </PsButton>,
-                folded
+                tight
                   ? moreItem({ key: "comments", label: commentCount ? `All comments (${commentCount} here)` : "All comments", icon: <MessageCircle />, active: commentsOpen, toggle: true, onSelect: () => setParam("comments", commentsOpen ? null : "1") })
                   : (
                     <PsButton key="comments" icon active={commentsOpen} tip="All comments" onClick={() => setParam("comments", commentsOpen ? null : "1")} className="relative">
@@ -740,7 +744,7 @@ export function PageView() {
                     </PsButton>
                   ),
                 <PsDivider key="d3" />,
-                folded
+                tight
                   ? moreItem({ key: "open", group: "out", label: "Open this state in the prototype (new tab)", icon: <ExternalLink />, onSelect: () => desired && window.open(desired, "_blank", "noopener") })
                   : (
                     <a key="open" className="ps-btn ps-icon" href={desired ?? "#"} target="_blank" rel="noreferrer" title="Open this state in the prototype itself (new tab)" aria-label="Open this state in the prototype itself (new tab)">

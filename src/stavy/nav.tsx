@@ -663,7 +663,9 @@ export function useFold(ref: RefObject<HTMLElement | null>, overflows: (el: HTML
       ro.disconnect()
       window.removeEventListener("resize", check)
     }
-  }, [ref, folded])
+    // `retry` too: a staged fold (the player's dock) changes the content without changing the row's size,
+    // so neither observer would fire and the next stage would never be checked.
+  }, [ref, folded, retry])
   return folded
 }
 
