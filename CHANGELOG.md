@@ -57,6 +57,18 @@ anything, they have to do.
   class and variant tweaks; plain text only, undoable. Nothing to do; for
   catalog keys, `strings` in your manifest must point at the JSON file your
   code reads.
+- **Tighter rules for tweak writes (security review R5).** The string catalog
+  must be shaped `{ "locale": { "key": "text" } }` and is never a config or
+  package file (`package.json`, `tsconfig*.json`, `*.config.json`,
+  `stavy.json` and the like), whatever `strings` says; with a locale
+  dimension, a catalog edit must name one of its locales. Text, class names
+  and prop values refuse more invisible characters (Unicode tag characters,
+  soft hyphen, fillers, variation selectors), and `stavy:address --list`
+  strips them, with escape and direction characters, from change-request
+  summaries. A file that is not valid UTF-8 is refused instead of having
+  bytes changed, and undo restores every byte. The catalog preview names the
+  line that is actually written. If your catalog file has nested objects or
+  non-string values, those keys stay "from data" (Suggest change only).
 
 **An open tab survives an update**
 

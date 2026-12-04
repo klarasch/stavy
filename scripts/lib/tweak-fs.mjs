@@ -20,6 +20,21 @@ const buildProblem = (reason) => (reason ? { ok: false, code: "build", reason } 
 /** Folders and names that are never the app's screens, even when compiled. */
 const NOT_APP_DIR = /^(\..*|node_modules|tests?|__tests__|e2e|dist.*|build|coverage)$/i
 const NOT_APP_FILE = /\.(config|test|spec)\.[^/]*$/i
+/** JSON files that are config, packages or Stavy's own data: never a string catalog, whatever the manifest says. */
+const NOT_CATALOG = /^(package|package-lock|composer|deno|stavy|npm-shrinkwrap)\.json$|\.config\.json$|^[tj]sconfig.*\.json$/i
+
+/** The file's text when it is valid UTF-8 (then the bytes written back outside the edit are the same), else null. */
+function readUtf8(file) {
+  const buf = readFileSync(file)
+  const text = buf.toString("utf8")
+  return Buffer.from(text, "utf8").equals(buf) ? { buf, text } : null
+}
+const notUtf8 = { ok: false, code: "encoding", reason: "this file is not UTF-8, so it can not be rewritten without changing other bytes" }
+
+/** { locale: { key: text } } and nothing else: every top-level value an object, every value inside it a string. */
+const catalogShape = (c) =>
+  !!c && typeof c === "object" && !Array.isArray(c) &&
+  Object.values(c).every((t) => !!t && typeof t === "object" && !Array.isArray(t) && Object.values(t).every((v) => typeof v === "string"))
 
 /**
  * @param {string} root the project root
@@ -28,12 +43,16 @@ const NOT_APP_FILE = /\.(config|test|spec)\.[^/]*$/i
  *   requested by URL is compiled too, but is not the app's. Without it, nothing is edited.
  *   `catalogFile`: () => the path of the string catalog the manifest names (or null). Read on every request, so the manifest stays the
  *   one source; the file must be a .json inside the project and is the only JSON this ever writes (plan and apply with edit.type "catalog").
+ *   It is refused by name when it is a config or package file (package.json, tsconfig*.json, *.config.json, stavy.json, ...) or under
+ *   stavy-content/rounds/, and when it is not { locale: { key: text } } throughout.
+ *   `catalogLocales`: () => the locale ids of the manifest's locale dimension (or null when it has none); when given, a catalog write
+ *   must name one of them.
  *   `status` (source-map.mjs createSourceStatus): when the build's compiled form could not be read, a refusal says that
  *   in plain words instead of "reload the page".
  */
-export function createTweaker(root, { places = new Map(), inGraph = () => false, status, catalogFile = () => null } = {}) {
+export function createTweaker(root, { places = new Map(), inGraph = () => false, status, catalogFile = () => null, catalogLocales = () => null } = {}) {
   const realRoot = realpathSync(resolve(root))
-  /** @type {{ file: string, before: string, after: string, summary: string }[]} */
+  /** @type {{ file: string, before: Buffer, after: Buffer, summary: string }[]} */
   const undo = []
 
   /** The file's real path when it may be edited, else a refusal. */
@@ -61,11 +80,14 @@ export function createTweaker(root, { places = new Map(), inGraph = () => false,
     const rel = relative(realRoot, real)
     if (rel.startsWith("..") || isAbsolute(rel) || extname(real) !== ".json") return null
     const parts = rel.split(sep)
-    if (parts.slice(0, -1).some((d) => NOT_APP_DIR.test(d)) || parts.at(-1).startsWith(".")) return null
+    if (parts.slice(0, -1).some((d) => NOT_APP_DIR.test(d)) || parts.at(-1).startsWith(".") || NOT_CATALOG.test(parts.at(-1))) return null
+    if (parts.length >= 3 && parts[0] === "stavy-content" && parts[1] === "rounds") return null
     if (statSync(real).size > MAX_CATALOG) return null
-    const text = readFileSync(real, "utf8")
+    const read = readUtf8(real)
+    if (!read) return null
     try {
-      return { real, rel: rel.split(sep).join("/"), text, parsed: JSON.parse(text) }
+      const parsed = JSON.parse(read.text)
+      return catalogShape(parsed) ? { real, rel: rel.split(sep).join("/"), text: read.text, buf: read.buf, parsed } : null
     } catch {
       return null
     }
@@ -86,9 +108,10 @@ export function createTweaker(root, { places = new Map(), inGraph = () => false,
       return buildProblem(status?.problems.get(at.real) ?? status?.whole()) ?? { ok: false, code: "position", reason: "no element was built from that place — reload the page and select again" }
     return at
   }
+  /** Write, and keep the original bytes (a Buffer) for undo. */
   const keep = (file, before, after, summary) => {
     writeFileSync(file, after)
-    undo.push({ file, before, after, summary })
+    undo.push({ file, before, after: Buffer.from(after, "utf8"), summary })
     if (undo.length > MAX_UNDO) undo.shift()
   }
 
@@ -102,8 +125,10 @@ export function createTweaker(root, { places = new Map(), inGraph = () => false,
       if (bad) return bad
       const at = place(q)
       if (!at.ok) return at
+      const src = readUtf8(at.real)
+      if (!src) return notUtf8
       const cat = catalog()
-      const r = classifyCopy(readFileSync(at.real, "utf8"), { line: q.line, col: q.col, tag: q.tag }, { field: q.field, rendered: q.rendered, locale: q.locale, catalog: cat?.parsed ?? null })
+      const r = classifyCopy(src.text, { line: q.line, col: q.col, tag: q.tag }, { field: q.field, rendered: q.rendered, locale: q.locale, catalog: cat?.parsed ?? null })
       return r.ok && r.kind === "catalog" ? { ...r, file: cat.rel } : r
     },
     /**
@@ -118,15 +143,19 @@ export function createTweaker(root, { places = new Map(), inGraph = () => false,
       const at = place(q)
       if (!at.ok) return at
       const cat = catalog()
-      if (!cat) return { ok: false, code: "catalog", reason: "this workspace has no string catalog that can be edited (the manifest’s `strings` file, a .json inside the project)" }
-      const seen = classifyCopy(readFileSync(at.real, "utf8"), { line: q.line, col: q.col, tag: q.tag }, { field: e.field, rendered: e.from, locale: e.locale, catalog: cat.parsed })
+      if (!cat) return { ok: false, code: "catalog", reason: "this workspace has no string catalog that can be edited (the manifest’s `strings` file: a .json inside the project shaped { locale: { key: text } }, not a config or package file)" }
+      const locales = catalogLocales()
+      if (Array.isArray(locales) && !locales.includes(e.locale)) return { ok: false, code: "catalog", reason: "that locale is not one of the manifest’s locales" }
+      const src = readUtf8(at.real)
+      if (!src) return notUtf8
+      const seen = classifyCopy(src.text, { line: q.line, col: q.col, tag: q.tag }, { field: e.field, rendered: e.from, locale: e.locale, catalog: cat.parsed })
       if (!seen.ok) return seen
       if (seen.kind !== "catalog" || seen.key !== e.key || seen.locale !== e.locale) return { ok: false, code: "mismatch", reason: "that element does not show this catalog entry" }
       const plan = planCatalog(cat.text, e)
       if (!plan.ok) return plan
       const out = { ok: true, file: cat.rel, line: plan.line, before: plan.before, after: plan.after, locale: e.locale, key: e.key }
       if (dryRun) return out
-      keep(cat.real, cat.text, plan.text, `${cat.rel}:${plan.line}`)
+      keep(cat.real, cat.buf, plan.text, `${cat.rel}:${plan.line}`)
       return { ...out, canUndo: true }
     },
     /** dryRun: say what would change, write nothing. */
@@ -137,19 +166,21 @@ export function createTweaker(root, { places = new Map(), inGraph = () => false,
       if (!Number.isInteger(line) || !Number.isInteger(col) || line < 1 || col < 1) return { ok: false, code: "position", reason: "no position" }
       if (!places.get(at.real)?.has(`${line}:${col}`))
         return buildProblem(status?.problems.get(at.real) ?? status?.whole()) ?? { ok: false, code: "position", reason: "no element was built from that place — reload the page and select again" }
-      const text = readFileSync(at.real, "utf8")
+      const src = readUtf8(at.real)
+      if (!src) return notUtf8
+      const text = src.text
       const plan = (edit?.type === "text" ? planCopy : planTweak)(text, { line, col, tag }, edit)
       if (!plan.ok) return plan
       const out = { ok: true, file: at.rel, line: plan.line, before: plan.before, after: plan.after }
       if (dryRun) return out
-      keep(at.real, text, plan.text, `${at.rel}:${plan.line}`)
+      keep(at.real, src.buf, plan.text, `${at.rel}:${plan.line}`)
       return { ...out, canUndo: true }
     },
     /** Put back the last write, if the file has not changed since. */
     undo() {
       const last = undo[undo.length - 1]
       if (!last) return { ok: false, code: "nothing", reason: "nothing to undo" }
-      if (readFileSync(last.file, "utf8") !== last.after) return { ok: false, code: "changed", reason: "the file changed since — undo it in your editor" }
+      if (!existsSync(last.file) || !readFileSync(last.file).equals(last.after)) return { ok: false, code: "changed", reason: "the file changed since — undo it in your editor" }
       writeFileSync(last.file, last.before)
       undo.pop()
       return { ok: true, undone: last.summary, canUndo: undo.length > 0 }

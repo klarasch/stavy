@@ -141,6 +141,14 @@ function render(v, multiline, indent, unit) {
 /* ---------------- edits ---------------- */
 
 /** Set the value at `path` (a new key is inserted), changing as few bytes as possible. */
+/** Where the value at `path` is written: { start, end } offsets into `text` (the last of duplicate keys, as JSON.parse reads). Throws when the path doesn't lead to a value. */
+export function spanAt(text, path) {
+  const parent = locate(text, path)
+  const node = child(parent, path.at(-1))
+  if (!node) throw new Error(`path not found: ${path.join(".")}`)
+  return { start: node.start, end: node.end }
+}
+
 export function setAt(text, path, value) {
   if (value === undefined) return removeAt(text, path)
   const parent = locate(text, path)
