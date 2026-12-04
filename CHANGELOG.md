@@ -7,6 +7,19 @@ anything, they have to do.
 
 ## Unreleased
 
+**Guides and comments, easier to follow**
+
+- **A playing guide owns the dock.** While a guide plays, the State control
+  (and the other dimensions, and the workspace axes) show as read-only labels
+  of the current step's state, and the dock shows the guide's own controls:
+  Step N of M (a menu of every step to jump to), step back, step forward and
+  Exit guide. Exit guide (or Esc, or the card's close button) leaves the
+  screen exactly as it is and gives you the normal State selector back. If
+  the state changes some other way while a guide is on (an edited URL), the
+  card closes and the dock says "Guide paused" with "Resume at step N" and
+  Exit, instead of carrying on over the wrong screen. The card's Next and Prev
+  keep their names, so tests that click them keep working. Nothing to do.
+
 **An open tab survives an update**
 
 - **A viewer tab left open across an update no longer goes blank.** After

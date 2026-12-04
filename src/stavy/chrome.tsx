@@ -427,6 +427,10 @@ export function PsSelect({
   title,
   align = "start",
   direction = "up",
+  readOnly,
+  display,
+  className,
+  onOpenChange,
 }: {
   value: string
   options: PsOption[]
@@ -436,8 +440,17 @@ export function PsSelect({
   title?: string
   align?: "start" | "end"
   direction?: "up" | "down"
+  /** Shows the current value as a plain label: no button, no menu, not focusable (a guide owns the control). */
+  readOnly?: boolean
+  /** Replaces the button's text (the options keep their own labels). */
+  display?: ReactNode
+  className?: string
+  /** Told when the menu opens or closes (a guide's card steps aside while its step menu is open). */
+  onOpenChange?: (open: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
+  useEffect(() => onOpenChange?.(open), [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onOpenChange?.(false), []) // eslint-disable-line react-hooks/exhaustive-deps
   const ref = useRef<HTMLDivElement>(null)
   const current = options.find((o) => o.value === value)
 
@@ -457,8 +470,16 @@ export function PsSelect({
     }
   }, [open])
 
+  if (readOnly)
+    return (
+      <span className={cn("ps-select ps-select-ro", className)} title={title} data-readonly="true">
+        {prefix && <span className="ps-chip-k">{prefix}</span>}
+        <span className="ps-trunc">{display ?? current?.label ?? placeholder}</span>
+      </span>
+    )
+
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className={cn("relative", className)}>
       <button
         type="button"
         className="ps-select"
@@ -469,7 +490,7 @@ export function PsSelect({
         onPointerEnter={titleIfCut}
       >
         {prefix && <span className="ps-chip-k">{prefix}</span>}
-        <span className="ps-trunc">{current?.label ?? placeholder}</span>
+        <span className="ps-trunc">{display ?? current?.label ?? placeholder}</span>
         <ChevronDown className="ps-select-chevron" />
       </button>
       {open && (
@@ -510,10 +531,13 @@ export function WorkspaceDims({
   value,
   onChange,
   direction = "up",
+  readOnly,
 }: {
   value: Record<string, string>
   onChange: (dimId: string, valueId: string) => void
   direction?: "up" | "down"
+  /** A guide is playing: show the workspace axes, do not let them change under it. */
+  readOnly?: boolean
 }) {
   if (workspaceDimensions.length === 0) return null
   return (
@@ -522,6 +546,7 @@ export function WorkspaceDims({
         <PsSelect
           key={d.id}
           direction={direction}
+          readOnly={readOnly}
           title={`${d.label} — applies to the whole workspace and follows you across pages`}
           prefix={
             <span className="inline-flex items-center gap-1">
