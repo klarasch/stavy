@@ -50,6 +50,7 @@ export const List = icon("<path d=\"M3 12h.01\"></path><path d=\"M3 18h.01\"></p
 export const Map = icon("<path d=\"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z\"></path><path d=\"M15 5.764v15\"></path><path d=\"M9 3.236v15\"></path>")
 export const Maximize2 = icon("<path d=\"M15 3h6v6\"></path><path d=\"m21 3-7 7\"></path><path d=\"m3 21 7-7\"></path><path d=\"M9 21H3v-6\"></path>")
 export const MessageCircle = icon("<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"></path>")
+export const MessageCircleOff = icon("<path d=\"m2 2 20 20\"></path><path d=\"M4.93 4.93A9 9 0 0 0 4 16.1L2 22l5.9-2a9 9 0 0 0 11.17-.93\"></path><path d=\"M8.35 2.69A9 9 0 0 1 21.31 15.65\"></path>")
 export const MessageCirclePlus = icon("<path d=\"M7.9 20A9 9 0 1 0 4 16.1L2 22Z\"></path><path d=\"M8 12h8\"></path><path d=\"M12 8v8\"></path>")
 export const MessageSquare = icon("<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"></path>")
 export const Minus = icon("<path d=\"M5 12h14\"></path>")

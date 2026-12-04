@@ -7,6 +7,7 @@ import { PsButton, Chip, useHotkeys } from "../chrome"
 import { StavyLayer } from "../toplayer"
 import { frameDoc, frameHref, hostRect, onFrameChange, type HostRect } from "../frame"
 import { gateFrame, holdFrame } from "../hold"
+import type { GuideApi } from "../guide"
 import type { Scenario, ScenarioStep } from "../types"
 
 function sameRect(a: HostRect, b: HostRect) {
@@ -97,6 +98,9 @@ export function TourOverlay({
   pending,
   onAdvanceInPlace,
   onExitInPlace,
+  controls,
+  quiet,
+  insets,
 }: {
   scenario: Scenario
   stepIdx: number
@@ -112,6 +116,12 @@ export function TourOverlay({
   onAdvanceInPlace?: (idx: number) => void
   /** Leave the tour without touching the frame. */
   onExitInPlace?: () => void
+  /** The dock's guide controls drive the guide through this: one implementation of Next (it clicks the target, holds, waits). */
+  controls?: { current: GuideApi | null }
+  /** The card steps aside (a dock menu is open over where it sits); the halo stays. */
+  quiet?: boolean
+  /** Space a docked bar takes at the top or bottom of the window: the card stays clear of it. */
+  insets?: { top: number; bottom: number }
 }) {
   const navigate = useNavigate()
   const step = scenario.steps[stepIdx]
@@ -411,10 +421,21 @@ export function TourOverlay({
     }
   }
 
-  useHotkeys({
-    ArrowRight: advance,
-    ArrowLeft: () => stepIdx > 0 && advancingTo == null && navigate(stepUrl(scenario, stepIdx - 1, carry)),
-  })
+  const goPrev = () => stepIdx > 0 && advancingTo == null && navigate(stepUrl(scenario, stepIdx - 1, carry))
+  const exitGuide = () => (onExitInPlace ? onExitInPlace() : navigate(exitUrl))
+  useHotkeys({ ArrowRight: advance, ArrowLeft: goPrev })
+  if (controls)
+    controls.current = {
+      next: () => (isLast ? exitGuide() : advance()),
+      prev: goPrev,
+      jump: (idx) => {
+        if (idx === stepIdx || idx < 0 || idx >= scenario.steps.length) return
+        cancelPending()
+        setAdvancingTo(null)
+        navigate(stepUrl(scenario, idx, carry))
+      },
+    }
+  useEffect(() => () => void (controls && (controls.current = null)), [controls])
 
   // Real card height for flip/clamp — a hardcoded estimate mispositions long step notes.
   const cardRef = useRef<HTMLDivElement>(null)
@@ -466,13 +487,16 @@ export function TourOverlay({
   const GAP = 16
   const MARGIN = 16
   const CARD_W = Math.min(320, window.innerWidth - 2 * MARGIN) // w-80
-  const centred = () => ({ top: Math.max(MARGIN, (window.innerHeight - cardH) / 2), left: Math.max(MARGIN, (window.innerWidth - CARD_W) / 2) })
+  const topEdge = insets?.top ?? 0
+  const bottomEdge = window.innerHeight - (insets?.bottom ?? 0)
+  // Centred in the window, moved only as far as needed to stay clear of a docked bar.
+  const centred = () => ({ top: Math.max(topEdge + MARGIN, Math.min((window.innerHeight - cardH) / 2, bottomEdge - MARGIN - cardH)), left: Math.max(MARGIN, (window.innerWidth - CARD_W) / 2) })
   let pos: { top: number; left: number }
   if (rect) {
     const below = rect.top + rect.height + GAP
-    const fitsBelow = below + cardH + MARGIN <= window.innerHeight
+    const fitsBelow = below + cardH + MARGIN <= bottomEdge
     pos = {
-      top: fitsBelow ? below : Math.max(MARGIN, rect.top - GAP - cardH),
+      top: fitsBelow ? below : Math.max(topEdge + MARGIN, rect.top - GAP - cardH),
       left: Math.max(MARGIN, Math.min(rect.left, window.innerWidth - CARD_W - MARGIN)),
     }
   } else if (lastCard.current && step.target && !missing && !passed) {
@@ -482,7 +506,7 @@ export function TourOverlay({
     // No target, or none to be found: the step is a plain centred card.
     pos = centred()
   } else {
-    pos = { top: Math.max(MARGIN, window.innerHeight - 96 - cardH), left: centred().left }
+    pos = { top: Math.max(topEdge + MARGIN, bottomEdge - 96 - cardH), left: centred().left }
   }
   lastCard.current = pos
   const from = cardFrom.current
@@ -501,8 +525,8 @@ export function TourOverlay({
         document.body
       )}
       <StavyLayer>
-        <div ref={cardRef} className="ps ps-glass-strong ps-tour-card fixed w-80 rounded-2xl p-4" style={cardStyle} data-ps-ui data-step={shownIdx} data-glide={Date.now() < cardGlideUntil.current ? "" : undefined}>
-          <button className="absolute top-3 right-3 cursor-pointer transition-colors" style={{ color: "var(--ps-faint)" }} onClick={() => navigate(exitUrl)} title="Exit tour">
+        <div ref={cardRef} className="ps ps-glass-strong ps-tour-card fixed w-80 rounded-2xl p-4" style={cardStyle} data-ps-ui data-step={shownIdx} data-quiet={quiet ? "" : undefined} data-glide={Date.now() < cardGlideUntil.current ? "" : undefined}>
+          <button className="absolute top-3 right-3 cursor-pointer transition-colors" style={{ color: "var(--ps-faint)" }} onClick={exitGuide} title="Exit tour" aria-label="Exit guide">
             <X className="size-4" />
           </button>
           <div className="flex items-center gap-2 mb-2.5 pr-7">
@@ -543,7 +567,7 @@ export function TourOverlay({
               <ArrowLeft /> Prev
             </PsButton>
             {isLast ? (
-              <PsButton primary onClick={() => navigate(exitUrl)}>
+              <PsButton primary onClick={exitGuide}>
                 <Check /> Done
               </PsButton>
             ) : (

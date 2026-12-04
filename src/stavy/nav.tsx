@@ -205,7 +205,7 @@ export function NavPill({
       </PsButton>
       <span className="ps-nav-sep" aria-hidden />
       {origin && (
-        <PsButton icon className="ps-nav-back" tip={`Back to ${origin.label}`} keys={["C"]} tipBelow={side === "down"} aria-label={`Back to ${origin.label}`} onClick={() => navigate(origin.href)}>
+        <PsButton icon className="ps-nav-back" tip={`Back to ${origin.label}`} keys={["B"]} tipBelow={side === "down"} aria-label={`Back to ${origin.label}`} onClick={() => navigate(origin.href)}>
           <ArrowLeft />
         </PsButton>
       )}

@@ -1,7 +1,7 @@
 import { NAV_SHORTCUTS, NavPill, Slots, moreItem, useChromeItems, useFold } from "./nav"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { Check, Copy, SlidersVertical, Map as MapIcon, MessageSquare, Crosshair, Play, PencilRuler, SlidersHorizontal, RotateCcw, GripVertical, MessageCircle, MessageCirclePlus, PanelBottom, PictureInPicture2, ExternalLink } from "./icons"
+import { Check, Copy, SlidersVertical, Map as MapIcon, MessageSquare, Crosshair, Play, PencilRuler, SlidersHorizontal, RotateCcw, GripVertical, MessageCircle, MessageCircleOff, MessageCirclePlus, PanelBottom, PictureInPicture2, ExternalLink } from "./icons"
 import { cn } from "./cn"
 import {
   canvasUrl,
@@ -30,6 +30,8 @@ import {
   appBase,
 } from "./manifest"
 import { TourOverlay, stepUrl } from "./overlays/TourOverlay"
+import { GuideDock, GuidePaused } from "./overlays/GuideDock"
+import { guideOffStep, type GuideApi } from "./guide"
 import { AnnotationOverlay } from "./overlays/AnnotationOverlay"
 import { Inspector, useInspectDock, type FrameHit } from "./overlays/Inspector"
 import { PsButton, PsDivider, PsSelect, Chip, MockNotice, ShortcutsSheet, WorkspaceDims, useChrome, useHotkeys, cycleTheme } from "./chrome"
@@ -37,6 +39,7 @@ import type { ToolbarAnchor } from "./types"
 import { CommentLayer, appRelative } from "./comments/CommentLayer"
 import { CommentsPanel } from "./comments/CommentsPanel"
 import { useComments, placeOf, dimsEqual as commentDimsEqual } from "./comments/store"
+import { countOnState, describeCount, type StateCount } from "./comments/stateCounts"
 import { playerOrigin } from "./origin"
 import { useFrameDocument, frameHref, setWireframe, bridgeFrameKeys, elementAt, loadFrame, navigateFrame, frameWin, settleFrame } from "./frame"
 
@@ -110,17 +113,23 @@ export function PageView() {
   const step = scenario?.steps[tourStep]
 
   const page = getPage(step?.page ?? pageId)
+  // No d_* param for any of this page's own axes yet: this is a fresh deep
+  // link into the tour step, not a URL the reviewer has already adjusted —
+  // show the step's own dims instead of the page defaults (Item 2). Once
+  // any axis is explicit in the URL (e.g. after Next writes the step's
+  // dims, or a manual edit), the URL wins as usual.
+  const explicitDims = !!page && Object.keys(page.dimensions).some((d) => !isWorkspaceDim(d) && sp.get(`d_${d}`) !== null)
   const dims = useMemo(() => {
     if (!page) return {}
-    // No d_* param for any of this page's own axes yet: this is a fresh deep
-    // link into the tour step, not a URL the reviewer has already adjusted —
-    // show the step's own dims instead of the page defaults (Item 2). Once
-    // any axis is explicit in the URL (e.g. after Next writes the step's
-    // dims, or a manual edit), the URL wins as usual.
-    const explicit = Object.keys(page.dimensions).some((d) => !isWorkspaceDim(d) && sp.get(`d_${d}`) !== null)
-    if (step && step.page === page.id && !explicit) return resolveDims(page, step.dims)
+    if (step && step.page === page.id && !explicitDims) return resolveDims(page, step.dims)
     return dimsFromParams(page, sp)
-  }, [page, sp, step])
+  }, [page, sp, step, explicitDims])
+  // The guide owns the state while it plays (see guide.ts). A URL edited onto another state pauses it
+  // instead of letting the card talk about a screen that is no longer there.
+  const guidePaused = !!page && guideOffStep(page, scenario, tourStep, dims, explicitDims)
+  const guiding = !!scenario && !!step && !guidePaused
+  const guideApi = useRef<GuideApi | null>(null)
+  const [guideMenu, setGuideMenu] = useState(false)
   const wKey = workspaceKey(sp)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const wdims = useMemo(() => workspaceDimsFromParams(sp), [wKey])
@@ -143,6 +152,8 @@ export function PageView() {
   // Inspect (developers) and Tweak (designers) share the picking surface: one at a time, Tweak wins a tie.
   const tweakOn = sp.get("tw") === "1"
   const inspectOn = sp.get("i") === "1" && !tweakOn
+  // Shift+C hides the comment layer (pins, an open thread, the panel) without losing what was open: `cm=0`.
+  const commentsHidden = sp.get("cm") === "0"
   const commentsOpen = sp.get("comments") === "1"
   const openCommentId = sp.get("c")
 
@@ -152,6 +163,7 @@ export function PageView() {
   if (inspectOn) carry.i = "1"
   if (tweakOn) carry.tw = "1"
   if (wireOn) carry.w = "1"
+  if (commentsHidden) carry.cm = "0"
 
   /* ---- the frame follows the viewer URL, and the viewer follows the frame ---- */
   const desired = page ? appUrl(page, dims) : null
@@ -302,7 +314,7 @@ export function PageView() {
       setDrift(null)
       // A tour keeps running while the app moves under it (the click on a step's
       // target lands on a registered state before the tour has advanced).
-      if (scenario) return
+      if (guiding) return
       if (m.page.id !== page.id || !dimsEqual(m.dims, dims)) {
         // The user navigated inside the prototype onto a registered state: follow it.
         const { tour: _t, ts: _s, ...rest } = carry as Record<string, string>
@@ -358,7 +370,7 @@ export function PageView() {
   //            move into More; the state, the dimensions, Play and Comment stay visible controls;
   //   folded:  only then do the dimensions and Play fold too (narrow windows).
   const overflowing = (row: HTMLElement) => row.scrollWidth > row.clientWidth + 1
-  const foldKey = `${sp.get("tb")}|${!!drift}|${!!scenario}|${pageId}`
+  const foldKey = `${sp.get("tb")}|${!!drift}|${!!scenario}|${guidePaused}|${pageId}`
   const compact = useFold(dockRow, overflowing, foldKey)
   const tight = useFold(dockRow, (row) => compact && overflowing(row), `${compact}|${foldKey}`)
   const folded = useFold(dockRow, (row) => tight && overflowing(row), `${tight}|${compact}|${foldKey}`)
@@ -483,6 +495,18 @@ export function PageView() {
   const changed = dimEntries.filter(([d]) => dims[d] !== defaultOf(d))
   const inlineDims = dimEntries.length <= 3
   const primaryDim = dimEntries.find(([d]) => d === STATE_DIM) ?? dimEntries[0]
+  // Comments per state, in the selectors: every round, the exact page and full assignment (stateCounts.ts). Live:
+  // the store's list re-renders this as comments are added, addressed or closed.
+  const stateOptions = (dimId: string, values: string[]) =>
+    values.map((v) => {
+      const n = countOnState(allComments, page.id, { ...dims, [dimId]: v })
+      const words = describeCount(n)
+      return { value: v, label: vLabel(dimId, v), after: <StateCommentCount n={n} />, ariaLabel: words ? `${vLabel(dimId, v)}, ${words}` : undefined }
+    })
+  const hereCount = countOnState(allComments, page.id, dims)
+  const hereMark = hereCount.open
+    ? { marker: <span className="ps-state-dot" aria-hidden title={describeCount(hereCount)} />, markerLabel: `${hereCount.open} open comment${hereCount.open === 1 ? "" : "s"}` }
+    : {}
   const resetDims = () => {
     const next = new URLSearchParams(sp)
     for (const [d] of dimEntries) next.delete(`d_${d}`)
@@ -493,21 +517,40 @@ export function PageView() {
     setDrift(null)
   }
 
+  const toggleCommentsShown = () => {
+    if (!commentsHidden) setPlacing(false)
+    setParam("cm", commentsHidden ? null : "0")
+  }
+  /** The comments panel: opening it shows the comments on the page too. */
+  const toggleCommentsPanel = () => {
+    const next = new URLSearchParams(sp)
+    if (commentsOpen && !commentsHidden) next.delete("comments")
+    else next.set("comments", "1")
+    next.delete("cm")
+    setSp(next, { replace: true })
+  }
+  const commentsTip = commentsHidden ? "All comments (hidden on the page: Shift+C shows them)" : "All comments (Shift+C hides them on the page)"
+
   useHotkeys({
     n: cycleAnnot,
     i: () => toggleTool("i"),
     r: () => toggleTool("tw"),
     w: () => setParam("w", wireOn ? null : "1"),
-    m: () => setPlacing((p) => !p),
+    m: () => {
+      if (commentsHidden) setParam("cm", null)
+      setPlacing((p) => !p)
+    },
+    c: toggleCommentsPanel,
+    "shift+c": toggleCommentsShown,
     d: () => setDimPanel((o) => !o),
-    c: () => navigate(playerOrigin(canvasUrl({ ...wCarry, ...(wireOn ? { w: "1" } : {}) })).href),
+    b: () => navigate(playerOrigin(canvasUrl({ ...wCarry, ...(wireOn ? { w: "1" } : {}) })).href),
     t: () => setTheme(cycleTheme(theme)),
     Escape: () => {
       if (placing) setPlacing(false)
-      else if (openCommentId) setParam("c", null)
+      else if (openCommentId && !commentsHidden) setParam("c", null)
       else if (dimPanel) setDimPanel(false)
-      else if (commentsOpen) setParam("comments", null)
-      else if (scenario) navigate(exitUrl)
+      else if (commentsOpen && !commentsHidden) setParam("comments", null)
+      else if (scenario) exitTourInPlace()
       else if (inspectOn) setParam("i", null)
       else if (tweakOn) setParam("tw", null)
       else setHidden(false)
@@ -594,10 +637,10 @@ export function PageView() {
             </div>
           )}
           {panelOn && <div ref={setShield} className="ps-shield" data-mode={tweakOn ? "tweak" : "inspect"} />}
-          <CommentLayer iframe={iframe} doc={doc} pageId={page.id} dims={dims} offMap={drift ? appRelative(drift) : null} placing={placing} onPlaced={() => setPlacing(false)} openId={openCommentId} onOpenChange={(id) => setParam("c", id)} />
+          {!commentsHidden && <CommentLayer iframe={iframe} doc={doc} pageId={page.id} dims={dims} offMap={drift ? appRelative(drift) : null} placing={placing} onPlaced={() => setPlacing(false)} openId={openCommentId} onOpenChange={(id) => setParam("c", id)} />}
         </div>
         {annotMode && page.annotations && <AnnotationOverlay annotations={page.annotations} iframe={iframe} doc={doc} mode={annotMode} />}
-        {scenario && <TourOverlay scenario={scenario} stepIdx={tourStep} iframe={iframe} doc={doc} exitUrl={exitUrl} carry={carry} pending={switching} onAdvanceInPlace={advanceTourInPlace} onExitInPlace={exitTourInPlace} />}
+        {guiding && scenario && <TourOverlay scenario={scenario} stepIdx={tourStep} iframe={iframe} doc={doc} exitUrl={exitUrl} carry={carry} pending={switching} onAdvanceInPlace={advanceTourInPlace} onExitInPlace={exitTourInPlace} controls={guideApi} quiet={guideMenu} insets={isBar && !hidden ? { top: barSide === "top" ? barH : 0, bottom: barSide === "bottom" ? barH : 0 } : undefined} />}
         {panelOn && <div ref={setInspectSlot} className="ps-inspect-slot" style={slotStyle} />}
         {panelOn && shield && (
           <Inspector key={tweakOn ? "tweak" : "inspect"} mode={tweakOn ? "tweak" : "inspect"} host={shield} hit={hit} onClose={() => setParam(tweakOn ? "tw" : "i", null)} placement="docked" slot={inspectSlot} dock={dock} onDock={setDock} />
@@ -617,14 +660,14 @@ export function PageView() {
               <div className="flex items-center gap-2 mb-3">
                 <SlidersHorizontal className="size-3.5" style={{ color: "var(--ps-muted)" }} />
                 <span className="font-semibold text-[12.5px]">Dimensions</span>
-                <span className="ps-sub">{dimEntries.length} axes, {changed.length} changed from default</span>
-                <button className="ps-btn ml-auto h-6 px-2 text-[11px]" disabled={changed.length === 0} onClick={resetDims}>
+                <span className="ps-sub">{guiding ? "The guide sets these; exit it to change them" : `${dimEntries.length} axes, ${changed.length} changed from default`}</span>
+                <button className="ps-btn ml-auto h-6 px-2 text-[11px]" disabled={changed.length === 0 || guiding} onClick={resetDims}>
                   <RotateCcw /> Reset
                 </button>
               </div>
               {folded && workspaceDimensions.length > 0 && (
                 <div className="flex flex-wrap items-center gap-1.5 mb-3">
-                  <WorkspaceDims value={wdims} onChange={setWorkspaceDim} />
+                  <WorkspaceDims value={wdims} onChange={setWorkspaceDim} readOnly={guiding} />
                 </div>
               )}
               <div className="grid gap-y-2 gap-x-4 items-center" style={{ gridTemplateColumns: "auto 1fr" }}>
@@ -635,7 +678,7 @@ export function PageView() {
                     </span>
                     <div className="ps-seg">
                       {values.map((v) => (
-                        <button key={v} data-on={dims[dimId] === v ? "true" : undefined} onClick={() => setParam(`d_${dimId}`, v)}>
+                        <button key={v} data-on={dims[dimId] === v ? "true" : undefined} disabled={guiding} onClick={() => setParam(`d_${dimId}`, v)}>
                           {vLabel(dimId, v)}
                         </button>
                       ))}
@@ -666,7 +709,7 @@ export function PageView() {
                   </Chip>
                 ),
                 !folded && workspaceDimensions.length > 0 && <PsDivider key="dw" />,
-                !folded && workspaceDimensions.length > 0 && <WorkspaceDims key="wdims" value={wdims} onChange={setWorkspaceDim} />,
+                !folded && workspaceDimensions.length > 0 && <WorkspaceDims key="wdims" value={wdims} onChange={setWorkspaceDim} readOnly={guiding} />,
                 !inScope && outOfScope && (
                   <Chip
                     key="scope"
@@ -690,7 +733,10 @@ export function PageView() {
                               key={primaryDim[0]}
                               prefix={<span className="ps-dim-prefix">{dimensionLabel(primaryDim[0])}</span>}
                               value={dims[primaryDim[0]]}
-                              options={primaryDim[1].map((v) => ({ value: v, label: vLabel(primaryDim[0], v) }))}
+                              readOnly={guiding}
+                              title={guiding ? "The guide sets the state: use its controls, or exit the guide" : undefined}
+                              {...hereMark}
+                              options={stateOptions(primaryDim[0], primaryDim[1])}
                               onChange={(v) => setParam(`d_${primaryDim[0]}`, v)}
                             />,
                             false
@@ -711,8 +757,11 @@ export function PageView() {
                             <PsSelect
                               key={dimId}
                               prefix={dimensionLabel(dimId)}
+                              readOnly={guiding}
+                              title={guiding ? "The guide sets the state: use its controls, or exit the guide" : undefined}
                               value={dims[dimId]}
-                              options={values.map((v) => ({ value: v, label: vLabel(dimId, v) }))}
+                              {...(dimId === refDim ? hereMark : {})}
+                              options={stateOptions(dimId, values)}
                               onChange={(v) => setParam(`d_${dimId}`, v)}
                             />,
                             !compact
@@ -736,6 +785,10 @@ export function PageView() {
                         ),
                       ]),
                 <PsDivider key="d1" />,
+                guiding && scenario && <GuideDock key="guide" scenario={scenario} stepIdx={tourStep} api={guideApi} onExit={exitTourInPlace} direction={barSide === "top" ? "down" : "up"} carry={carry} onMenu={setGuideMenu} />,
+                guidePaused && scenario && (
+                  <GuidePaused key="guide-paused" scenario={scenario} stepIdx={tourStep} onResume={() => navigate(stepUrl(scenario, tourStep, carry))} onExit={exitTourInPlace} />
+                ),
                 ...(pageScenarios.length > 0 && !scenario
                   ? folded
                     ? pageScenarios.map((s) => moreItem({ key: `play:${s.id}`, group: "play", label: `Play: ${s.label}`, icon: <Play />, onSelect: () => navigate(stepUrl(s, 0, carry)) }))
@@ -777,17 +830,21 @@ export function PageView() {
                 moreItem({ key: "tweak", label: "Tweak: spacing, alignment, variants", tip: "Tweak: change spacing, alignment or a variant on an element", toggle: true, icon: <SlidersVertical />, keys: ["R"], active: tweakOn, onSelect: () => toggleTool("tw") }),
                 moreItem({ key: "wire", label: "Wireframe", toggle: true, icon: <PencilRuler />, keys: ["W"], active: wireOn, onSelect: () => setParam("w", wireOn ? null : "1") }),
                 <PsDivider key="d2" />,
-                <PsButton key="comment" icon active={placing} tip="Leave a comment: click anywhere on the page" keys={["M"]} onClick={() => setPlacing((p) => !p)} style={placing ? { color: "var(--ps-comment)", background: "var(--ps-comment-soft)" } : undefined}>
+                <PsButton key="comment" icon active={placing} tip="Leave a comment: click anywhere on the page" keys={["M"]} onClick={() => {
+                  if (commentsHidden) setParam("cm", null)
+                  setPlacing((p) => !p)
+                }} style={placing ? { color: "var(--ps-comment)", background: "var(--ps-comment-soft)" } : undefined}>
                   <MessageCirclePlus />
                 </PsButton>,
                 tight
-                  ? moreItem({ key: "comments", label: commentCount ? `All comments (${commentCount} here)` : "All comments", icon: <MessageCircle />, active: commentsOpen, toggle: true, onSelect: () => setParam("comments", commentsOpen ? null : "1") })
+                  ? moreItem({ key: "comments", label: commentCount ? `All comments (${commentCount} here)` : "All comments", icon: <MessageCircle />, keys: ["C"], active: commentsOpen && !commentsHidden, toggle: true, onSelect: toggleCommentsPanel })
                   : (
-                    <PsButton key="comments" icon active={commentsOpen} tip="All comments" onClick={() => setParam("comments", commentsOpen ? null : "1")} className="relative">
-                      <MessageCircle />
+                    <PsButton key="comments" icon active={commentsOpen && !commentsHidden} tip={commentsTip} keys={["C"]} onClick={toggleCommentsPanel} className="relative" data-hidden={commentsHidden ? "true" : undefined}>
+                      {commentsHidden ? <MessageCircleOff /> : <MessageCircle />}
                       {commentCount > 0 && <span className="ps-ccount">{commentCount}</span>}
                     </PsButton>
                   ),
+                tight && moreItem({ key: "comments-shown", label: "Comments on the page", icon: commentsHidden ? <MessageCircleOff /> : <MessageCircle />, keys: ["⇧", "C"], toggle: true, active: !commentsHidden, onSelect: toggleCommentsShown }),
                 <PsDivider key="d3" />,
                 tight
                   ? moreItem({ key: "open", group: "out", label: "Open this state in the prototype (new tab)", icon: <ExternalLink />, onSelect: () => desired && window.open(desired, "_blank", "noopener") })
@@ -807,19 +864,26 @@ export function PageView() {
         </div>
       )}
       {drag && <DockTargetGhost anchor={drag.target} />}
-      {commentsOpen && !hidden && <CommentsPanel
+      {commentsOpen && !hidden && !commentsHidden && <CommentsPanel
           wireframe={wireOn}
           here={{ label: page.label, test: (c) => placeOf(c) === "page" && c.page === page.id && commentDimsEqual(c.dims, dims), open: (c) => setParam("c", c.id) }}
           onClose={() => setParam("comments", null)} onAdd={() => { setParam("comments", null); setPlacing(true) }} />}
       <ShortcutsSheet
         items={[
           ...NAV_SHORTCUTS,
-          ["Annotations: hidden → on hover → all", "N"], ["Inspect", "I"], ["Tweak", "R"], ["Wireframe", "W"], ["Leave a comment", "M"], ["Dimensions panel", "D"], ["Back to where you came from", "C"],
-          ["Tour: next / previous", "→ ←"], ["Exit tour / close", "Esc"], ["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"],
+          ["Annotations: hidden → on hover → all", "N"], ["Inspect", "I"], ["Tweak", "R"], ["Wireframe", "W"], ["New comment", "M"], ["Comments panel", "C"], ["Show / hide comments on the page", "⇧ C"], ["Dimensions panel", "D"], ["Back to where you came from", "B"],
+          ["Guide: next / previous", "→ ←"], ["Exit guide / close", "Esc"], ["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"],
         ]}
       />
     </div>
   )
+}
+
+/** A state's comments in the selector's menu: open ones stand out (comment teal), addressed and closed ones stay quiet. Named in the option's label. */
+function StateCommentCount({ n }: { n: StateCount }) {
+  if (n.open) return <span className="ps-scount" data-open="" aria-hidden>{n.open}</span>
+  const rest = n.addressed + n.closed
+  return rest ? <span className="ps-scount" aria-hidden>{rest}</span> : null
 }
 
 function DockTargetGhost({ anchor }: { anchor: ToolbarAnchor }) {

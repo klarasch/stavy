@@ -6,6 +6,7 @@ import { docFracBox, elementAt, frameHref, hostRect, hostRectOfFrac, onFrameChan
 import { describeElement, normText, type AnchorEl, type ElementAnchor } from "./anchor"
 import { useComments, dimsEqual, placeOf, locateInDoc, initials, type Comment } from "./store"
 import { Composer, Thread, clampCard } from "./Thread"
+import { authorStyle } from "./authorColor"
 
 interface Placed {
   c: Comment
@@ -194,7 +195,8 @@ export function CommentLayer({
               className="ps-cbubble absolute -translate-x-1/2 -translate-y-full"
               data-resolved={p.c.resolved ? "true" : undefined}
               data-comment-id={p.c.id}
-              style={{ left: p.left, top: p.top }}
+              data-au=""
+              style={{ left: p.left, top: p.top, ...authorStyle(p.c.author) }}
               title={`${p.c.author || "anonymous"}: ${p.c.body.slice(0, 80)}`}
               onClick={(e) => {
                 e.stopPropagation()

@@ -39,7 +39,10 @@ export function isTyping(e: KeyboardEvent): boolean {
 /**
  * Single-key hotkeys (no modifier) for viewer modes. Keys are matched on
  * `e.key` lower-cased, so they are layout-independent for letters; special
- * keys use their name ("Escape", "ArrowRight", "?").
+ * keys use their name ("Escape", "ArrowRight", "?"). A "shift+c" binding
+ * takes Shift+C ahead of "c". Never with Cmd, Ctrl or Alt held, never while
+ * a field has focus (the frame's key bridge applies the same rule inside
+ * the prototype).
  */
 export function useHotkeys(bindings: Record<string, (e: KeyboardEvent) => void>, enabled = true) {
   const ref = useRef(bindings)
@@ -49,7 +52,7 @@ export function useHotkeys(bindings: Record<string, (e: KeyboardEvent) => void>,
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
-      const fn = ref.current[key] ?? ref.current[e.key]
+      const fn = (e.shiftKey && e.key.length === 1 ? ref.current[`shift+${key}`] : undefined) ?? ref.current[key] ?? ref.current[e.key]
       if (fn) {
         e.preventDefault()
         fn(e)
@@ -412,6 +415,10 @@ export function PsSkeleton({ className, style }: { className?: string; style?: R
 export interface PsOption {
   value: string
   label: ReactNode
+  /** Shown at the option's end (e.g. a count) */
+  after?: ReactNode
+  /** The option's accessible name when the label alone does not say everything (the count in words) */
+  ariaLabel?: string
 }
 
 /**
@@ -427,6 +434,12 @@ export function PsSelect({
   title,
   align = "start",
   direction = "up",
+  readOnly,
+  display,
+  className,
+  onOpenChange,
+  marker,
+  markerLabel,
 }: {
   value: string
   options: PsOption[]
@@ -436,10 +449,23 @@ export function PsSelect({
   title?: string
   align?: "start" | "end"
   direction?: "up" | "down"
+  /** Shows the current value as a plain label: no button, no menu, not focusable (a guide owns the control). */
+  readOnly?: boolean
+  /** Replaces the button's text (the options keep their own labels). */
+  display?: ReactNode
+  className?: string
+  /** Told when the menu opens or closes (a guide's card steps aside while its step menu is open). */
+  onOpenChange?: (open: boolean) => void
+  /** A small mark after the value (e.g. the current state has open comments), with its words for screen readers. */
+  marker?: ReactNode
+  markerLabel?: string
 }) {
   const [open, setOpen] = useState(false)
+  useEffect(() => onOpenChange?.(open), [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onOpenChange?.(false), []) // eslint-disable-line react-hooks/exhaustive-deps
   const ref = useRef<HTMLDivElement>(null)
   const current = options.find((o) => o.value === value)
+  const withAfter = options.some((o) => o.after)
 
   useEffect(() => {
     if (!open) return
@@ -457,8 +483,18 @@ export function PsSelect({
     }
   }, [open])
 
+  if (readOnly)
+    return (
+      <span className={cn("ps-select ps-select-ro", className)} title={title} data-readonly="true">
+        {prefix && <span className="ps-chip-k">{prefix}</span>}
+        <span className="ps-trunc">{display ?? current?.label ?? placeholder}</span>
+        {marker}
+        {markerLabel && <span className="sr-only">, {markerLabel}</span>}
+      </span>
+    )
+
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className={cn("relative", className)}>
       <button
         type="button"
         className="ps-select"
@@ -469,7 +505,9 @@ export function PsSelect({
         onPointerEnter={titleIfCut}
       >
         {prefix && <span className="ps-chip-k">{prefix}</span>}
-        <span className="ps-trunc">{current?.label ?? placeholder}</span>
+        <span className="ps-trunc">{display ?? current?.label ?? placeholder}</span>
+        {marker}
+        {markerLabel && <span className="sr-only">, {markerLabel}</span>}
         <ChevronDown className="ps-select-chevron" />
       </button>
       {open && (
@@ -484,6 +522,7 @@ export function PsSelect({
               type="button"
               role="option"
               aria-selected={o.value === value}
+              aria-label={o.ariaLabel}
               className="ps-menu-item"
               onClick={() => {
                 onChange(o.value)
@@ -491,7 +530,9 @@ export function PsSelect({
               }}
             >
               <span className="flex-1 text-left">{o.label}</span>
-              {o.value === value && <Check className="size-3.5" style={{ color: "var(--ps-accent)" }} />}
+              {o.after}
+              {/* With counts at the end, every row keeps the check's room so the counts line up. */}
+              {(o.value === value || withAfter) && <Check className="size-3.5 shrink-0" style={{ color: "var(--ps-accent)", visibility: o.value === value ? undefined : "hidden" }} />}
             </button>
           ))}
         </div>
@@ -510,10 +551,13 @@ export function WorkspaceDims({
   value,
   onChange,
   direction = "up",
+  readOnly,
 }: {
   value: Record<string, string>
   onChange: (dimId: string, valueId: string) => void
   direction?: "up" | "down"
+  /** A guide is playing: show the workspace axes, do not let them change under it. */
+  readOnly?: boolean
 }) {
   if (workspaceDimensions.length === 0) return null
   return (
@@ -522,6 +566,7 @@ export function WorkspaceDims({
         <PsSelect
           key={d.id}
           direction={direction}
+          readOnly={readOnly}
           title={`${d.label} — applies to the whole workspace and follows you across pages`}
           prefix={
             <span className="inline-flex items-center gap-1">

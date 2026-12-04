@@ -7,6 +7,46 @@ anything, they have to do.
 
 ## Unreleased
 
+**Guides and comments, easier to follow**
+
+- **A playing guide owns the dock.** While a guide plays, the State control
+  (and the other dimensions, and the workspace axes) show as read-only labels
+  of the current step's state, and the dock shows the guide's own controls:
+  Step N of M (a menu of every step to jump to), step back, step forward and
+  Exit guide. Exit guide (or Esc, or the card's close button) leaves the
+  screen exactly as it is and gives you the normal State selector back. If
+  the state changes some other way while a guide is on (an edited URL), the
+  card closes and the dock says "Guide paused" with "Resume at step N" and
+  Exit, instead of carrying on over the wrong screen. The card's Next and Prev
+  keep their names, so tests that click them keep working. Nothing to do.
+- **New comment keys in the player: C, Shift+C, M; Back is now B.** C opens
+  and closes the comments panel. Shift+C hides the comment layer (pins, an
+  open thread and the panel) and Shift+C again brings back what was open;
+  the choice is URL state (`cm=0`), so it carries across states and travels
+  in a link like wireframe or inspect. M still starts a new comment (and
+  shows the layer again if it was hidden). Back to where you came from,
+  which used to be C, is now B. The keys are in the `?` sheet and the
+  tooltips, and like every viewer key they do nothing while you type in a
+  field (in the viewer or in the prototype) or hold Cmd, Ctrl or Alt. If
+  you told reviewers "C goes back", tell them B. Nothing else to do.
+- **Each person has their own colour.** A comment's pin, its avatar in the
+  thread and in the comments panel, and each reply's avatar take a colour
+  picked from the author's name (the same on every machine): eight hues
+  chosen to pass contrast in both themes and to stay clear of the teal of
+  comments and the amber of notes. Claude (and an unnamed author) is always a
+  neutral grey. The initials stay, and the panel lists who is who, so colour
+  is never the only way to tell people apart. Nothing to do.
+- **The State selector shows where the comments are.** In the player, each
+  state in a dimension's menu shows how many comments it has: open ones as
+  a teal count, addressed and closed ones as a quiet grey count, and the
+  menu item says it in words ("Loaded, 2 open comments"). The selector
+  itself shows a small teal dot (and "N open comments" to a screen reader)
+  when the state on screen has open comments. It counts every round, on the
+  exact page and the full dimension assignment, and updates as comments are
+  added, addressed or closed. Comments made off the map (on an app URL that
+  is not a registered state) are not counted on the state they came from.
+  Nothing to do.
+
 **An open tab survives an update**
 
 - **A viewer tab left open across an update no longer goes blank.** After

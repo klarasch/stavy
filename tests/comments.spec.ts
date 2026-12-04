@@ -532,3 +532,138 @@ test("an unreadable round file is reported in the viewer", async ({ page, reques
   await page.goto("/stavy/?p=expenses&d_role=manager&d_state=loaded&comments=1")
   await expect(page.locator("[data-ps-comments-warning]")).toContainText("2026-11-14-lee.json")
 })
+
+test("Shift+C hides the comment layer and shows it again, C opens the panel; the choice is URL state and survives a reload", async ({ page, request }) => {
+  await seedRound(request, "Dana", [{ id: "k1", page: "expenses", dims: { role: "manager", state: "loaded" }, x: 20, y: 20, body: "The label is wrong", createdAt: new Date().toISOString() }])
+  await page.goto("/stavy/?p=expenses&d_role=manager&d_state=loaded&comments=1")
+  const pin = page.locator('.ps-cbubble[data-comment-id="k1"]')
+  await expect(pin).toBeVisible()
+  await expect(page.locator("[data-comment-row]")).toHaveCount(1)
+
+  await page.locator("body").press("Shift+C")
+  await expect(page).toHaveURL(/[?&]cm=0(&|$)/)
+  await expect(pin).toHaveCount(0)
+  await expect(page.locator("[data-comment-row]")).toHaveCount(0)
+  // The dock says the layer is hidden and how to bring it back (here, a tight dock: in More, with its key).
+  await page.getByRole("button", { name: "More actions" }).click()
+  const item = page.getByRole("menuitemcheckbox", { name: /Comments on the page/ })
+  await expect(item).toBeVisible()
+  await expect(item).toHaveAttribute("aria-checked", "false")
+  await page.keyboard.press("Escape")
+
+  await page.reload()
+  await expect(page.frameLocator("iframe.ps-frame").locator("body")).toBeVisible()
+  await page.waitForTimeout(400)
+  await expect(pin).toHaveCount(0)
+
+  await page.locator("body").press("Shift+C")
+  await expect(page).not.toHaveURL(/cm=0/)
+  await expect(pin).toBeVisible()
+  // What was open before hiding is open again.
+  await expect(page.locator("[data-comment-row]")).toHaveCount(1)
+
+  // The key is in the ? sheet.
+  // C closes and opens the panel; it never leaves the player any more (that is B).
+  await page.locator("body").press("c")
+  await expect(page.locator("[data-comment-row]")).toHaveCount(0)
+  await expect(page).toHaveURL(/[?&]p=expenses/)
+  await page.locator("body").press("c")
+  await expect(page.locator("[data-comment-row]")).toHaveCount(1)
+  // Not while typing: C in the reply field is a letter.
+  await pin.click()
+  const reply = page.getByPlaceholder("Reply…")
+  await reply.click()
+  await reply.press("c")
+  await reply.press("Shift+C")
+  await expect(reply).toHaveValue("cC")
+  await expect(page.locator("[data-comment-row]")).toHaveCount(1)
+  await expect(page).not.toHaveURL(/cm=0/)
+  await reply.blur()
+
+  // The keys are in the ? sheet.
+  await page.locator("body").press("?")
+  await expect(page.getByText("Show / hide comments on the page")).toBeVisible()
+  await expect(page.getByText("Comments panel")).toBeVisible()
+})
+
+test("each person's pin and avatar take their own colour, Claude is neutral, and the panel lists who is who", async ({ page, request }) => {
+  const at = { page: "expenses", dims: { role: "manager", state: "loaded" }, createdAt: new Date().toISOString() }
+  await seedRound(request, "Dana", [{ id: "p1", ...at, x: 20, y: 20, body: "One" }])
+  await seedRound(request, "Ann", [{ id: "p2", ...at, x: 60, y: 60, body: "Two" }])
+  await seedRound(request, "Claude", [{ id: "p3", ...at, x: 40, y: 80, body: "Three" }])
+  await page.goto("/stavy/?p=expenses&d_role=manager&d_state=loaded&comments=1")
+  const bg = (id: string) => page.locator(`.ps-cbubble[data-comment-id="${id}"]`).evaluate((el) => getComputedStyle(el).backgroundColor)
+  await expect(page.locator('.ps-cbubble[data-comment-id="p3"]')).toBeVisible()
+  const [dana, ann, claude] = [await bg("p1"), await bg("p2"), await bg("p3")]
+  expect(new Set([dana, ann, claude]).size).toBe(3)
+  expect(claude).toBe("rgb(82, 82, 91)")
+  // Initials stay on every pin; the legend names everyone.
+  await expect(page.locator('.ps-cbubble[data-comment-id="p1"]')).toContainText("DA")
+  const legend = page.locator("[data-ps-people]")
+  for (const name of ["Dana", "Ann", "Claude"]) await expect(legend).toContainText(name)
+})
+
+test("the State selector shows each state's comments, in words too, and follows adds and resolves live", async ({ page, request }) => {
+  const at = (state: string) => ({ page: "expenses", dims: { role: "manager", state }, createdAt: new Date().toISOString() })
+  await seedRound(request, "Dana", [
+    { id: "s1", ...at("loaded"), x: 20, y: 20, body: "Open one" },
+    { id: "s2", ...at("empty"), x: 20, y: 20, body: "Closed one" },
+    // Made off the map: not counted on the state it came from.
+    { id: "s3", ...at("error"), url: "/expenses?weird=1", x: 20, y: 20, body: "Off the map" },
+  ])
+  const closed = await request.post(API, { data: { ops: [{ author: "Dana", date: localDate(), op: { op: "event", event: { thread: "s2", type: "status", status: "closed" } } }] } })
+  expect(closed.ok()).toBe(true)
+  await page.addInitScript(() => localStorage.setItem("ps-author", "Tester"))
+  await page.goto("/stavy/?p=expenses&d_role=manager&d_state=loaded")
+  const selector = page.getByRole("button", { name: /^Data state/ })
+  // The button says the current state has open comments.
+  await expect(selector).toHaveAccessibleName(/1 open comment/)
+  await expect(selector.locator(".ps-state-dot")).toBeVisible()
+
+  await selector.click()
+  await expect(page.getByRole("option", { name: "Loaded, 1 open comment" })).toBeVisible()
+  await expect(page.getByRole("option", { name: "Empty, 1 closed comment" })).toBeVisible()
+  await expect(page.getByRole("option", { name: "Error", exact: true })).toBeVisible()
+  await expect(page.getByRole("option", { name: /Loaded/ }).locator(".ps-scount[data-open]")).toHaveText("1")
+  await expect(page.getByRole("option", { name: /Empty/ }).locator(".ps-scount:not([data-open])")).toHaveText("1")
+  await page.keyboard.press("Escape")
+
+  // Live: a new comment here...
+  const frame = page.frameLocator("iframe.ps-frame")
+  const title = frame.getByRole("heading", { name: "Expenses" })
+  await expect(title).toBeVisible()
+  await page.locator("body").press("m")
+  const box = (await title.boundingBox())!
+  await page.mouse.click(box.x + 5, box.y + 5)
+  await page.getByPlaceholder("What should change, and why?").fill("Another")
+  await page.getByRole("button", { name: "Post" }).click()
+  await expect(selector).toHaveAccessibleName(/2 open comments/)
+  // ...and resolving it.
+  await page.locator('.ps-cbubble[data-comment-id="s1"]').click()
+  await page.locator(".ps-cthread").getByRole("button", { name: "Resolve" }).click()
+  await expect(selector).toHaveAccessibleName(/1 open comment/)
+  await selector.click()
+  await expect(page.getByRole("option", { name: "Loaded, 1 open, 1 closed comments" })).toBeVisible()
+})
+
+test("comment keys work with focus inside the prototype, never while typing in it or with a modifier", async ({ page }) => {
+  await page.goto("/stavy/?p=expenses&d_role=manager&d_state=loaded")
+  const frame = page.frameLocator("iframe.ps-frame")
+  const search = frame.getByPlaceholder("Search merchant…")
+  await search.click()
+  await search.press("c")
+  await search.press("Shift+C")
+  await search.press("b")
+  await expect(search).toHaveValue("cCb")
+  await expect(page).not.toHaveURL(/comments=1|cm=0/)
+  await expect(page).toHaveURL(/[?&]p=expenses/)
+  // Focus on the app but not in a field: the keys reach the viewer through the frame's key bridge.
+  await frame.getByRole("heading", { name: "Expenses" }).click()
+  await page.keyboard.press("Control+c")
+  await page.keyboard.press("Alt+c")
+  await expect(page).not.toHaveURL(/comments=1/)
+  await page.keyboard.press("c")
+  await expect(page).toHaveURL(/[?&]comments=1/)
+  await page.keyboard.press("Shift+C")
+  await expect(page).toHaveURL(/[?&]cm=0/)
+})

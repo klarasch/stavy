@@ -11,6 +11,8 @@ shows something, with or without a server.
 | Map | **M**, click a card or the empty canvas | `{ board: "@map", item?, x, y }` (item = the card's instance key) |
 | Doc (`?doc=`) | select text and press **Comment**, or **M** and click a paragraph | `{ doc, heading?, quote, block? }` |
 
+In the player, **C** opens and closes the comments panel and **Shift+C** hides or shows the comments on the page (pins, an open thread, the panel; `cm=0` in the URL). **B** goes back to where the player was opened from.
+
 **One panel** (the speech-bubble button) lists every comment, with
 **Here** (this page state, board or doc) vs **Everywhere**, and
 open / addressed / resolved / all. Clicking a comment takes you to its place
