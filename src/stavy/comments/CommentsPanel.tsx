@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { X, MessageCircle, Link as LinkIcon, FileText, Upload, Check } from "../icons"
 import { PsButton, Kbd } from "../chrome"
@@ -30,11 +30,26 @@ export function CommentsPanel({ onClose, onAdd, wireframe, here }: { onClose: ()
   const navigate = useNavigate()
   // Open on what the badge counts: unresolved threads here if there are any, else everywhere; and on "Open"
   // only when something is open (addressed threads are counted by the badge too), never on an empty list.
-  const [scope, setScope] = useState<"here" | "everywhere">(() => (here && comments.some((c) => here.test(c)) ? "here" : "everywhere"))
-  const [filter, setFilter] = useState<"open" | "addressed" | "resolved" | "all">(() => {
-    const inScope = comments.filter((c) => scope === "everywhere" || !here || here.test(c))
-    return inScope.some((c) => c.status === "open") ? "open" : inScope.some((c) => c.status === "addressed") ? "addressed" : inScope.length ? "all" : "open"
-  })
+  const pick = (cs: typeof comments) => {
+    const sc: "here" | "everywhere" = here && cs.some((c) => here.test(c)) ? "here" : "everywhere"
+    const inScope = cs.filter((c) => sc === "everywhere" || !here || here.test(c))
+    const f: "open" | "addressed" | "resolved" | "all" = inScope.some((c) => c.status === "open") ? "open" : inScope.some((c) => c.status === "addressed") ? "addressed" : inScope.length ? "all" : "open"
+    return { sc, f }
+  }
+  const [scope, setScopeRaw] = useState<"here" | "everywhere">(() => pick(comments).sc)
+  const [filter, setFilterRaw] = useState<"open" | "addressed" | "resolved" | "all">(() => pick(comments).f)
+  // The comments can arrive after the panel opens (the rounds load asynchronously): until the person touches
+  // a control, keep re-picking the default so it never sits on an empty list that the badge says is not empty.
+  const touched = useRef(false)
+  const setScope = (v: "here" | "everywhere") => ((touched.current = true), setScopeRaw(v))
+  const setFilter = (v: "open" | "addressed" | "resolved" | "all") => ((touched.current = true), setFilterRaw(v))
+  useEffect(() => {
+    if (touched.current) return
+    const { sc, f } = pick(comments)
+    setScopeRaw(sc)
+    setFilterRaw(f)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [comments, here])
   const [flash, setFlash] = useState<string | null>(null)
   const [importing, setImporting] = useState(false)
   const [importText, setImportText] = useState("")
