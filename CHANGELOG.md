@@ -19,6 +19,12 @@ anything, they have to do.
   how each step advanced (`in-place`, `navigate`, `fallback after N ms`).
   Nothing to do.
 
+- **The halo waits for the screen it belongs to.** While a step's screen is
+  still loading behind the old one, the halo is no longer drawn on the
+  outgoing screen (it used to jump from there to the real target). The card
+  already shows the new step, with a small "Loading this screen" note until
+  it is ready. Nothing to do.
+
 **Viewer polish (round 2)**
 
 - **No more middle dots.** The viewer, the scripts' output, the skill and the

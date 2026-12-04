@@ -86,6 +86,7 @@ export function TourOverlay({
   doc,
   exitUrl,
   carry,
+  pending,
   onAdvanceInPlace,
   onExitInPlace,
 }: {
@@ -97,6 +98,8 @@ export function TourOverlay({
   exitUrl: string
   /** Viewer mode flags (w/a/i) to keep across tour steps. */
   carry?: Record<string, string>
+  /** The frame is loading this step's state: it still shows the outgoing document, so nothing is highlighted yet. */
+  pending?: boolean
   /** Move to step `idx` by changing only the viewer URL — the frame stays exactly as the app left it. */
   onAdvanceInPlace?: (idx: number) => void
   /** Leave the tour without touching the frame. */
@@ -128,7 +131,7 @@ export function TourOverlay({
     setRect(null)
     setMissing(false)
     setPassed(false)
-    if (!step?.target || !iframe) return
+    if (!step?.target || !iframe || pending) return
 
     let disposed = false
     let scrolled = false
@@ -235,7 +238,7 @@ export function TourOverlay({
       iframe.removeEventListener("load", onLoad)
       off()
     }
-  }, [step, iframe, doc, stepIdx])
+  }, [step, iframe, doc, stepIdx, pending])
 
   // The app gets every click. When the highlighted element is clicked (by the
   // viewer or by the reviewer) we let it through, then wait for the app to
@@ -396,7 +399,7 @@ export function TourOverlay({
     <>
       {createPortal(
         <div className="ps-fixed-layer" data-ps-ui>
-          {rect && (
+          {rect && !pending && (
             <div
               className="ps-halo transition-all duration-300"
               style={{ position: "absolute", top: rect.top - pad, left: rect.left - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 }}
@@ -422,6 +425,12 @@ export function TourOverlay({
           {step.note && (
             <p className="text-[12.5px] leading-relaxed mb-3" style={{ color: "var(--ps-muted)" }}>
               {step.note}
+            </p>
+          )}
+          {pending && step.target && (
+            <p className="flex items-center gap-1.5 text-[11px] mb-3" style={{ color: "var(--ps-faint)" }} role="status" data-ps-working>
+              <span className="inline-block size-1.5 rounded-full animate-pulse" style={{ background: "var(--ps-faint)" }} aria-hidden />
+              Loading this screen
             </p>
           )}
           {passed && (

@@ -155,3 +155,59 @@ test("loads per action: an in-place tour step loads nothing, a viewer-driven one
   await page.waitForTimeout(500)
   expect(loads.get()).toBeLessThanOrEqual(1)
 })
+
+test("the halo is drawn only on the document of its own step", async ({ page }) => {
+  await page.addInitScript(() => {
+    if (window !== window.top) return
+    const seen: { ts: string; href: string }[] = []
+    ;(window as unknown as { __halo: typeof seen }).__halo = seen
+    const sample = () => {
+      if (!document.querySelector(".ps-halo")) return
+      const f = document.querySelector("iframe.ps-frame") as HTMLIFrameElement | null
+      let href = ""
+      try {
+        href = f?.contentWindow?.location.pathname + f?.contentWindow?.location.search
+      } catch {
+        /* not readable */
+      }
+      seen.push({ ts: new URLSearchParams(location.search).get("ts") ?? "", href })
+    }
+    new MutationObserver(sample).observe(document, { childList: true, subtree: true, attributes: true })
+    setInterval(sample, 10)
+  })
+  await page.goto("/stavy/?p=dashboard&d_role=employee&d_state=loaded&tour=employee-submits&ts=0")
+  const frame = page.frameLocator("iframe.ps-frame")
+  await expect(frame.locator('[data-proto="NewExpenseButton"]')).toBeVisible()
+  for (let i = 1; i <= 3; i++) {
+    await page.getByRole("button", { name: /Next/ }).click()
+    await expect(page).toHaveURL(new RegExp(`[?&]ts=${i}(&|$)`))
+    await expect(page.locator(".ps-halo")).toBeVisible()
+    await page.waitForTimeout(500)
+  }
+  const seen = await page.evaluate(() => (window as unknown as { __halo: { ts: string; href: string }[] }).__halo)
+  // Where the halo FIRST appeared for each step: on that step's own document, never on the outgoing one.
+  const first = new Map<string, string>()
+  for (const x of seen) if (!first.has(x.ts)) first.set(x.ts, x.href)
+  expect(first.get("1")).toMatch(/^\/submit(\?step=details)?$/)
+  expect(first.get("2")).toBe("/submit?step=receipt")
+  expect(first.get("3")).toBe("/submit?step=review")
+})
+
+test("the card shows a working state while the next screen loads, and no halo until it is there", async ({ page }) => {
+  await withMissFixture(page)
+  // Hold the next screen's document back so the pending window is long enough to look at.
+  await page.route(/\/submit\?step=receipt/, async (route) => {
+    if (route.request().resourceType() === "document") await new Promise((r) => setTimeout(r, 900))
+    await route.continue()
+  })
+  await page.goto("/stavy/?p=submit-expense&d_step=review&tour=miss-url&ts=0")
+  await expect(page.frameLocator("iframe.ps-frame").locator('[data-proto="SubmitButton"]')).toBeVisible()
+  await expect(page.locator(".ps-halo")).toBeVisible()
+  await page.getByRole("button", { name: /Next/ }).click()
+  // The card is already on the next step and says it is working; no halo sits on the outgoing document.
+  await expect(page.getByText("Receipt again", { exact: true })).toBeVisible()
+  await expect(page.locator("[data-ps-working]")).toBeVisible()
+  await expect(page.locator(".ps-halo")).toHaveCount(0)
+  await expect(page.locator("[data-ps-working]")).toHaveCount(0)
+  await expect(page.locator(".ps-halo")).toBeVisible()
+})

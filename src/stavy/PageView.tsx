@@ -158,6 +158,9 @@ export function PageView() {
   // the reviewer sees that state's snapshot (or nothing), never the boot,
   // the skeletons or the entrance animation — then the live frame, finished.
   const [veil, setVeil] = useState<{ src: string | null } | null>(null)
+  // The URL the shown frame's document was loaded (or followed) for. Until it equals `desired` a load is pending
+  // and the tour must not point at anything: the frame still holds the outgoing document.
+  const [settled, setSettled] = useState<string | null>(null)
   const loadSeq = useRef(0)
   const veilTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const loadState = useCallback(
@@ -181,6 +184,7 @@ export function PageView() {
           setVeil(null)
           const t0 = performance.now()
           navigateFrame(frame, href)
+          setSettled(href)
           void settleFrame(frame, { quiet: 60, max: 800 }).then(() => {
             if (new URLSearchParams(window.location.search).get("debug") === "1")
               console.info(`[stavy] ${href}: pushed in ${Math.round(performance.now() - t0)} ms`)
@@ -215,6 +219,7 @@ export function PageView() {
             }, 300)
           }
           setVeil(null)
+          setSettled(href)
           // `?debug=1`: where a slow state switch spends its time.
           if (new URLSearchParams(window.location.search).get("debug") === "1")
             console.info(`[stavy] ${href}: shown after ${Math.round(performance.now() - t0)} ms (app load ${Math.round(t1 - t0)} ms, settle ${Math.round(performance.now() - t1)} ms)`)
@@ -222,7 +227,11 @@ export function PageView() {
       }
       target.addEventListener("load", onLoad)
       // Never leave a veil up if the load event is lost.
-      veilTimer.current = setTimeout(() => loadSeq.current === seq && setVeil(null), 6000)
+      veilTimer.current = setTimeout(() => {
+        if (loadSeq.current !== seq) return
+        setVeil(null)
+        setSettled(href)
+      }, 6000)
       loadFrame(target, href)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -232,11 +241,17 @@ export function PageView() {
     if (!iframe || !page || !desired) return
     const held = holdFrame.current
     holdFrame.current = null
-    if (held === desired) return
+    if (held === desired) {
+      setSettled(desired)
+      return
+    }
     const cur = frameHref(iframe)
     const m = cur ? matchAppUrl(cur) : null
     // Already showing this exact state (e.g. we just followed the frame there): don't reload.
-    if (m && m.page.id === page.id && dimsEqual(m.dims, dims)) return
+    if (m && m.page.id === page.id && dimsEqual(m.dims, dims)) {
+      setSettled(desired)
+      return
+    }
     loadState(iframe, desired)
     setDrift(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -548,7 +563,7 @@ export function PageView() {
           <CommentLayer iframe={iframe} doc={doc} pageId={page.id} dims={dims} offMap={drift ? appRelative(drift) : null} placing={placing} onPlaced={() => setPlacing(false)} openId={openCommentId} onOpenChange={(id) => setParam("c", id)} />
         </div>
         {annotMode && page.annotations && <AnnotationOverlay annotations={page.annotations} iframe={iframe} doc={doc} mode={annotMode} />}
-        {scenario && <TourOverlay scenario={scenario} stepIdx={tourStep} iframe={iframe} doc={doc} exitUrl={exitUrl} carry={carry} onAdvanceInPlace={advanceTourInPlace} onExitInPlace={exitTourInPlace} />}
+        {scenario && <TourOverlay scenario={scenario} stepIdx={tourStep} iframe={iframe} doc={doc} exitUrl={exitUrl} carry={carry} pending={!!desired && settled !== desired} onAdvanceInPlace={advanceTourInPlace} onExitInPlace={exitTourInPlace} />}
         {panelOn && <div ref={setInspectSlot} className="ps-inspect-slot" style={slotStyle} />}
         {panelOn && shield && (
           <Inspector key={tweakOn ? "tweak" : "inspect"} mode={tweakOn ? "tweak" : "inspect"} host={shield} hit={hit} onClose={() => setParam(tweakOn ? "tw" : "i", null)} placement="docked" slot={inspectSlot} dock={dock} onDock={setDock} />
