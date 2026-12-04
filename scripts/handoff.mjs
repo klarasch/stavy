@@ -76,7 +76,7 @@ for (const p of m.pages) {
   const dimEntries = Object.entries(p.dimensions ?? {})
   // A page with no axes is a normal page (SPEC §1.3), not an unfinished one.
   if (!dimEntries.length) L.push("_None — one screen, at one URL._")
-  for (const [d, vs] of dimEntries) L.push(`- **${dimLabel(d)}** (\`${d}\`): ${vs.map((v) => (v === p.defaults?.[d] ? `**${valLabel(d, v)}** (default)` : valLabel(d, v))).join(" · ")}`)
+  for (const [d, vs] of dimEntries) L.push(`- **${dimLabel(d)}** (\`${d}\`): ${vs.map((v) => (v === p.defaults?.[d] ? `**${valLabel(d, v)}** (default)` : valLabel(d, v))).join(", ")}`)
   if (p.instances?.length || dimEntries.length) {
     L.push("", `## Pinned states (${p.instances?.length ?? 0})`, "")
     for (const i of p.instances ?? []) L.push(`- ${Object.entries(i.dims).map(([d, v]) => `${dimLabel(d)}: ${valLabel(d, v)}`).join(", ") || "default"}${i.note ? ` — ${i.note}` : ""}`)

@@ -131,11 +131,11 @@ export function Composer({
           {err}
         </div>
       )}
-      <div className="flex items-center justify-between mt-2">
-        <span className="text-[10.5px]" style={{ color: "var(--ps-faint)" }}>
+      <div className="flex items-center justify-between gap-2 mt-2">
+        <span className="ps-ccomposer-hint ps-trunc text-[10.5px]" style={{ color: "var(--ps-faint)" }}>
           ⌘↩ to {asAnnotation ? "save" : "post"}
         </span>
-        <div className="flex gap-1">
+        <div className="flex gap-1 shrink-0">
           <PsButton onClick={onCancel}>Cancel</PsButton>
           <PsButton primary onClick={() => void post()}>
             {asAnnotation ? "Save annotation" : "Post"}
@@ -188,7 +188,7 @@ export function Thread({
           <div className="text-[12px] font-semibold">{c.author || "anonymous"}</div>
           <div className="text-[10.5px] truncate" style={{ color: "var(--ps-faint)" }}>
             {timeAgo(c.createdAt)}
-            {where && <span className="ps-mono"> · {where}</span>}
+            {where && <span className="ps-mono">, {where}</span>}
           </div>
         </div>
         <button className="ml-auto" style={{ color: "var(--ps-faint)" }} onClick={onClose} title="Close">
@@ -204,7 +204,7 @@ export function Thread({
       {c.changeRequest && (
         <div className="mt-1">
           <span className="ps-chip ps-chip-sm" data-ps-change-request title="A change someone asked for; a batch applies these in one run.">
-            Change request{c.change?.source ? ` · ${c.change.source}` : ""}
+            Change request{c.change?.source ? `, ${c.change.source}` : ""}
           </span>
         </div>
       )}

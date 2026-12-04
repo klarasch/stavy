@@ -399,8 +399,15 @@ Before rolling a new Stavy release out to your team, run through this with your 
 
 ## 10. Tweaking without an agent
 
-The panel's **Tweak** section changes spacing, alignment or a component's
-variant on the pinned element and shows it live. A model round trip costs the
+**Tweak** is its own tool beside Inspect (the Tweak button in the player's
+toolbar and the map's, key **R**): Inspect is for developers (component chain,
+props, tokens, JSX), Tweak for designers. Its panel shares Inspect's way of
+picking an element (hover, click to pin, arrow keys to move) and shows only
+the element's name, where it is written (folded away), the property controls,
+Apply / Undo and Suggest change. It changes spacing, alignment or a
+component's variant on the pinned element and shows it live. Inspect no
+longer shows the Tweak controls; `"inInspect": true` in `viewer.inspect.tweak`
+(or listing `"tweak"` in `viewer.inspect.panel.sections`) puts them back. A model round trip costs the
 same for a one-class change as for a feature, so the cheap path is no round
 trip: **Apply** edits the source file directly, when the value is written
 literally there. Everything else becomes a **change request**: a comment
@@ -418,7 +425,8 @@ All of it is data in `viewer.inspect.tweak`, none of it is required:
     { "id": "justify", "label": "Justify", "classes": ["justify-start", "justify-center", "justify-end"] }
   ],
   "variants": [{ "component": "AcButton", "prop": "variant", "options": ["primary", "secondary", "ghost"] }],
-  "sharedPaths": ["src/kit/"]
+  "sharedPaths": ["src/kit/"],
+  "inInspect": false
 }
 ```
 
@@ -430,6 +438,7 @@ All of it is data in `viewer.inspect.tweak`, none of it is required:
   and its values. Without an entry there is no variant row.
 - **`sharedPaths`**: folders holding shared kit components. Nothing inside is
   ever written (that would change every screen); the change is suggested.
+- **`inInspect`**: also show the Tweak controls inside the Inspect panel.
 
 ### What Apply does, and refuses
 

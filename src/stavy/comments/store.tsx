@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
-import { manifest, getPage, valueLabel, dimensionLabel, stateLabel, STATE_DIM, pageUrl, canvasUrl, contentUrl, contentIndex, targetsById } from "../manifest"
+import { appRelative, manifest, getPage, valueLabel, dimensionLabel, stateLabel, STATE_DIM, pageUrl, canvasUrl, contentUrl, contentIndex, targetsById } from "../manifest"
 import { fetchRounds, postRoundOps, useContentRev, useDev } from "../dev"
 import { adapterSetting, loadAdapterModule, resolveMode, type CommentsAdapter, type CommentsMode } from "./adapter"
 import { relocate, type AnchorEl, type ElementAnchor, type FracBox } from "./anchor"
@@ -637,7 +637,7 @@ export function describeAnchor(c: Comment): string {
       return `Board: ${boardTitle(c.board!)}${c.item ? ` @${c.item}` : ""}`
     default: {
       const page = getPage(c.page ?? "")
-      // A named state is the page's own (ids such as "default" repeat across pages): "Contacts · Contacts list".
+      // A named state is the page's own (ids such as "default" repeat across pages): "Contacts / Contacts list".
       const st = c.dims?.[STATE_DIM]
       const state = st ? (page ? stateLabel(page, st) : st) : null
       const dims = Object.entries(c.dims ?? {})
@@ -645,7 +645,7 @@ export function describeAnchor(c: Comment): string {
         .map(([d, v]) => `${dimensionLabel(d)} ${valueLabel(d, v)}`)
         .join(", ")
       const what = c.target ? ` @${c.target}` : c.snippet ? ` “${short(c.snippet, 30)}”` : ""
-      return `${page?.label ?? c.page}${state ? ` · ${state}` : ""}${dims ? ` (${dims})` : ""}${c.url ? ` at ${c.url}` : ""}${what}`
+      return `${page?.label ?? c.page}${state ? ` / ${state}` : ""}${dims ? ` (${dims})` : ""}${c.url ? ` at ${appRelative(c.url)}` : ""}${what}`
     }
   }
 }
@@ -684,7 +684,7 @@ export async function toMarkdown(rounds: Round[], all: Comment[]): Promise<strin
   if (versions.length) lines.push(`Reviewed: ${versions.join("; ")}`, "")
   lines.push(`${list.filter((c) => c.status === "open").length} open, ${list.filter((c) => c.status === "addressed").length} addressed, ${list.filter((c) => c.status === "closed").length} closed`, "")
   list.forEach((c, i) => {
-    lines.push(`${i + 1}. **${describeAnchor(c)}**${state(c)} · ${c.author || "anonymous"}, ${fmtDate(c.createdAt)}`)
+    lines.push(`${i + 1}. **${describeAnchor(c)}**${state(c)}, ${c.author || "anonymous"}, ${fmtDate(c.createdAt)}`)
     lines.push(`   ${c.body.replace(/\n/g, "\n   ")}`)
     for (const r of c.replies) lines.push(`   - ${r.author || "anonymous"}: ${r.body.replace(/\n/g, " ")}`)
     lines.push(`   ${commentUrl(c)}`)

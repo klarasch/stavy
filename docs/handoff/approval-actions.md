@@ -12,8 +12,8 @@ Bespoke organism: the decision panel, reviewable on its own.
 
 ## Dimensions
 
-- **Role** (`role`): Employee · **Manager** (default) · Finance
-- **Expense lifecycle** (`lifecycle`): Draft · **Submitted** (default) · In review · Approved · Rejected · Reimbursed
+- **Role** (`role`): Employee, **Manager** (default), Finance
+- **Expense lifecycle** (`lifecycle`): Draft, **Submitted** (default), In review, Approved, Rejected, Reimbursed
 
 ## Pinned states (5)
 

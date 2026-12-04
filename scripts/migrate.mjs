@@ -76,7 +76,7 @@ export function pageToStates(page) {
     for (let n = 2; used.has(id); n++) id = `${slug(values.join("-"))}-${n}`
     used.add(id)
     byDims.set(JSON.stringify(Object.entries(dims).sort()), id)
-    return strip({ id, label: values.length ? values.join(" · ") : undefined, url: statePath(page, dims) ?? undefined, note: inst.note })
+    return strip({ id, label: values.length ? values.join(", ") : undefined, url: statePath(page, dims) ?? undefined, note: inst.note })
   })
   return { states, idFor: (d) => byDims.get(JSON.stringify(Object.entries(resolveDims(page, d)).sort())) }
 }
@@ -197,10 +197,10 @@ function migrateEntries(argv) {
   for (const p of plans) {
     const legacy = ENTRY_KINDS[p.kind].legacy
     if (p.missing) {
-      console.log(`  · no ${legacy}: nothing to do for --${p.kind}`)
+      console.log(`  - no ${legacy}: nothing to do for --${p.kind}`)
       continue
     }
-    console.log(`  ${write ? "✓" : "·"} ${legacy} → ${p.entries.length} file(s) in ${ENTRY_KINDS[p.kind].dir}/${write ? "" : ", then renamed to " + legacy + ".migrated"}`)
+    console.log(`  ${write ? "✓" : "-"} ${legacy} → ${p.entries.length} file(s) in ${ENTRY_KINDS[p.kind].dir}/${write ? "" : ", then renamed to " + legacy + ".migrated"}`)
     for (const e of p.entries) console.log(`      ${e.name}   from "${field(e.from, 120)}"${e.undated ? `   (no date in the heading: dated ${e.undated}, like its neighbour in the file)` : ""}`)
     for (const s of p.skipped) console.log(`      skipped: ${field(s, 160)}`)
   }
@@ -263,7 +263,7 @@ function main() {
       } catch {
         /* reported with --write */
       }
-      console.log(`migrate (dry run): · ${n} comment(s) in ${LEGACY_FILE} would move into ${CONTENT_DIR}/${ROUNDS_DIR}/ (${files.join(", ")})`)
+      console.log(`migrate (dry run): ${n} comment(s) in ${LEGACY_FILE} would move into ${CONTENT_DIR}/${ROUNDS_DIR}/ (${files.join(", ")})`)
     }
   }
 
@@ -273,7 +273,7 @@ function main() {
     return
   }
   console.log(`migrate${write ? "" : " (dry run)"}: ${manifestPath}`)
-  for (const s of result.summary) console.log(`  ${write ? "✓" : "·"} ${s}`)
+  for (const s of result.summary) console.log(`  ${write ? "✓" : "-"} ${s}`)
   if (!write) {
     console.log("\nNothing written. Re-run with --write to apply (commit first, so the change is reviewable).")
     return

@@ -350,7 +350,7 @@ export async function runScan(cfg, { getBrowser, log = console.log }) {
 
     const why = [...s.why].join(", ")
     const bad = missing.length || actionFailures.length
-    log(`  ${bad ? "!" : same ? "=" : "✓"} ${s.key}  (${why})${same ? "  unchanged" : ""}${absent.length ? `  · not on this state: ${absent.join(", ")}` : ""}`)
+    log(`  ${bad ? "!" : same ? "=" : "✓"} ${s.key}  (${why})${same ? "  unchanged" : ""}${absent.length ? `, not on this state: ${absent.join(", ")}` : ""}`)
     for (const t of missing) {
       log(`      missing target "${t}"  ← ${selectorFor(t)}`)
       if (strict && s.strict.has(t)) strictFailures.push(`${s.key}: ${t}`)
@@ -425,8 +425,8 @@ export async function runScan(cfg, { getBrowser, log = console.log }) {
   const missingN = [...results.values()].filter((e) => e.missing?.length).length
   const secs = ((Date.now() - startedAt) / 1000).toFixed(1)
   log(
-    `\nscan: ${counts.captured} captured · ${counts.unchanged} unchanged · ${cached} cached (skipped) · ${counts.failed} failed` +
-      `${missingN ? ` · ${missingN} with missing targets` : ""}${warnings.length ? ` · ${warnings.length} warning(s)` : ""} — ${secs}s → ${out}`
+    `\nscan: ${counts.captured} captured, ${counts.unchanged} unchanged, ${cached} cached (skipped), ${counts.failed} failed` +
+      `${missingN ? `, ${missingN} with missing targets` : ""}${warnings.length ? `, ${warnings.length} warning(s)` : ""} — ${secs}s → ${out}`
   )
   if (strictFailures.length) log(`--strict: ${strictFailures.length} scenario target(s) missing:\n  ${strictFailures.join("\n  ")}`)
   return { code: counts.failed || strictFailures.length ? 1 : 0, counts }

@@ -1,6 +1,6 @@
 # Copy — Orbit
 
-99 strings · locales: en-US, de-DE · source: `/src/demo/strings.json`
+99 strings, locales: en-US, de-DE, source: `/src/demo/strings.json`
 
 | key | en-US | de-DE |
 |---|---|---|
@@ -10,7 +10,7 @@
 | `policy.rule.limit` | Anything at or under $250 is approved automatically once a receipt is attached. | Beträge bis 250 $ werden automatisch genehmigt, sobald ein Beleg angehängt ist. |
 | `policy.rule.receipt` | Receipts are required above $25. Photos are fine; the amount and date have to be readable. | Ab 25 $ ist ein Beleg erforderlich. Fotos genügen, sofern Betrag und Datum lesbar sind. |
 | `policy.rule.deadline` | Submit within 60 days of the purchase date. Later than that needs a written exception. | Einreichung innerhalb von 60 Tagen nach dem Kaufdatum. Später nur mit schriftlicher Ausnahme. |
-| `policy.updated` | Last updated 12 August 2026 · Finance | Zuletzt aktualisiert am 12. August 2026 · Finanzabteilung |
+| `policy.updated` | Last updated 12 August 2026, Finance | Zuletzt aktualisiert am 12. August 2026, Finanzabteilung |
 | `nav.expenses` | Expenses | Ausgaben |
 | `nav.new` | New expense | Neue Ausgabe |
 | `status.draft` | Draft | Entwurf |
@@ -87,14 +87,14 @@
 | `flow.receipt.title` | Attach a receipt | Beleg anhängen |
 | `flow.receipt.sub` | Required for anything over $25. | Erforderlich ab 25 $. |
 | `flow.receipt.drop` | Drop a file or click to browse | Datei ablegen oder klicken zum Auswählen |
-| `flow.receipt.hint` | PDF, PNG or JPG · mocked in this prototype | PDF, PNG oder JPG · in diesem Prototyp simuliert |
+| `flow.receipt.hint` | PDF, PNG or JPG, mocked in this prototype | PDF, PNG oder JPG, in diesem Prototyp simuliert |
 | `flow.review.title` | Review | Prüfen |
 | `flow.review.sub` | Check everything before submitting. | Alles vor dem Einreichen überprüfen. |
 | `flow.review.receipt` | Receipt | Beleg |
 | `flow.review.approver` | Approver | Genehmigt von |
 | `flow.submit` | Submit expense | Ausgabe einreichen |
 | `flow.done.title` | Expense submitted | Ausgabe eingereicht |
-| `flow.done.body` | DataConf 2026 · $890.00 is on its way to M. Novak for approval. We'll nudge you when it moves. | DataConf 2026 · 890,00 $ ist auf dem Weg zu M. Novak zur Genehmigung. Wir melden uns, sobald es weitergeht. |
+| `flow.done.body` | DataConf 2026, $890.00 is on its way to M. Novak for approval. We'll nudge you when it moves. | DataConf 2026, 890,00 $ ist auf dem Weg zu M. Novak zur Genehmigung. Wir melden uns, sobald es weitergeht. |
 | `flow.done.view` | View my expenses | Meine Ausgaben ansehen |
 | `flow.done.again` | Submit another | Weitere einreichen |
 | `category.travel` | Travel | Reise |

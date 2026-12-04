@@ -101,5 +101,5 @@ total += section("Notes", base.notes, head.notes, (a, b) => (a.text !== b.text ?
 total += section("Boards", base.boards, head.boards, (a, b) => (a.source !== b.source ? ["content edited"] : []))
 
 const coverage = (m) => m.pages.reduce((n, p) => n + (p.instances?.length ?? 0), 0)
-const header = `## Stavy changes — ${baseLabel} → ${headLabel}\n\n${total === 0 ? "No manifest changes." : `${total} change(s). Pinned states: ${coverage(base)} → ${coverage(head)} · scenarios: ${base.scenarios.length} → ${head.scenarios.length} · pages: ${base.pages.length} → ${head.pages.length}`}`
+const header = `## Stavy changes — ${baseLabel} → ${headLabel}\n\n${total === 0 ? "No manifest changes." : `${total} change(s). Pinned states: ${coverage(base)} → ${coverage(head)}, scenarios: ${base.scenarios.length} → ${head.scenarios.length}, pages: ${base.pages.length} → ${head.pages.length}`}`
 console.log([header, ...(total === 0 ? [] : [`\n> ${UNTRUSTED_HEADER}`]), ...lines].join("\n"))

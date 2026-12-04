@@ -12,14 +12,14 @@ Bespoke organism: step header driven by the process dimension.
 
 ## Dimensions
 
-- **Flow progress** (`step`): **1 · Details** (default) · 2 · Receipt · 3 · Review · 4 · Done
+- **Flow progress** (`step`): **1. Details** (default), 2. Receipt, 3. Review, 4. Done
 
 ## Pinned states (4)
 
-- Flow progress: 1 · Details
-- Flow progress: 2 · Receipt
-- Flow progress: 3 · Review
-- Flow progress: 4 · Done
+- Flow progress: 1. Details
+- Flow progress: 2. Receipt
+- Flow progress: 3. Review
+- Flow progress: 4. Done
 
 ## Semantic targets (`data-proto`)
 

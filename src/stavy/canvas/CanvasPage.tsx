@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import {
-  ArrowRight, ChevronRight, RotateCcw, Minus, Plus, Maximize2, Layers, BookOpen, MessageSquare, PencilRuler,  Boxes, Crosshair, Map as MapIcon, MessageCircle, Play, Waypoints,
+  ArrowRight, ChevronRight, RotateCcw, Minus, Plus, Maximize2, Layers, BookOpen, MessageSquare, PencilRuler,  Boxes, Crosshair, SlidersVertical, Map as MapIcon, MessageCircle, Play, Waypoints,
   Pencil, Undo2, Redo2, GalleryHorizontalEnd, FileText, Image as ImageIcon, ArrowUpRight, Presentation,
 } from "../icons"
 import { cn } from "../cn"
@@ -84,13 +84,23 @@ function cardScale(page: PageDef) {
   return Math.min(0.6, CARD_TARGET_W / frameOf(page).width)
 }
 
-/** A named region of the canvas. The title pill scales with 1/zoom so it reads from orbit. */
+/**
+ * A named region of the canvas. The title pill keeps its size on screen as you
+ * zoom out (it reads from orbit), within two limits measured here: it never
+ * grows wider than its area (a tile's pill never runs into its neighbour) and
+ * never taller than the room the area keeps above its content. When the whole
+ * name does not fit, the pill shrinks with its icon down to a legible floor,
+ * then ends the name in an ellipsis (the full name is its tooltip). It is never
+ * cut to a letter. See .ps-area-title in stavy.css for the scale formula.
+ */
 function Area({
-  title, kind, icon, tocId, children, className, onTitleDoubleClick, pillMax,
+  title, kind, icon, tocId, children, className, onTitleDoubleClick, pillMax, tooltip,
 }: {
-  /** Widest the title pill may look on screen (canvas px): a tile's pill never runs into its neighbour */
+  /** Widest the title pill may look (canvas px); default the area's own width */
   pillMax?: number
   title: React.ReactNode
+  /** The full name, as plain text, for the tooltip when the pill has to cut it */
+  tooltip?: string
   kind?: string
   icon: React.ReactNode
   tocId?: string
@@ -99,11 +109,35 @@ function Area({
   /** Double-clicking the title opens what the area folds away */
   onTitleDoubleClick?: () => void
 }) {
+  const sectionRef = useRef<HTMLElement>(null)
+  const titleRef = useRef<HTMLDivElement>(null)
+  // Measure the pill's natural width (layout px: the zoom transform does not change it) against the room it has.
+  useLayoutEffect(() => {
+    const sec = sectionRef.current
+    const t = titleRef.current
+    const pill = t?.firstElementChild as HTMLElement | null
+    const name = pill?.querySelector<HTMLElement>(".ps-area-name")
+    if (!sec || !t || !pill || !name) return
+    const measure = () => {
+      const room = pillMax ?? Math.max(80, sec.offsetWidth - 56)
+      const natural = pill.offsetWidth - name.clientWidth + name.scrollWidth
+      t.style.setProperty("--pmax", String(room))
+      t.style.setProperty("--fit", (room / Math.max(1, natural * 1.04)).toFixed(3))
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(sec)
+    ro.observe(name)
+    return () => ro.disconnect()
+  }, [pillMax])
+  const label = tooltip ?? (typeof title === "string" ? title : undefined)
   return (
-    <section className={cn("ps-area", className)} data-toc={tocId}>
+    <section ref={sectionRef} className={cn("ps-area", className)} data-toc={tocId}>
       <div
+        ref={titleRef}
         className="ps-area-title"
         data-ps-ui
+        title={label && kind ? `${label} (${kind})` : label}
         onDoubleClick={
           onTitleDoubleClick &&
           ((e) => {
@@ -112,7 +146,7 @@ function Area({
           })
         }
       >
-        <span style={pillMax ? { maxWidth: `calc(${pillMax}px / var(--ps-inv-big, 1))` } : undefined}>
+        <span>
           {icon}
           <span className="ps-area-name">{title}</span>
           {kind && <span className="ps-area-kind">{kind}</span>}
@@ -172,7 +206,7 @@ function FoldToggle({ page, wdims, open, onToggle, keptOpen }: {
     figures > 0 && (figures === 1 ? "a figure" : `${figures} figures`),
   ].filter(Boolean) as string[]
   if (!more.length) return null
-  const label = n > 1 ? more[0] : more.join(" · ").replace(/^a /, "").replace(/^./, (c) => c.toUpperCase())
+  const label = n > 1 ? more[0] : more.join(", ").replace(/^a /, "").replace(/^./, (c) => c.toUpperCase())
   const what = more.join(", ").replace(/, ([^,]*)$/, " and $1")
   return (
     <button
@@ -579,6 +613,30 @@ function LanePeek({ steps, stepDims, onOpen }: { steps: Array<{ i: number; page?
   )
 }
 
+/** The scenario lanes, with their own width measured into --ps-lanes-w and their title rows' fit into --fit. */
+function Lanes({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    // One scale for every lane (the tightest fit): titles read as one list, not a ransom note.
+    const set = () => {
+      const widest = Math.max(1, ...[...el.querySelectorAll<HTMLElement>(".ps-lane-sizer")].map((x) => x.offsetWidth))
+      el.style.setProperty("--ps-lanes-w", String(el.offsetWidth))
+      el.style.setProperty("--fit", (el.offsetWidth / (widest * 1.04)).toFixed(3))
+    }
+    set()
+    const ro = new ResizeObserver(set)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  return (
+    <div ref={ref} className="ps-lanes flex flex-col gap-2">
+      {children}
+    </div>
+  )
+}
+
 function ScenarioLane({ sc, wdims, linkExtra, open, onToggle }: {
   sc: Scenario
   wdims: Record<string, string>
@@ -597,19 +655,29 @@ function ScenarioLane({ sc, wdims, linkExtra, open, onToggle }: {
   const steps = sc.steps.map((st, i) => ({ st, i, page: getPage(st.page) })).filter((x) => x.page)
   return (
     <div data-toc={`scenario:${sc.id}`}>
-      <span className="ps-zl">
-        <div className="flex items-center gap-2 mb-1">
+      {/* The title row keeps its size on screen as you zoom out, up to a cap, inside a box of fixed height that
+          holds it at its largest: the step thumbnails below never sit under it, and nothing reflows with zoom. */}
+      <div className="ps-lane-head-box">
+        {/* Text as generated content: the copy is measured, never read or found. */}
+        <span className="ps-lane-sizer" aria-hidden>
+          <span className="ps-lane-sizer-toggle" />
+          <span className="ps-h3" data-t={sc.label} />
+          <span className="ps-chip ps-chip-sm" data-t={`${sc.steps.length} steps`} />
+          {sc.persona && <span className="ps-chip ps-chip-sm" data-t={sc.persona} />}
+          {sc.refs?.map((r) => <span key={r} className="ps-chip ps-chip-sm ps-mono" data-t={r} />)}
+        </span>
+        <span className="ps-zl ps-lane-head" title={`${sc.label} (${sc.steps.length} step${sc.steps.length === 1 ? "" : "s"})`}>
           <button className="ps-lane-toggle" data-open={open ? "true" : undefined} aria-expanded={open} title={open ? "Collapse this flow" : "Expand this flow"} onClick={() => setOpen(!open)}>
             <ChevronRight />
           </button>
-          <h3 className="ps-h3"><EditableText path={["scenarios", sc.id, "label"]} value={sc.label} /></h3>
+          <h3 className="ps-h3 ps-lane-title"><EditableText path={["scenarios", sc.id, "label"]} value={sc.label} /></h3>
           <Chip sm>{sc.steps.length} step{sc.steps.length === 1 ? "" : "s"}</Chip>
-          {sc.persona && <Chip sm className="capitalize">{sc.persona}</Chip>}
+          {sc.persona && <Chip sm className="capitalize ps-lane-extra">{sc.persona}</Chip>}
           {sc.refs?.map((r) => (
-            <Chip key={r} sm mono>{r}</Chip>
+            <Chip key={r} sm mono className="ps-lane-extra">{r}</Chip>
           ))}
-        </div>
-      </span>
+        </span>
+      </div>
       {!open && steps.length > 0 && <LanePeek steps={steps} stepDims={stepDims} onOpen={() => setOpen(true)} />}
       {open && sc.description && (
         <p className="ps-sub mb-4 max-w-2xl">
@@ -710,7 +778,10 @@ export function CanvasPage() {
   const showNotes = false
   const showMap = sp.get("map") !== "0"
   const wireframe = sp.get("w") === "1"
-  const inspect = sp.get("i") === "1"
+  // Inspect (developers) and Tweak (designers) pick elements the same way: one at a time.
+  const tweak = sp.get("tw") === "1"
+  const inspect = sp.get("i") === "1" && !tweak
+  const picking = inspect || tweak
   const liveMode = sp.get("live") === "1"
   const commentsOpen = sp.get("comments") === "1"
   // Comments on the map: a card (by its instance key) or a point.
@@ -724,12 +795,21 @@ export function CanvasPage() {
   }
   const instanceIdOf = useCallback((el: Element) => el.getAttribute("data-instance"), [])
   const [hold, setHold] = useState<HTMLIFrameElement | null>(null)
-  const inspectCtx = useMemo<CanvasInspect>(() => ({ on: inspect, live: liveMode, hold }), [inspect, liveMode, hold])
+  const inspectCtx = useMemo<CanvasInspect>(() => ({ on: picking, live: liveMode, hold }), [picking, liveMode, hold])
 
   const setFlag = (k: string, on: boolean) => {
     const next = new URLSearchParams(sp)
     if (on) next.set(k, "1")
     else next.delete(k)
+    setSp(next, { replace: true })
+  }
+  /** Inspect and Tweak share the picking surface: turning one on turns the other off. */
+  const toggleTool = (k: "i" | "tw") => {
+    const on = k === "i" ? inspect : tweak
+    const next = new URLSearchParams(sp)
+    next.delete("i")
+    next.delete("tw")
+    if (!on) next.set(k, "1")
     setSp(next, { replace: true })
   }
 
@@ -770,7 +850,8 @@ export function CanvasPage() {
     a: () => toggleAll(),
     m: () => setPlacing((p) => !p),
     w: () => setFlag("w", !wireframe),
-    i: () => setFlag("i", !inspect),
+    i: () => toggleTool("i"),
+    r: () => toggleTool("tw"),
     l: () => setFlag("live", !liveMode),
     t: () => setTheme(cycleTheme(theme)),
     e: () => writable && setFlag("e", !editMode),
@@ -784,6 +865,7 @@ export function CanvasPage() {
       if (placing) setPlacing(false)
       else if (openCommentId) setCommentParam(null)
       else if (inspect) setFlag("i", false)
+      else if (tweak) setFlag("tw", false)
       else if (commentsOpen) setFlag("comments", false)
       else if (layer.editing) layer.setEditing(null)
       else if (layer.selection.size) layer.setSelection(new Set())
@@ -1026,6 +1108,7 @@ export function CanvasPage() {
           <Area
             key={page.id}
             title={<EditableText path={["pages", page.id, "label"]} value={page.label} />}
+            tooltip={page.label}
             kind={run.open ? kind : undefined}
             icon={kind === "page" ? <Layers /> : <Boxes />}
             tocId={`page:${page.id}`}
@@ -1159,7 +1242,8 @@ export function CanvasPage() {
                       onSelect: toggleAll,
                     }),
                     moreItem({ key: "wire", label: "Wireframe", text: true, toggle: true, tip: "Wireframe rendering", icon: <PencilRuler />, keys: ["W"], active: wireframe, onSelect: () => setFlag("w", !wireframe) }),
-                    moreItem({ key: "inspect", label: "Inspect", text: true, toggle: true, tip: "Inspect: hover a card to read its live DOM", icon: <Crosshair />, keys: ["I"], active: inspect, onSelect: () => setFlag("i", !inspect) }),
+                    moreItem({ key: "inspect", label: "Inspect", toggle: true, tip: "Inspect: hover a card to read its live DOM", icon: <Crosshair />, keys: ["I"], active: inspect, onSelect: () => toggleTool("i") }),
+                    moreItem({ key: "tweak", label: "Tweak", toggle: true, tip: "Tweak: change spacing, alignment or a variant on a card", icon: <SlidersVertical />, keys: ["R"], active: tweak, onSelect: () => toggleTool("tw") }),
                     moreItem({
                       key: "live",
                       label: "Live",
@@ -1221,8 +1305,8 @@ export function CanvasPage() {
             items={[
               ...NAV_SHORTCUTS,
               ...(writable ? ([["Edit the map's notes", "E"]] as Array<[string, string]>) : []),
-              ["All states / overview", "A"], ["Leave a comment", "M"], ["Wireframe", "W"], ["Inspect", "I"], ["Live frames", "L"], ["Theme", "T"],
-              ["Zoom in / out", "+ −"], ["100% / fit everything", "1 2"], ["Reset view", "0"], ["Fit an area (and open a screen)", "double-click"], ["Pan · zoom", "scroll pinch"], ["Open a screen", "click"],
+              ["All states / overview", "A"], ["Leave a comment", "M"], ["Wireframe", "W"], ["Inspect", "I"], ["Tweak", "R"], ["Live frames", "L"], ["Theme", "T"],
+              ["Zoom in / out", "+ −"], ["100% / fit everything", "1 2"], ["Reset view", "0"], ["Fit an area (and open a screen)", "double-click"], ["Pan / zoom", "scroll pinch"], ["Open a screen", "click"],
               ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"],
             ]}
           />
@@ -1315,8 +1399,8 @@ export function CanvasPage() {
 
             {/* ---- Scenarios: one area, lanes stacked, each folded to a line until opened ---- */}
             <Area title="Scenarios" kind={`${scenarios.length} walkthrough${scenarios.length === 1 ? "" : "s"}`} icon={<BookOpen />} tocId="area:scenarios" className="self-start">
-              {/* Lane titles keep their size on screen as you zoom out; leave room under the area's own title. */}
-              <div className="flex flex-col gap-6 pt-6">
+              {/* Lane titles keep their size on screen as you zoom out, in boxes of their own (ScenarioLane). */}
+              <Lanes>
                 {scenarios.map((sc) => (
                   <ScenarioLane
                     key={sc.id}
@@ -1327,7 +1411,7 @@ export function CanvasPage() {
                     onToggle={editMode ? undefined : (o) => toggle("lanes", sc.id, o)}
                   />
                 ))}
-              </div>
+              </Lanes>
             </Area>
           </div>
 
@@ -1336,8 +1420,8 @@ export function CanvasPage() {
             {screenSections.map((section) => (
               <div key={section.key} className="flex flex-col gap-5">
                 {section.label && (
-                  <div data-ps-ui>
-                    <span className="ps-group-h" style={{ maxWidth: `calc(${sectionW(section.pages)}px / var(--ps-inv-big, 1))` }}>{section.label}</span>
+                  <div data-ps-ui className="ps-group-box">
+                    <span className="ps-group-h" title={section.label} style={{ maxWidth: `calc(${sectionW(section.pages)}px / min(var(--ps-inv-big, 1), 2.8))` }}>{section.label}</span>
                   </div>
                 )}
                 <div className="flex flex-col items-start" style={{ gap: AREA_GAP }}>
@@ -1356,8 +1440,8 @@ export function CanvasPage() {
           <CanvasNotes notes={manifest.notes} root={contentEl} getScale={getScale} />
         )}
         {contentEl && pointing.length > 0 && <MapPointers items={pointing} root={contentEl} getScale={getScale} />}
-        {contentEl?.parentElement && inspect && !hidden && (
-          <Inspector host={contentEl.parentElement} hit={hit} onClose={() => setFlag("i", false)} onPinChange={setHold} />
+        {contentEl?.parentElement && picking && !hidden && (
+          <Inspector key={tweak ? "tweak" : "inspect"} mode={tweak ? "tweak" : "inspect"} host={contentEl.parentElement} hit={hit} onClose={() => setFlag(tweak ? "tw" : "i", false)} onPinChange={setHold} />
         )}
       </PanZoom>
       {layer.marqueeEl}

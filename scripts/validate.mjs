@@ -474,7 +474,7 @@ export async function validate(m, root, flags = { coverage: false }) {
 }
 
 /**
- * How much behaviour the screens carry, e.g. "fidelity: 11 static · 3 navigable · 1 not set".
+ * How much behaviour the screens carry, e.g. "fidelity: 11 static, 3 navigable, 1 not set".
  * Printed on every run so a screen quietly growing from static to interactive shows up.
  */
 export function fidelitySummary(pages = []) {
@@ -485,7 +485,7 @@ export function fidelitySummary(pages = []) {
     counts.set(k, (counts.get(k) ?? 0) + 1)
   }
   const parts = [...order, "not set"].filter((k) => counts.get(k)).map((k) => `${counts.get(k)} ${k}`)
-  return `fidelity: ${parts.length ? parts.join(" · ") : "no screens"}`
+  return `fidelity: ${parts.length ? parts.join(", ") : "no screens"}`
 }
 
 /**
@@ -573,7 +573,7 @@ async function main() {
   if (showFidelity({ asked: fidelity, previous: readPrevious(cacheFile), notSet })) console.log(`\n${fidelitySummary(m.pages)}`)
   writeCurrent(cacheFile, notSet)
   console.log(
-    `stavy: ${m.pages.length} pages · ${m.scenarios.length} scenarios · ${(m.notes ?? []).length} notes — ${errors.length} error(s), ${warnings.length} warning(s)${schemaChecked ? "" : " · SCHEMA NOT CHECKED"}`
+    `stavy: ${m.pages.length} pages, ${m.scenarios.length} scenarios, ${(m.notes ?? []).length} notes — ${errors.length} error(s), ${warnings.length} warning(s)${schemaChecked ? "" : ", SCHEMA NOT CHECKED"}`
   )
   process.exit(errors.length ? 1 : 0)
 }

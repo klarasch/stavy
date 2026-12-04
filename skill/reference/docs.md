@@ -6,7 +6,7 @@ in a doc rather than on a board is in `boards.md`; field names for embeds and
 
 `stavy-content/docs/<id>.md` is what an engineer reads. Embed live states
 with `![Empty state](stavy:contacts/empty)`. A useful shape per feature:
-purpose · states (embedded) · behaviour rules · edge cases and limits · copy ·
+purpose, states (embedded), behaviour rules, edge cases and limits, copy,
 open questions. Keep it current as you change the app: when a rule changes,
 change the doc in the same step. Docs read fine on a git host too.
 

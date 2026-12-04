@@ -12,8 +12,8 @@ Bespoke organism: the role-aware queue card from the dashboard.
 
 ## Dimensions
 
-- **Role** (`role`): Employee · **Manager** (default) · Finance
-- **Data state** (`state`): **Loaded** (default) · Empty
+- **Role** (`role`): Employee, **Manager** (default), Finance
+- **Data state** (`state`): **Loaded** (default), Empty
 
 ## Pinned states (4)
 

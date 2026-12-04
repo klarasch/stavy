@@ -110,19 +110,19 @@
       "values": [
         {
           "id": "details",
-          "label": "1 · Details"
+          "label": "1. Details"
         },
         {
           "id": "receipt",
-          "label": "2 · Receipt"
+          "label": "2. Receipt"
         },
         {
           "id": "review",
-          "label": "3 · Review"
+          "label": "3. Review"
         },
         {
           "id": "done",
-          "label": "4 · Done"
+          "label": "4. Done"
         }
       ]
     },

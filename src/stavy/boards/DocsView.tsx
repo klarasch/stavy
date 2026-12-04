@@ -218,7 +218,7 @@ export function DocsView() {
             <>
               <div className="ps-toc-h" data-testid="docs-changes">What changed</div>
               {changes.map((d) => (
-                <button key={d.id} type="button" className={cn("ps-toc-item", d.id === id && "is-on")} aria-current={d.id === id ? "page" : undefined} onClick={() => navigate(docHref(d.id))} title={d.date ? `${d.date} · ${d.title}` : d.title}>
+                <button key={d.id} type="button" className={cn("ps-toc-item", d.id === id && "is-on")} aria-current={d.id === id ? "page" : undefined} onClick={() => navigate(docHref(d.id))} title={d.date ? `${d.date}, ${d.title}` : d.title}>
                   <Changes className="size-3.5 shrink-0" /> <span className="truncate">{d.title}</span>
                 </button>
               ))}

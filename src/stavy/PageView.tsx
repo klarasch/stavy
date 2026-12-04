@@ -1,7 +1,7 @@
 import { NAV_SHORTCUTS, NavPill, Slots, moreItem, useChromeItems, useFold } from "./nav"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
-import { Check, Copy, Map as MapIcon, MessageSquare, Crosshair, Play, PencilRuler, SlidersHorizontal, RotateCcw, GripVertical, MessageCircle, MessageCirclePlus, PanelBottom, PictureInPicture2, ExternalLink } from "./icons"
+import { Check, Copy, SlidersVertical, Map as MapIcon, MessageSquare, Crosshair, Play, PencilRuler, SlidersHorizontal, RotateCcw, GripVertical, MessageCircle, MessageCirclePlus, PanelBottom, PictureInPicture2, ExternalLink } from "./icons"
 import { cn } from "./cn"
 import {
   canvasUrl,
@@ -135,7 +135,9 @@ export function PageView() {
 
   const annotParam = sp.get("a")
   const annotMode: "hover" | "all" | null = annotParam === "all" ? "all" : annotParam ? "hover" : null
-  const inspectOn = sp.get("i") === "1"
+  // Inspect (developers) and Tweak (designers) share the picking surface: one at a time, Tweak wins a tie.
+  const tweakOn = sp.get("tw") === "1"
+  const inspectOn = sp.get("i") === "1" && !tweakOn
   const commentsOpen = sp.get("comments") === "1"
   const openCommentId = sp.get("c")
 
@@ -143,6 +145,7 @@ export function PageView() {
   const carry: Record<string, string> = { ...wCarry }
   if (annotMode) carry.a = annotMode
   if (inspectOn) carry.i = "1"
+  if (tweakOn) carry.tw = "1"
   if (wireOn) carry.w = "1"
 
   /* ---- the frame follows the viewer URL, and the viewer follows the frame ---- */
@@ -304,7 +307,12 @@ export function PageView() {
     ro.observe(dockEl)
     return () => ro.disconnect()
   }, [dockEl])
-  const folded = useFold(dockRow, (row) => row.scrollWidth > row.clientWidth + 1, `${sp.get("tb")}|${!!drift}|${!!scenario}|${pageId}`)
+  // Two steps when the dock runs out of room: first it goes compact (the pill drops the screen's area, the
+  // state capsule drops the id and keeps its copy button), then, if that is still too wide, it folds.
+  const overflowing = (row: HTMLElement) => row.scrollWidth > row.clientWidth + 1
+  const foldKey = `${sp.get("tb")}|${!!drift}|${!!scenario}|${pageId}`
+  const compact = useFold(dockRow, overflowing, foldKey)
+  const folded = useFold(dockRow, (row) => compact && overflowing(row), `${compact}|${foldKey}`)
 
   if (!page) {
     return (
@@ -322,6 +330,15 @@ export function PageView() {
   const template = getTemplate(page.template)
   const annotOn = annotMode !== null
   const cycleAnnot = () => setParam("a", annotMode === null ? "hover" : annotMode === "hover" ? "all" : null)
+  /** Inspect and Tweak are one picking surface: turning one on turns the other off. */
+  const toggleTool = (k: "i" | "tw") => {
+    const on = k === "i" ? inspectOn : tweakOn
+    const next = new URLSearchParams(sp)
+    next.delete("i")
+    next.delete("tw")
+    if (!on) next.set(k, "1")
+    setSp(next, { replace: true })
+  }
   // The state's own id and its URL in the prototype: what a developer asks for first.
   const stateId = dims[STATE_DIM] ? `${page.id}/${dims[STATE_DIM]}` : page.id
   const copyStateUrl = () => {
@@ -429,7 +446,8 @@ export function PageView() {
 
   useHotkeys({
     n: cycleAnnot,
-    i: () => setParam("i", inspectOn ? null : "1"),
+    i: () => toggleTool("i"),
+    r: () => toggleTool("tw"),
     w: () => setParam("w", wireOn ? null : "1"),
     m: () => setPlacing((p) => !p),
     d: () => setDimPanel((o) => !o),
@@ -442,6 +460,7 @@ export function PageView() {
       else if (commentsOpen) setParam("comments", null)
       else if (scenario) navigate(exitUrl)
       else if (inspectOn) setParam("i", null)
+      else if (tweakOn) setParam("tw", null)
       else setHidden(false)
     },
   })
@@ -460,7 +479,7 @@ export function PageView() {
   // frame keeps the viewport width it had and is scaled down to fit, so the
   // prototype never reflows while inspecting and nothing of it is covered; a
   // bottom dock only takes height.
-  const panelOn = inspectOn && !hidden
+  const panelOn = (inspectOn || tweakOn) && !hidden
   const playerStyle: React.CSSProperties = {}
   const slotStyle: React.CSSProperties = {}
   const frameStyle: React.CSSProperties = veil ? { visibility: "hidden" } : {}
@@ -479,6 +498,31 @@ export function PageView() {
       }
     }
   }
+
+  // The state's reference (its id and a copy of its URL) belongs to the state: it sits inside the
+  // state selector's capsule, so the two read as one control and wrap or fold together.
+  const refDim = (dimEntries.find(([d]) => d === STATE_DIM) ?? dimEntries[dimEntries.length - 1])?.[0]
+  const stateRef = (withId: boolean) => (
+    <span className="ps-stateid" data-testid="state-id">
+      {withId && (
+        <span className="ps-stateid-t ps-mono" title={template ? `${stateId} (template: ${template.id})` : stateId}>
+          {stateId}
+        </span>
+      )}
+      <PsButton icon className="ps-stateid-copy" tip={copied ? "Copied" : `Copy this state's URL (${withId ? (desired ?? "") : stateId})`} onClick={copyStateUrl}>
+        {copied ? <Check /> : <Copy />}
+      </PsButton>
+    </span>
+  )
+  const withRef = (dimId: string | null, key: string, control: React.ReactNode, withId: boolean) =>
+    dimId === refDim || dimId === null ? (
+      <span key={key} className="ps-stategroup">
+        {control}
+        {stateRef(withId)}
+      </span>
+    ) : (
+      control
+    )
 
   return (
     <div className="h-screen relative">
@@ -500,14 +544,14 @@ export function PageView() {
               {veil.src && <img src={veil.src} alt="" />}
             </div>
           )}
-          {inspectOn && !hidden && <div ref={setShield} className="ps-shield" data-mode="inspect" />}
+          {panelOn && <div ref={setShield} className="ps-shield" data-mode={tweakOn ? "tweak" : "inspect"} />}
           <CommentLayer iframe={iframe} doc={doc} pageId={page.id} dims={dims} offMap={drift ? appRelative(drift) : null} placing={placing} onPlaced={() => setPlacing(false)} openId={openCommentId} onOpenChange={(id) => setParam("c", id)} />
         </div>
         {annotMode && page.annotations && <AnnotationOverlay annotations={page.annotations} iframe={iframe} doc={doc} mode={annotMode} />}
         {scenario && <TourOverlay scenario={scenario} stepIdx={tourStep} iframe={iframe} doc={doc} exitUrl={exitUrl} carry={carry} onAdvanceInPlace={advanceTourInPlace} onExitInPlace={exitTourInPlace} />}
         {panelOn && <div ref={setInspectSlot} className="ps-inspect-slot" style={slotStyle} />}
         {panelOn && shield && (
-          <Inspector host={shield} hit={hit} onClose={() => setParam("i", null)} placement="docked" slot={inspectSlot} dock={dock} onDock={setDock} />
+          <Inspector key={tweakOn ? "tweak" : "inspect"} mode={tweakOn ? "tweak" : "inspect"} host={shield} hit={hit} onClose={() => setParam(tweakOn ? "tw" : "i", null)} placement="docked" slot={inspectSlot} dock={dock} onDock={setDock} />
         )}
       </div>
 
@@ -563,19 +607,9 @@ export function PageView() {
                     <GripVertical className="size-3.5" />
                   </span>
                 ),
-                <NavPill key="nav" current={{ kind: "page", id: page.id }} origin={origin} side={barSide === "top" ? "down" : "up"} />,
-                !folded && (
-                  <span key="id" className="ps-stateid" data-testid="state-id">
-                    <Chip sm mono title={template ? `Template: ${template.id}` : undefined}>
-                      {stateId}
-                    </Chip>
-                    <PsButton icon className="ps-stateid-copy" tip={copied ? "Copied" : `Copy this state's URL (${desired ?? ""})`} onClick={copyStateUrl}>
-                      {copied ? <Check /> : <Copy />}
-                    </PsButton>
-                  </span>
-                ),
+                <NavPill key="nav" current={{ kind: "page", id: page.id }} origin={origin} side={barSide === "top" ? "down" : "up"} compact={compact} />,
                 drift && (
-                  <Chip key="drift" sm className="ps-chip-warn ps-drift" title={`The prototype navigated to ${drift}, which is not a registered state. Reset to return to this page's state.`}>
+                  <Chip key="drift" sm className="ps-chip-warn ps-drift" title={`The prototype navigated to ${appRelative(drift)}, which is not a registered state. Reset to return to this page's state.`}>
                     off the map
                     <button className="ps-copy" onClick={resetFrame} style={{ marginLeft: 2 }}>
                       <RotateCcw className="size-3" /> reset
@@ -599,15 +633,20 @@ export function PageView() {
                 // (or the first axis) stays, everything else is in the panel.
                 ...(folded
                   ? [
-                      primaryDim && (
-                        <PsSelect
-                          key={primaryDim[0]}
-                          prefix={<span className="ps-dim-prefix">{dimensionLabel(primaryDim[0])}</span>}
-                          value={dims[primaryDim[0]]}
-                          options={primaryDim[1].map((v) => ({ value: v, label: vLabel(primaryDim[0], v) }))}
-                          onChange={(v) => setParam(`d_${primaryDim[0]}`, v)}
-                        />
-                      ),
+                      primaryDim
+                        ? withRef(
+                            null,
+                            primaryDim[0],
+                            <PsSelect
+                              key={primaryDim[0]}
+                              prefix={<span className="ps-dim-prefix">{dimensionLabel(primaryDim[0])}</span>}
+                              value={dims[primaryDim[0]]}
+                              options={primaryDim[1].map((v) => ({ value: v, label: vLabel(primaryDim[0], v) }))}
+                              onChange={(v) => setParam(`d_${primaryDim[0]}`, v)}
+                            />,
+                            false
+                          )
+                        : <span key="ref" className="ps-stategroup">{stateRef(false)}</span>,
                       (dimEntries.length > 1 || workspaceDimensions.length > 0) && (
                         <PsButton key="dimpanel" icon active={dimPanel} tip="All dimensions" keys={["D"]} onClick={() => setDimPanel((o) => !o)}>
                           <SlidersHorizontal />
@@ -615,25 +654,37 @@ export function PageView() {
                       ),
                     ]
                   : inlineDims
-                    ? dimEntries.map(([dimId, values]) => (
-                        <PsSelect
-                          key={dimId}
-                          prefix={dimensionLabel(dimId)}
-                          value={dims[dimId]}
-                          options={values.map((v) => ({ value: v, label: vLabel(dimId, v) }))}
-                          onChange={(v) => setParam(`d_${dimId}`, v)}
-                        />
-                      ))
+                    ? dimEntries.length
+                      ? dimEntries.map(([dimId, values]) =>
+                          withRef(
+                            dimId,
+                            dimId,
+                            <PsSelect
+                              key={dimId}
+                              prefix={dimensionLabel(dimId)}
+                              value={dims[dimId]}
+                              options={values.map((v) => ({ value: v, label: vLabel(dimId, v) }))}
+                              onChange={(v) => setParam(`d_${dimId}`, v)}
+                            />,
+                            !compact
+                          )
+                        )
+                      : [<span key="ref" className="ps-stategroup">{stateRef(!compact)}</span>]
                     : [
-                        <PsButton key="dimpanel" active={dimPanel} tip="All dimensions" keys={["D"]} onClick={() => setDimPanel((o) => !o)}>
-                          <SlidersHorizontal />
-                          {dimEntries.length} dimensions
-                          {changed.length > 0 && (
-                            <span className="ps-chip ps-chip-sm" style={{ marginLeft: 2 }}>
-                              {changed.map(([d]) => vLabel(d, dims[d])).join(" · ")}
-                            </span>
-                          )}
-                        </PsButton>,
+                        withRef(
+                          null,
+                          "dimpanel",
+                          <PsButton key="dimpanel" active={dimPanel} tip="All dimensions" keys={["D"]} onClick={() => setDimPanel((o) => !o)}>
+                            <SlidersHorizontal />
+                            {dimEntries.length} dimensions
+                            {changed.length > 0 && (
+                              <span className="ps-chip ps-chip-sm" style={{ marginLeft: 2 }}>
+                                {changed.map(([d]) => vLabel(d, dims[d])).join(", ")}
+                              </span>
+                            )}
+                          </PsButton>,
+                          !compact
+                        ),
                       ]),
                 <PsDivider key="d1" />,
                 ...(pageScenarios.length > 0 && !scenario
@@ -673,7 +724,8 @@ export function PageView() {
                       )}
                     </PsButton>
                   ),
-                moreItem({ key: "inspect", label: "Inspect (dev mode)", toggle: true, icon: <Crosshair />, keys: ["I"], active: inspectOn, onSelect: () => setParam("i", inspectOn ? null : "1") }),
+                moreItem({ key: "inspect", label: "Inspect (dev mode)", toggle: true, icon: <Crosshair />, keys: ["I"], active: inspectOn, onSelect: () => toggleTool("i") }),
+                moreItem({ key: "tweak", label: "Tweak: spacing, alignment, variants", tip: "Tweak: change spacing, alignment or a variant on an element", toggle: true, icon: <SlidersVertical />, keys: ["R"], active: tweakOn, onSelect: () => toggleTool("tw") }),
                 moreItem({ key: "wire", label: "Wireframe", toggle: true, icon: <PencilRuler />, keys: ["W"], active: wireOn, onSelect: () => setParam("w", wireOn ? null : "1") }),
                 <PsDivider key="d2" />,
                 <PsButton key="comment" icon active={placing} tip="Leave a comment: click anywhere on the page" keys={["M"]} onClick={() => setPlacing((p) => !p)} style={placing ? { color: "var(--ps-comment)", background: "var(--ps-comment-soft)" } : undefined}>
@@ -695,7 +747,6 @@ export function PageView() {
                       <ExternalLink />
                     </a>
                   ),
-                ...(folded ? [moreItem({ key: "copy", group: "out", label: copied ? "Copied" : `Copy this state's URL (${stateId})`, icon: <Copy />, onSelect: copyStateUrl })] : []),
                 moreItem({ key: "bar", group: "out", label: isBar ? "Float the toolbar" : "Dock as a full-width bar (keeps the app intact)", icon: isBar ? <PictureInPicture2 /> : <PanelBottom />, onSelect: toggleBar }),
                 ...chromeItems,
               ]}
@@ -714,7 +765,7 @@ export function PageView() {
       <ShortcutsSheet
         items={[
           ...NAV_SHORTCUTS,
-          ["Annotations: hidden → on hover → all", "N"], ["Inspect", "I"], ["Wireframe", "W"], ["Leave a comment", "M"], ["Dimensions panel", "D"], ["Back to where you came from", "C"],
+          ["Annotations: hidden → on hover → all", "N"], ["Inspect", "I"], ["Tweak", "R"], ["Wireframe", "W"], ["Leave a comment", "M"], ["Dimensions panel", "D"], ["Back to where you came from", "C"],
           ["Tour: next / previous", "→ ←"], ["Exit tour / close", "Esc"], ["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"],
         ]}
       />

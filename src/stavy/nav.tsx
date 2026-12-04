@@ -14,11 +14,10 @@ import {
 import { useLocation, useNavigate } from "react-router-dom"
 import { StavyLayer } from "./toplayer"
 import {
+  ArrowLeft,
   BookOpen,
   Check,
   ChevronDown,
-  ChevronRight,
-  ChevronLeft,
   FileText,
   Keyboard,
   Layers,
@@ -60,7 +59,7 @@ export type NavCurrent =
 /** The navigation's keys, for every view's shortcuts sheet. */
 export const NAV_SHORTCUTS: Array<[string, string]> = [
   ["Go to… (the switcher)", `${typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"} K`],
-  ["Home · Map · Flows · Docs · Comments · What changed", "G H/M/F/D/C/W"],
+  ["Home / Map / Flows / Docs / Comments / What changed", "G H/M/F/D/C/W"],
 ]
 
 /** Kept for callers that still name the old switcher's type. */
@@ -158,15 +157,19 @@ const isSheet = () => window.innerWidth < 640
  * The top-left of every view, and the left slot of the player's dock. Two hit
  * areas only: the Stavy mark (Home, from anywhere) and one switcher button
  * that names the install and the view and lists every part of the install.
- * In the player a third, the way back (`Map ›`), sits between them.
+ * In the player a third, the way back (an arrow button; its tooltip names
+ * where), sits between them, and the switcher reads `Area / Screen`.
  */
 export function NavPill({
   current,
   origin,
   side = "down",
   className,
+  compact,
 }: {
   current: NavCurrent
+  /** Player only: a tight dock drops the screen's area from the label */
+  compact?: boolean
   /** Player only: where Back goes */
   origin?: { label: string; href: string }
   side?: "down" | "up"
@@ -202,15 +205,11 @@ export function NavPill({
       </PsButton>
       <span className="ps-nav-sep" aria-hidden />
       {origin && (
-        <>
-          <PsButton className="ps-nav-back" tip={`Back to ${origin.label}`} keys={["C"]} tipBelow={side === "down"} aria-label={`Back to ${origin.label}`} onClick={() => navigate(origin.href)}>
-            <ChevronLeft className="ps-nav-back-chev" />
-            <span className="ps-nav-back-t">{origin.label}</span>
-          </PsButton>
-          <ChevronRight className="ps-nav-crumb" aria-hidden />
-        </>
+        <PsButton icon className="ps-nav-back" tip={`Back to ${origin.label}`} keys={["C"]} tipBelow={side === "down"} aria-label={`Back to ${origin.label}`} onClick={() => navigate(origin.href)}>
+          <ArrowLeft />
+        </PsButton>
       )}
-      <Switcher current={current} side={side} install={current.kind === "page" ? null : install} view={view} />
+      <Switcher current={current} side={side} install={current.kind === "page" ? (compact ? null : (manifest.pages.find((p) => p.id === current.id)?.group ?? install)) : install} view={view} />
     </div>
   )
 }
@@ -480,9 +479,11 @@ function Switcher({
           }
         }}
       >
-        {install && <span className="ps-nav-install">{install}</span>}
-        {view.kind && <span className="ps-nav-kind">{view.kind}</span>}
-        <span className="ps-nav-view">{view.name}</span>
+        <span className="ps-nav-where">
+          {install && <span className="ps-nav-install">{install}</span>}
+          {view.kind && <span className="ps-nav-kind">{view.kind}</span>}
+          <span className="ps-nav-view">{view.name}</span>
+        </span>
         <ChevronDown className="ps-select-chevron" />
       </button>
       {open && (

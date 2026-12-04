@@ -838,7 +838,7 @@ const ItemFrame = memo(function ItemFrame(props: FrameProps & { width: number | 
 function defaultCaption(it: Extract<BoardItem, { type: "screen" }>): string | undefined {
   const shot = resolveShot(it.screen, it)
   if (!shot) return undefined
-  return shot.label === shot.page.label ? shot.page.label : `${shot.page.label} · ${shot.label}`
+  return shot.label === shot.page.label ? shot.page.label : `${shot.page.label} / ${shot.label}`
 }
 
 /** Inline text editing for notes and Markdown (a `src` file is edited and saved in place). */

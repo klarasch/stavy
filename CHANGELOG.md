@@ -7,6 +7,37 @@ anything, they have to do.
 
 ## Unreleased
 
+**Viewer polish (round 2)**
+
+- **No more middle dots.** The viewer, the scripts' output, the skill and the
+  docs separate things with a comma, a slash or a dash. `stavy:log` now writes
+  `HH:MM / states / what / why: ... / commit`; lines written with the old
+  separator still read (checkpoint notes still find "faked" and "decided"
+  lines). Nothing to do.
+- **Tweak is its own tool.** A Tweak button sits beside Inspect in the
+  player's toolbar, the map's and a board's (key **R**). It shares Inspect's
+  way of picking an element and shows only what a designer needs: the
+  element's name, where it is written (folded away), the controls, Apply /
+  Undo and Suggest change. Inspect no longer shows the Tweak controls; set
+  `viewer.inspect.tweak.inInspect: true` to keep them there too. Writes,
+  tokens and what can be written are unchanged.
+- **The player's toolbar reads plainly.** One back button (an arrow; its
+  tooltip says where it goes, key C), then `Area / Screen ▾` where the screen
+  name is the switcher. The state's id and its copy button sit inside the
+  State selector's capsule. A tight toolbar first drops the area and the id,
+  then folds.
+- **The map reads at every zoom.** Screen pills keep their names (they
+  shrink to fit, then end in an ellipsis with the full name as a tooltip,
+  never one letter); section labels, area pills and scenario titles no
+  longer land on cards or on each other, and nothing reflows while zooming.
+  Areas have a little more room above their content.
+- **Control labels never wrap.** Buttons, chips, selects and pills keep one
+  line and truncate with a tooltip when they must.
+- **No developer host in comments.** An off-map comment stores and shows an
+  app path (`/contacts?x=1`), even with an absolute `viewer.app`; the
+  Inspector's "copy reference" says `App path:`. Copy link still gives the
+  viewer URL you are on.
+
 **After a merge or an update: `npm run stavy:doctor`**
 
 - **New, read-only: `npm run stavy:doctor`.** Says in plain words what a merge
@@ -239,7 +270,7 @@ anything, they have to do.
   ("waiting on legal") is a quiet line under the title.
 - **The comments panel opens on what its badge counts**: on Open when
   something is open, otherwise on Addressed or All, never on "Nothing here."
-  A comment on a named state reads "Contacts · Contacts list" (it named a
+  A comment on a named state reads "Contacts / Contacts list" (it named a
   state of another screen when two screens shared a state id).
 - **Keyboard:** Tab reaches the navigation and the toolbar before the map's
   or a board's cards, and the per-card "Refresh this snapshot" is no longer a
@@ -375,7 +406,7 @@ anything, they have to do.
   dimensions and flows. `--json` for either. Agents use it instead of
   reading a large `stavy.json`.
 - **`stavy:validate` prints a fidelity line** on every run, such as
-  `fidelity: 11 static · 3 navigable · 1 not set`, so screens gaining
+  `fidelity: 11 static, 3 navigable, 1 not set`, so screens gaining
   behaviour show up.
 - **Removed: PRD requirement checks.** `requirements[]`, `validate --refs`
   and the requirement coverage board are gone. Scenario `refs` stay as plain

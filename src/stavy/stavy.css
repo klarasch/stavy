@@ -194,6 +194,14 @@
 .ps-chip-sm { height: 17px; padding: 0 6px; font-size: 10px; }
 .ps-chip-accent { background: var(--ps-accent-soft); color: var(--ps-accent); border-color: transparent; }
 .ps-chip-k { color: var(--ps-muted); font-weight: 400; }
+/* One line, always: a control's label never wraps to a second line. Long labels truncate instead
+   (PsButton and Chip wrap their text in .ps-trunc and show the full text as a tooltip when it is cut). */
+.ps-btn, .ps-chip, .ps-select, .ps-switch, .ps-seg button, .ps-copy, .ps-kbd, .ps-menu-item, .ps-crumb, .ps-board-chip,
+.ps-home-more, .ps-status, .ps-status-trigger, .ps-decision-chip, .ps-cbubble, .ps-cbubble-n, .ps-ccount, .ps-menu-count,
+.ps-flow-count, .ps-inspect-tag, .ps-classes span, .ps-ccomposer-hint, .ps-dim-prefix, .ps-chip-k { white-space: nowrap; }
+.ps-btn, .ps-chip, .ps-select { max-width: 100%; }
+.ps-kbd, .ps-cbubble { flex-shrink: 0; }
+.ps-trunc { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Out-of-scope marker: this screen is not part of the active workspace dimension value. */
 .ps-chip-warn { color: var(--ps-pin); border-color: color-mix(in srgb, var(--ps-pin) 45%, transparent); background: color-mix(in srgb, var(--ps-pin) 12%, transparent); }
 .ps-kbd {
@@ -209,7 +217,8 @@
 }
 .ps-select:hover { background: var(--ps-hover); }
 .ps-select[aria-expanded="true"] { background: var(--ps-active); }
-.ps-select-chevron { width: 13px; height: 13px; color: var(--ps-faint); }
+.ps-select-chevron { width: 13px; height: 13px; color: var(--ps-faint); flex-shrink: 0; }
+.ps-select { max-width: 320px; }
 .ps-menu {
   display: flex; flex-direction: column; gap: 1px; padding: 4px; border-radius: 12px;
   background: var(--ps-glass-strong); color: var(--ps-fg);
@@ -338,6 +347,28 @@ body:has(.ps-dock[data-anchor="bar-bottom"]) .ps-eye:hover { background: var(--p
 .ps-status-ready { color: var(--ps-comment); border-color: color-mix(in srgb, var(--ps-comment) 40%, transparent); background: var(--ps-comment-soft); }
 /* ---- map: state rows, flow lanes ---- */
 .ps-state-label { font-size: 11.5px; font-weight: 600; line-height: 1.25; }
+/* A scenario's title row: the same rule as an area's pill (zoom-constant up to 3x, shrinking to fit the lanes'
+   width, --fit, down to about 9px on screen, then an ellipsis), growing upward into a box that holds it at its
+   largest. */
+/* --ps-lanes-w: the lanes' own width, measured (Lanes in CanvasPage.tsx); room enough for a title at overview zoom */
+.ps-lanes { min-width: 420px; }
+.ps-lane-head-box { position: relative; height: 66px; margin-bottom: 4px; }
+/* the box takes the row's natural width from an invisible copy, so the cap below never feeds back into it */
+.ps-lane-sizer { display: inline-flex; align-items: center; gap: 8px; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
+.ps-lane-sizer > * { flex-shrink: 0; }
+.ps-lane-sizer-toggle { width: 20px; height: 1px; }
+.ps-lane-sizer > [data-t]::before { content: attr(data-t); }
+.ps-lane-head {
+  --s: max(1, min(3, max(calc(var(--ps-inv-big, 1) * 0.667), min(var(--ps-inv-big, 1), var(--fit, 99)))));
+  position: absolute; left: 0; bottom: 0;
+  display: inline-flex; align-items: center; gap: 8px; transform: scale(var(--s)); transform-origin: left bottom;
+  max-width: calc(var(--ps-lanes-w, 100000) * 1px / var(--s));
+}
+.ps-lane-head > * { flex-shrink: 0; }
+/* at the legible floor the persona and ref chips step aside whole, so the title and its step count keep the room */
+.ps-lane-head > .ps-lane-extra { max-width: max(0px, calc((var(--fit, 99) - var(--ps-inv-big, 1) * 0.667) * 100000px)); overflow: hidden; padding-inline: min(6px, max(0px, calc((var(--fit, 99) - var(--ps-inv-big, 1) * 0.667) * 100000px))); border-width: min(1px, max(0px, calc((var(--fit, 99) - var(--ps-inv-big, 1) * 0.667) * 100000px))); }
+.ps-lane-head:has(> .ps-lane-extra) { column-gap: 8px; }
+.ps-lane-head > .ps-lane-title { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ps-lane-toggle { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; border: 0; background: transparent; color: var(--ps-muted); cursor: pointer; }
 .ps-lane-toggle:hover { background: var(--ps-hover); color: var(--ps-fg); }
 .ps-lane-toggle svg { width: 14px; height: 14px; transition: transform .12s; }
@@ -513,8 +544,19 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 .ps-comp-stack { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; font-size: 11px; color: var(--ps-muted); }
 
 /* ---- canvas areas: named regions that read at any zoom ---- */
-.ps-area { position: relative; background: var(--ps-area-bg); border: 1px solid var(--ps-area-border); border-radius: 28px; padding: 40px 44px 44px; }
-.ps-area-title { position: absolute; left: 28px; top: 0; transform: translateY(-50%) scale(var(--ps-inv-big, 1)); transform-origin: left center; }
+/* The top padding is the room an area keeps for its title pill at its largest (see --ps-pill-cap below). */
+.ps-area { position: relative; background: var(--ps-area-bg); border: 1px solid var(--ps-area-border); border-radius: 28px; padding: 56px 44px 44px; }
+/* The pill keeps its size on screen as you zoom out (scale 1/zoom), but:
+   - never more than --ps-pill-cap: half its height then fits in the area's top padding, and in the gap above;
+   - never wider than its area: Area measures --fit (room / the pill's natural width) and --pmax (the room);
+   - never smaller than two thirds of zoom-constant (about 9px on screen): past that the name ends in an ellipsis.
+   Only the transform changes with zoom: nothing reflows. */
+.ps-area-title {
+  --ps-pill-cap: 3.4;
+  --s: max(1, min(var(--ps-pill-cap), max(calc(var(--ps-inv-big, 1) * 0.667), min(var(--ps-inv-big, 1), var(--fit, 99)))));
+  position: absolute; left: 28px; top: 0; transform: translateY(-50%) scale(var(--s)); transform-origin: left center;
+}
+.ps-area-title > span { max-width: calc(var(--pmax, 100000) * 1px / var(--s)); }
 .ps-area-title > span {
   display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px 0 10px; border-radius: 999px;
   background: var(--ps-glass-strong); border: 1px solid var(--ps-border); box-shadow: var(--ps-shadow);
@@ -522,6 +564,13 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 }
 .ps-area-title svg { width: 14px; height: 14px; color: var(--ps-muted); }
 .ps-area-title .ps-area-kind { color: var(--ps-faint); font-weight: 500; }
+/* a tight pill (one at its legible floor, so the whole pill cannot fit) drops its kind ("10 walkthroughs") whole:
+   max-width is 0 exactly when the floor (2/3 of 1/zoom) is above the fit, unlimited otherwise */
+.ps-area-title .ps-area-kind {
+  flex-shrink: 0; overflow: hidden; white-space: nowrap;
+  max-width: max(0px, calc((var(--fit, 99) - var(--ps-inv-big, 1) * 0.667) * 100000px));
+}
+.ps-area-title > span:has(> .ps-area-kind) { column-gap: 8px; }
 .ps-area-title svg { flex-shrink: 0; }
 /* a tile's pill is capped to the tile; a long name ends in an ellipsis */
 .ps-area-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -532,8 +581,11 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 .ps-fold-status[data-empty] { opacity: 0; transition: opacity .12s; }
 .ps-area:hover .ps-fold-status[data-empty], .ps-fold-status[data-empty]:focus-within { opacity: 1; }
 /* ---- sections: one level above an area title, so it must not compete with the pill ---- */
+/* A section's label grows (up to the pills' cap) into a box of its own above the section, and the margin under it
+   clears the first row's pills at their largest: it never lands on a card or a pill. */
+.ps-group-box { height: 52px; margin-bottom: 36px; display: flex; align-items: flex-end; }
 .ps-group-h {
-  display: inline-block; transform: scale(var(--ps-inv-big, 1)); transform-origin: left bottom;
+  display: inline-block; transform: scale(min(var(--ps-inv-big, 1), 3.2)); transform-origin: left bottom;
   font-size: 12.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
   color: var(--ps-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom;
 }
@@ -642,9 +694,12 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 .ps-dock[data-anchor^="bar-"] .ps-notice-hint { display: none; }
 @media (max-width: 1280px) { .ps-dock[data-anchor^="bar-"] .ps-notice-hint { display: none; } }
 @media (max-width: 1100px) { .ps-dock[data-anchor^="bar-"] .ps-notice-long { display: none; } }
-/* Never clipped: folded, the row keeps nav · state · comment · ⋯ (nav.tsx useFold); the notice takes a line of its own if it has to */
+/* the notice's second half drops out whole when the bar is tight (wraps onto a clipped line), never cut mid-word */
+.ps-notice-t { display: inline-flex; flex-wrap: wrap; align-content: flex-start; height: 1.3em; line-height: 1.3em; overflow: hidden; }
+.ps-notice-t > span { white-space: pre; }
+/* Never clipped: folded, the row keeps nav, state, comment, ⋯ (nav.tsx useFold); the notice takes a line of its own if it has to */
 .ps-dock[data-anchor^="bar-"] > .ps-dock-pill > .ps-dock-row { flex: 1 1 auto; }
-.ps-dock[data-anchor^="bar-"] > .ps-dock-pill > .ps-dock-notice { flex: 0 100 auto; min-width: 78px; justify-content: flex-end; }
+.ps-dock[data-anchor^="bar-"] > .ps-dock-pill > .ps-dock-notice { flex: 0 100 auto; min-width: min-content; justify-content: flex-end; }
 .ps-dock-pill[data-folded="true"] .ps-dock-row { flex-wrap: wrap; row-gap: 2px; }
 .ps-dock[data-anchor^="bar-"]:has(.ps-dock-pill[data-folded="true"]) { padding-top: 4px; padding-bottom: 4px; }
 .ps-dock-row .ps-nav { flex-shrink: 0; }
@@ -692,7 +747,7 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 /* =====================================================================
    Authored boards and docs (stavy-content/) — src/stavy/boards/
    ===================================================================== */
-/* ---- page switcher (Map · boards · Docs), in the canvas chrome ---- */
+/* ---- page switcher (Map, boards, Docs), in the canvas chrome ---- */
 .ps-switch {
   display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 9px; border-radius: 9px;
   font-size: 13px; font-weight: 600; color: var(--ps-fg); white-space: nowrap; transition: background .12s;
@@ -1043,13 +1098,14 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 .ps-nav-switch { min-width: 0; gap: 6px; padding: 0 7px 0 9px; border-radius: 9px; font-weight: 500; }
 .ps-nav-install { font-weight: 600; color: var(--ps-fg); }
 .ps-nav-kind { color: var(--ps-muted); font-weight: 500; }
-.ps-nav-install + .ps-nav-view::before, .ps-nav-install + .ps-nav-kind::before { content: "·"; color: var(--ps-faint); margin-right: 6px; }
+.ps-nav-install + .ps-nav-view::before, .ps-nav-install + .ps-nav-kind::before { content: "/"; color: var(--ps-faint); margin-right: 6px; }
 .ps-nav-view { color: var(--ps-fg); min-width: 0; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
 .ps-nav-install, .ps-nav-kind { flex-shrink: 0; }
-.ps-nav-back.ps-btn { gap: 2px; padding: 0 6px 0 3px; color: var(--ps-muted); font-weight: 500; }
+.ps-nav-back.ps-btn { color: var(--ps-muted); }
 .ps-nav-back.ps-btn:hover { color: var(--ps-fg); }
-.ps-nav-back-t { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
-.ps-nav-crumb { width: 12px; height: 12px; color: var(--ps-faint); flex-shrink: 0; margin: 0 -2px; }
+/* the player's pill: back is its own button; the switcher reads "Area / Screen" (the area muted, like the install name in the top bar) */
+.ps-nav-where { display: contents; }
+.ps-dock .ps-nav-install { color: var(--ps-muted); font-weight: 500; }
 .ps-switch-menu { overflow-y: auto; overscroll-behavior: contain; width: 300px; max-width: calc(100vw - 16px); pointer-events: auto; }
 .ps-switch-menu .ps-menu-h { padding-top: 10px; }
 .ps-nav-row-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -1087,7 +1143,6 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 }
 @media (max-width: 639px) {
   .ps-nav-view { max-width: 150px; }
-  .ps-nav-back-t, .ps-nav-crumb { display: none; }
   .ps-bar-meta:has(> .ps-meta-count:only-child) { display: none; }
   .ps-bar-meta > .ps-meta-count { display: none; }
 }
@@ -1117,7 +1172,25 @@ textarea.ps-inline-input { resize: none; width: 100%; font: inherit; }
 .ps-home-filters { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 4px 12px; justify-content: flex-end; }
 .ps-home-filters .ps-home-more { margin-left: 0; text-decoration: underline; text-decoration-color: var(--ps-border); text-underline-offset: 3px; cursor: pointer; background: none; border: 0; padding: 0; font: inherit; font-size: 12px; }
 .ps-home-filters .ps-home-more[aria-pressed="true"] { color: var(--ps-fg); text-decoration-color: currentColor; }
-.ps-stateid { display: inline-flex; align-items: center; gap: 0; min-width: 0; }
-.ps-stateid .ps-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
-.ps-stateid-copy.ps-btn { width: 26px; height: 26px; }
+/* The state selector and the state's reference are one capsule: [State  Bulk update ▾ | bulk-update/dialog ⧉].
+   One flex item, so the dock wraps or folds it whole. */
+.ps-stategroup {
+  display: inline-flex; align-items: center; flex-shrink: 0; height: 28px; white-space: nowrap;
+  border: 1px solid var(--ps-border); border-radius: 999px;
+}
+.ps-stategroup .ps-select { border-color: transparent; height: 26px; }
+.ps-stategroup > .ps-btn { border-radius: 999px 0 0 999px; height: 26px; }
+.ps-stateid { display: inline-flex; align-items: center; gap: 2px; min-width: 0; height: 26px; padding: 0 2px 0 8px; border-left: 1px solid var(--ps-border); }
+.ps-stategroup > .ps-stateid:first-child { border-left: 0; }
+.ps-stateid-t { font-size: 10.5px; color: var(--ps-muted); max-width: 200px; overflow: hidden; text-overflow: ellipsis; }
+.ps-stateid-copy.ps-btn { width: 22px; height: 22px; border-radius: 999px; }
 .ps-stateid-copy.ps-btn svg { width: 13px; height: 13px; }
+.ps-stategroup:has(> .ps-stateid > .ps-stateid-copy:only-child) .ps-stateid { padding: 0 2px; }
+
+/* ---- the Tweak tool's panel: where the element is written, folded away ---- */
+.ps-tweak-where > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; font-size: 11px; color: var(--ps-muted); white-space: nowrap; user-select: none; }
+.ps-tweak-where > summary::-webkit-details-marker { display: none; }
+.ps-tweak-where > summary::before { content: ""; border-left: 4px solid currentColor; border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; transition: transform .12s; }
+.ps-tweak-where[open] > summary::before { transform: rotate(90deg); }
+.ps-tweak-where > summary:hover { color: var(--ps-fg); }
+.ps-tweak-where > [data-tweak-source] { margin: 4px 0 0 10px; }

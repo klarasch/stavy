@@ -77,7 +77,7 @@ export function DetailTemplate({ dims, nav }: PageProps) {
                 </div>
                 <div>
                   <div className="font-medium">receipt_dataconf.pdf</div>
-                  <div className="text-muted-foreground text-xs">Uploaded Aug 18 · 214 KB</div>
+                  <div className="text-muted-foreground text-xs">Uploaded Aug 18, 214 KB</div>
                 </div>
               </div>
             </CardContent>
@@ -104,7 +104,7 @@ export function DetailTemplate({ dims, nav }: PageProps) {
                   <div className={cn("pb-4", i === events.length - 1 && "pb-0")}>
                     <div className="font-medium">{ev.label}</div>
                     <div className="text-xs text-muted-foreground">
-                      {ev.who} · {ev.when}
+                      {ev.who}, {ev.when}
                     </div>
                   </div>
                 </div>

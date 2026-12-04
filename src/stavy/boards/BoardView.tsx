@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useSearchParams } from "react-router-dom"
-import { Crosshair, Maximize2, MessageCircle, MessageCirclePlus, Minus, Pencil, Play, Plus, Redo2, Undo2 } from "../icons"
+import { Crosshair, SlidersVertical, Maximize2, MessageCircle, MessageCirclePlus, Minus, Pencil, Play, Plus, Redo2, Undo2 } from "../icons"
 import { cn } from "../cn"
 import { manifest } from "../manifest"
 import { Inspector } from "../overlays/Inspector"
@@ -59,6 +59,15 @@ export function BoardView() {
     else next.delete(k)
     setSp(next, { replace: true })
   }
+  /** Inspect and Tweak share the picking surface: turning one on turns the other off. */
+  const toggleTool = (k: "i" | "tw") => {
+    const on = k === "i" ? sp.get("i") === "1" : sp.get("tw") === "1"
+    const next = new URLSearchParams(sp)
+    next.delete("i")
+    next.delete("tw")
+    if (!on) next.set(k, "1")
+    setSp(next, { replace: true })
+  }
 
   const pz = useRef<PanZoomHandle>(null)
   const contentElRef = useRef<HTMLDivElement | null>(null)
@@ -99,10 +108,12 @@ export function BoardView() {
   )
   // Inspect on a board: the same panel as the map, docked to the window edge.
   // Off while editing — the pointer belongs to the editor then.
-  const inspect = sp.get("i") === "1" && !editMode
+  const tweak = sp.get("tw") === "1" && !editMode
+  const inspect = sp.get("i") === "1" && !editMode && !tweak
+  const picking = inspect || tweak
   const [hold, setHold] = useState<HTMLIFrameElement | null>(null)
   const [viewportEl, setViewportEl] = useState<HTMLElement | null>(null)
-  const inspectCtx = useMemo<CanvasInspect>(() => ({ on: inspect, live: liveMode, hold }), [inspect, liveMode, hold])
+  const inspectCtx = useMemo<CanvasInspect>(() => ({ on: picking, live: liveMode, hold }), [picking, liveMode, hold])
   const fmtZoom = (k: number) => (k >= 1 ? `${k.toFixed(1)}×` : `${Math.round(k * 100)}%`)
   const onLive = useCallback((lt: Transform) => {
     if (zoomLabel.current) zoomLabel.current.textContent = fmtZoom(lt.k)
@@ -175,12 +186,14 @@ export function BoardView() {
     "+": () => pz.current?.zoomBy(1.5, true),
     "=": () => pz.current?.zoomBy(1.5, true),
     "-": () => pz.current?.zoomBy(1 / 1.5, true),
-    i: () => setFlag("i", sp.get("i") !== "1"),
+    i: () => toggleTool("i"),
+    r: () => toggleTool("tw"),
     Escape: () => {
       if (placing) setPlacing(false)
       else if (openCommentId) setParam("c", null)
       else if (commentsOpen) setParam("comments", null)
       else if (inspect) setFlag("i", false)
+      else if (tweak) setFlag("tw", false)
       else if (editing) setEditing(null)
       else if (selection.size) setSelection(new Set())
       else setHidden(false)
@@ -246,7 +259,8 @@ export function BoardView() {
                         <PsDivider key="d0" />,
                       ]
                     : []),
-                  moreItem({ key: "inspect", label: "Inspect", text: true, toggle: true, tip: "Inspect: hover a screen to read its live DOM", icon: <Crosshair />, keys: ["I"], active: inspect, disabled: editMode, onSelect: () => setFlag("i", !inspect) }),
+                  moreItem({ key: "inspect", label: "Inspect", toggle: true, tip: "Inspect: hover a screen to read its live DOM", icon: <Crosshair />, keys: ["I"], active: inspect, disabled: editMode, onSelect: () => toggleTool("i") }),
+                  moreItem({ key: "tweak", label: "Tweak", toggle: true, tip: "Tweak: change spacing, alignment or a variant on a screen", icon: <SlidersVertical />, keys: ["R"], active: tweak, disabled: editMode, onSelect: () => toggleTool("tw") }),
                   moreItem({ key: "live", label: "Live", text: true, toggle: true, tip: "Live frames instead of snapshots for cards near the viewport", icon: <Play />, keys: ["L"], active: liveMode, onSelect: () => setFlag("live", !liveMode) }),
                   <PsDivider key="d1" />,
                   <PsButton
@@ -288,12 +302,12 @@ export function BoardView() {
                   ...(writable
                     ? ([
                         ["Edit mode", "E"],
-                        ["Multi-select", "⇧ click · ⇧ drag"],
+                        ["Multi-select", "⇧ click, ⇧ drag"],
                         ["Duplicate", "⌘ D"],
                         ["Delete", "⌫"],
                         ["Nudge", "← → ↑ ↓"],
-                        ["Undo / redo", "⌘ Z · ⇧ ⌘ Z"],
-                        ["Edit text", "double-click · ↵"],
+                        ["Undo / redo", "⌘ Z, ⇧ ⌘ Z"],
+                        ["Edit text", "double-click or ↵"],
                       ] as Array<[string, string]>)
                     : []),
                   ["Live frames", "L"],
@@ -324,7 +338,7 @@ export function BoardView() {
                   <span>drag to move</span>
                   <span>⇧ click or ⇧ drag to select more</span>
                   <span>double-click to edit text</span>
-                  <span>⌘D duplicate · ⌫ delete</span>
+                  <span>⌘D duplicate, ⌫ delete</span>
                 </div>
               )}
             </>
@@ -359,7 +373,7 @@ export function BoardView() {
               }}
             />
           )}
-          {inspect && !hidden && viewportEl && <Inspector host={viewportEl} hit={cardHit} onClose={() => setFlag("i", false)} onPinChange={setHold} />}
+          {picking && !hidden && viewportEl && <Inspector key={tweak ? "tweak" : "inspect"} mode={tweak ? "tweak" : "inspect"} host={viewportEl} hit={cardHit} onClose={() => setFlag(tweak ? "tw" : "i", false)} onPinChange={setHold} />}
 
           {marqueeEl}
 

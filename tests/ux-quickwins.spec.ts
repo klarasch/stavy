@@ -104,7 +104,7 @@ test("the comments panel opens on what the badge counts, and names a state by it
   const row = page.locator("[data-comment-row=c1]")
   // 0 open, 1 addressed: not "Nothing here."
   await expect(row).toBeVisible()
-  await expect(row).toContainText("Submit button · Option a")
+  await expect(row).toContainText("Submit button / Option a")
 })
 
 test("Tab reaches the nav before the canvas; snapshot refresh buttons are not Tab stops", async ({ page }) => {

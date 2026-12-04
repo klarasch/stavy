@@ -62,7 +62,7 @@ export function shotLabel(page: PageDef, dims: Record<string, string>, among?: R
   if (page.states) return stateLabel(page, dims[STATE_DIM])
   const varying = among ? varyingDims(page, among) : Object.keys(page.dimensions).filter((d) => page.dimensions[d].length > 1 && dims[d] !== (page.defaults?.[d] ?? page.dimensions[d][0]))
   if (!varying.length) return page.label
-  return varying.map((d) => valueLabel(d, dims[d])).join(" · ")
+  return varying.map((d) => valueLabel(d, dims[d])).join(", ")
 }
 
 /** Resolve a Markdown `stavy:` reference to a shot. */

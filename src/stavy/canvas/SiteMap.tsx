@@ -157,7 +157,7 @@ export const SiteMap = memo(function SiteMap({
               onPointerEnter={() => setHot(key)}
               onPointerLeave={() => setHot((h) => (h === key ? null : h))}
             >
-              <title>{`${e.scenarios.join(" · ")}`}</title>
+              <title>{`${e.scenarios.join(", ")}`}</title>
               <path d={edgePath(a, b)} className="ps-map-hit" />
               <path d={edgePath(a, b)} markerEnd={`url(#ps-map-head${on ? "-hot" : ""})`} />
             </g>

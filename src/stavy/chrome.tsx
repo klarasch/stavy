@@ -189,6 +189,36 @@ export function Tip({ label, keys, below, children }: { label: string; keys?: st
   )
 }
 
+/**
+ * A control's text as one line: adjacent strings and numbers become one `.ps-trunc` span (ellipsis when cut),
+ * icons and other elements pass through.
+ */
+function oneLine(children: ReactNode): ReactNode {
+  const out: ReactNode[] = []
+  let buf: string | null = null
+  const flush = () => {
+    if (buf !== null && buf.trim()) out.push(<span key={`t${out.length}`} className="ps-trunc">{buf}</span>)
+    buf = null
+  }
+  for (const c of Children.toArray(children)) {
+    if (typeof c === "string" || typeof c === "number") buf = (buf ?? "") + c
+    else {
+      flush()
+      out.push(c)
+    }
+  }
+  flush()
+  return out
+}
+
+/** On hover, a control whose label is cut gets its full text as a native tooltip (unless it has a title of its own). */
+function titleIfCut(e: React.PointerEvent<HTMLElement>) {
+  const el = e.currentTarget
+  const t = el.querySelector<HTMLElement>(":scope > .ps-trunc")
+  if (!t || el.hasAttribute("title")) return
+  if (t.scrollWidth > t.clientWidth + 1) el.setAttribute("title", t.textContent ?? "")
+}
+
 export function PsButton({
   active,
   icon,
@@ -216,7 +246,13 @@ export function PsButton({
       // An icon-only button is named by its tooltip (a button with text keeps its text as its name).
       aria-label={tip && !Children.toArray(props.children).some((c) => typeof c === "string" || typeof c === "number") ? tip : undefined}
       {...props}
-    />
+      onPointerEnter={(e) => {
+        if (!tip) titleIfCut(e)
+        props.onPointerEnter?.(e)
+      }}
+    >
+      {oneLine(props.children)}
+    </button>
   )
   if (!tip) return btn
   return (
@@ -248,8 +284,8 @@ export function Chip({
   title?: string
 }) {
   return (
-    <span title={title} className={cn("ps-chip", sm && "ps-chip-sm", accent && "ps-chip-accent", mono && "ps-mono", className)}>
-      {children}
+    <span title={title} className={cn("ps-chip", sm && "ps-chip-sm", accent && "ps-chip-accent", mono && "ps-mono", className)} onPointerEnter={titleIfCut}>
+      {oneLine(children)}
     </span>
   )
 }
@@ -338,8 +374,9 @@ export function MockNotice({ className, hint = true }: { className?: string; hin
     <div className={cn("ps flex items-center gap-3 select-none", className)} style={{ color: "var(--ps-muted)", fontSize: 11 }}>
       <span className="flex items-center gap-1.5">
         <span className="inline-block size-1.5 rounded-full" style={{ background: "var(--ps-pin)" }} />
-        <span>
-          Mock only<span className="ps-notice-long"> — not a real product</span>
+        <span className="ps-notice-t">
+          <span>Mock only</span>
+          <span className="ps-notice-long"> — not a real product</span>
         </span>
       </span>
       {hint && <span className="ps-notice-hint flex items-center gap-1.5">
@@ -429,9 +466,10 @@ export function PsSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
+        onPointerEnter={titleIfCut}
       >
         {prefix && <span className="ps-chip-k">{prefix}</span>}
-        <span>{current?.label ?? placeholder}</span>
+        <span className="ps-trunc">{current?.label ?? placeholder}</span>
         <ChevronDown className="ps-select-chevron" />
       </button>
       {open && (

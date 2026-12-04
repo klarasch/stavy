@@ -95,12 +95,12 @@ describe("stavy:checkpoint", () => {
   it("lists the log lines since the last checkpoint, and faked ones separately", () => {
     mkdirSync(join(content(), "log"), { recursive: true })
     const day = new Date().toLocaleDateString("sv")
-    writeFileSync(join(content(), "log", `${day}.md`), "# Log\n\n- 10:00 · roles · Added list · why: a\n- 10:01 · roles · Faked: counts · why: static\n")
+    writeFileSync(join(content(), "log", `${day}.md`), "# Log\n\n- 10:00 / roles / Added list / why: a\n- 10:01 \u00b7 roles \u00b7 Faked: counts \u00b7 why: static\n") // the old separator still reads
     commit("log")
     cp("v1")
     commit("note")
     const f = join(content(), "log", `${day}.md`)
-    writeFileSync(f, readFileSync(f, "utf8") + "- 11:00 · roles · Decided: wording · why: b\n")
+    writeFileSync(f, readFileSync(f, "utf8") + "- 11:00 / roles / Decided: wording / why: b\n")
     expect(cp("--print")).toMatch(/1 log line since/)
     commit("log2")
     shot("roles?_state=default", "roles__state=default.webp", "x")

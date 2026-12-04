@@ -62,7 +62,7 @@ export function CommentsPanel({ onClose, onAdd, wireframe, here }: { onClose: ()
         <span className="text-[13px] font-semibold">Comments</span>
         <span className="ps-sub">
           {comments.filter((c) => c.status === "open").length} open
-          {comments.some((c) => c.status === "addressed") && ` · ${comments.filter((c) => c.status === "addressed").length} addressed`}
+          {comments.some((c) => c.status === "addressed") && `, ${comments.filter((c) => c.status === "addressed").length} addressed`}
         </span>
         <button className="ml-auto cursor-pointer" style={{ color: "var(--ps-faint)" }} onClick={onClose} title="Close">
           <X className="size-4" />
@@ -134,7 +134,7 @@ export function CommentsPanel({ onClose, onAdd, wireframe, here }: { onClose: ()
                   <span className="block text-[12.5px] leading-snug mt-0.5 line-clamp-2">{c.body}</span>
                   <span className="block text-[10.5px] mt-1 truncate" style={{ color: "var(--ps-faint)" }}>
                     {describeAnchor(c)}
-                    {c.replies.length > 0 && ` · ${c.replies.length} repl${c.replies.length === 1 ? "y" : "ies"}`}
+                    {c.replies.length > 0 && `, ${c.replies.length} repl${c.replies.length === 1 ? "y" : "ies"}`}
                   </span>
                 </span>
               </button>

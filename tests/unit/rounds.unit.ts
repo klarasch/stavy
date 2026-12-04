@@ -184,7 +184,7 @@ describe("rounds on disk", () => {
     expect(mine).toMatchObject({ author: "Claude", commit: "f00ba12", comments: [] })
     expect(mine.events[0]).toMatchObject({ thread: "c1", type: "status", status: "addressed", commit: "f00ba12", body: "Checkboxes are left-aligned." })
     expect(readThreads(dir)[0]).toMatchObject({ status: "addressed", addressedIn: "f00ba12", resolved: false })
-    expect(readFileSync(join(dir, "log/2026-11-15.md"), "utf8")).toContain("- 09:05 · members-default · Checkboxes are left-aligned. · why: review comment c1 · f00ba12\n")
+    expect(readFileSync(join(dir, "log/2026-11-15.md"), "utf8")).toContain("- 09:05 / members-default / Checkboxes are left-aligned. / why: review comment c1 / f00ba12\n")
   })
 
   it("stavy:log appends, with the real time and the commit, and never rewrites", () => {
@@ -192,8 +192,8 @@ describe("rounds on disk", () => {
     appendLog(dir, { what: "Roles list replaces\nthe table", why: "v2 outline", states: "roles-default, roles-with-custom", commit: "abc1234", now })
     appendLog(dir, { what: "faked: member counts", why: "", states: "", now })
     const text = readFileSync(join(dir, "log/2026-11-14.md"), "utf8")
-    expect(text).toBe("# Log 2026-11-14\n\n- 17:49 · roles-default, roles-with-custom · Roles list replaces the table · why: v2 outline · abc1234\n- 17:49 · all · faked: member counts\n")
-    expect(logLine({ what: "x", why: "y", states: "s", commit: "c", time: "10:00" })).toBe("10:00 · s · x · why: y · c")
+    expect(text).toBe("# Log 2026-11-14\n\n- 17:49 / roles-default, roles-with-custom / Roles list replaces the table / why: v2 outline / abc1234\n- 17:49 / all / faked: member counts\n")
+    expect(logLine({ what: "x", why: "y", states: "s", commit: "c", time: "10:00" })).toBe("10:00 / s / x / why: y / c")
   })
 })
 

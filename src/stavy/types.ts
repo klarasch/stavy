@@ -149,7 +149,7 @@ export interface PageDef {
   template?: string
   /**
    * How much behaviour this page carries (see SKILL.md "Fidelity ladder"):
-   * static = screens only · navigable = links between states only ·
+   * static = screens only, navigable = links between states only,
    * interactive = real local behaviour (only when a scenario needs it)
    */
   fidelity?: Fidelity
@@ -331,6 +331,12 @@ export interface InspectTweakSettings {
   variants?: Array<{ component: string; prop: string; options: string[] }>
   /** Folders of shared kit components: nothing inside is written, only suggested. */
   sharedPaths?: string[]
+  /**
+   * Tweak is its own tool (the Tweak button, key R), for designers. True also
+   * shows its controls inside the Inspect panel, for people who want both in one
+   * place. Default false. Listing "tweak" in `panel.sections` does the same.
+   */
+  inInspect?: boolean
 }
 
 export interface InspectInternals {
