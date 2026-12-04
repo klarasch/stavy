@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import { readdirSync, readFileSync, statSync } from "node:fs"
 import { join, relative } from "node:path"
 import { describe, expect, it } from "vitest"
@@ -29,12 +30,22 @@ function walk(p: string, out: string[]) {
 
 describe("no middle dot", () => {
   it(`no ${JSON.stringify(SCAN)} file contains U+00B7`, () => {
-    const files: string[] = []
-    for (const s of SCAN) {
-      try {
-        walk(join(ROOT, s), files)
-      } catch {
-        /* a folder an install may not have */
+    // Tracked files only, so a person's untracked scratch notes or reports do not fail the build;
+    // outside a git checkout (a release tree) fall back to walking the folders.
+    let files: string[] = []
+    try {
+      const out = execFileSync("git", ["ls-files", "-z", "--", ...SCAN], { cwd: ROOT, encoding: "utf8" })
+      files = out.split("\0").filter((f) => f && TEXT.test(f)).map((f) => join(ROOT, f))
+    } catch {
+      files = []
+    }
+    if (!files.length) {
+      for (const s of SCAN) {
+        try {
+          walk(join(ROOT, s), files)
+        } catch {
+          /* a folder an install may not have */
+        }
       }
     }
     expect(files.length).toBeGreaterThan(20)
