@@ -7,6 +7,29 @@ anything, they have to do.
 
 ## Unreleased
 
+**Faster guides**
+
+- **Next no longer waits 1.5 s for an app that cannot arrive by URL.** When
+  Next clicks a step's target and the app changes in place without ever
+  reaching the next step's registered state, the guide now checks briefly
+  (about 150 ms) and then loads that scene, instead of waiting a fixed 1.5 s
+  first. The step you land on is the same registered scene as before. Only a
+  reviewer's own click on the target still gets the long wait, and `hold` and
+  `"via": "click"` steps behave as they did. With `?debug=1` the console says
+  how each step advanced (`in-place`, `navigate`, `fallback after N ms`).
+  Nothing to do.
+
+- **The halo waits for the screen it belongs to.** While a step's screen is
+  still loading behind the old one, the halo is no longer drawn on the
+  outgoing screen (it used to jump from there to the real target). The card
+  already shows the new step, with a small "Loading this screen" note until
+  it is ready. Nothing to do.
+
+- **State switches and tour steps swap in a little sooner.** The new screen
+  loads behind the old one, which stays visible, so it now waits 70 ms for the
+  app to go quiet instead of 150 ms (the first, veiled open keeps 150 ms).
+  Motion is still frozen until the screen has settled. Nothing to do.
+
 **Viewer polish (round 2)**
 
 - **No more middle dots.** The viewer, the scripts' output, the skill and the
