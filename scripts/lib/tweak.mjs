@@ -17,7 +17,7 @@
 //        | { type: "prop", name: string, from: string | null, to: string }
 //            `from` is the value the app renders now (null: the prop is unset)
 
-import { setAt } from "./jsonEdit.mjs"
+import { setAt, spanAt } from "./jsonEdit.mjs"
 
 const WS = /\s/
 
@@ -142,6 +142,17 @@ const refuse = (code, reason) => ({ ok: false, code, reason })
 
 const MAX_TOKENS = 20
 const MAX_TOKEN = 100
+/**
+ * Characters a person does not see but a program (or a language model) reads: bidi controls, line/paragraph separators,
+ * zero-width and joiner characters, invisible operators, BOM, soft hyphen, combining grapheme joiner, Hangul and Khmer
+ * fillers, Mongolian selectors, variation selectors, braille blank; and (astral) Unicode tag characters and musical
+ * formatting characters. Same set as untrusted.mjs HIDDEN.
+ */
+const INVISIBLE = new RegExp("[\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180f\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2064\\u2066-\\u2069\\u2800\\u3164\\ufe00-\\ufe0f\\ufeff\\uffa0]")
+const INVISIBLE_ASTRAL = new RegExp("[\\u{E0000}-\\u{E0FFF}\\u{1D173}-\\u{1D17A}]", "u")
+/** True when the text has a character from the invisible set. */
+export const hasInvisible = (s) => INVISIBLE.test(s) || INVISIBLE_ASTRAL.test(s)
+const CONTROL = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f]")
 /** A class token or a prop value: no whitespace, quotes, backtick, `$`, backslash, braces or angle brackets (Tailwind's `:[]/%#.!()_,` are fine). */
 export const TOKEN = /^[^\s"'`$\\{}<>]+$/
 const ATTR_NAME = /^[A-Za-z][\w:-]*$/
@@ -161,7 +172,7 @@ export function decodeEntities(s) {
   })
 }
 
-export const validToken = (t) => typeof t === "string" && t.length > 0 && t.length <= MAX_TOKEN && TOKEN.test(t)
+export const validToken = (t) => typeof t === "string" && t.length > 0 && t.length <= MAX_TOKEN && TOKEN.test(t) && !CONTROL.test(t) && !hasInvisible(t)
 /**
  * A prop value a tweak may write: one token, no `&` (JSX decodes HTML entities in
  * string attributes, so `java&#115;cript:` would become a URL), and not a URL
@@ -348,9 +359,6 @@ export const COPY_FIELDS = ["children", "placeholder", "title", "aria-label", "a
 const MAX_COPY = 300
 const MAX_DEPTH = 60
 const BLOCKED_KEYS = new Set(["__proto__", "constructor", "prototype"])
-// Bidirectional controls, line/paragraph separators, zero-width space, word joiner and invisible operators, BOM.
-const INVISIBLE = new RegExp("[\\u061c\\u200b\\u200e\\u200f\\u202a-\\u202e\\u2028\\u2029\\u2060-\\u2064\\u2066-\\u2069\\ufeff]")
-const CONTROL = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f]")
 
 /**
  * Plain text a copy edit may write, or the reason it may not (null: fine). No
@@ -364,7 +372,7 @@ export function copyTextProblem(s, { allowNewline = false } = {}) {
   if (s.length > MAX_COPY) return `the text is longer than ${MAX_COPY} characters`
   if (/[{}<>`]/.test(s)) return "the text has a character that is code in a file: { } < > or a backtick"
   if (s.includes("${")) return "the text has ${"
-  if (INVISIBLE.test(s)) return "the text has an invisible or direction-changing character"
+  if (hasInvisible(s)) return "the text has an invisible or direction-changing character"
   const body = allowNewline ? s.replace(/\r?\n/g, "") : s
   if (CONTROL.test(body)) return allowNewline ? "the text has a control character" : "the text has a line break, a tab or another control character"
   if (/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(s)) return "the text has a broken character"
@@ -436,14 +444,25 @@ function skipElement(text, i, depth) {
   return parseChildren(text, tag.end + 1, tag.name, depth).end
 }
 
-const COMMENT_ONLY = /^\s*(\/\*[\s\S]*?\*\/\s*)*$/
+/** Only whitespace and block comments (a linear scan: a regex for this backtracks exponentially on many `/**\/`). */
+function commentOnly(s) {
+  let i = 0
+  for (;;) {
+    while (i < s.length && /\s/.test(s[i])) i++
+    if (i >= s.length) return true
+    if (!s.startsWith("/*", i)) return false
+    const end = s.indexOf("*/", i + 2)
+    if (end < 0) return false
+    i = end + 2
+  }
+}
 const STR_LIT = /^(?:"([^"\\\n]*)"|'([^'\\\n]*)')$/
 const CALL_ONE_STRING = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*\s*\(\s*(?:"([^"\\\n]*)"|'([^'\\\n]*)')\s*\)$/
 
 /** What an expression's code (between its braces) is. */
 function readExpr(inner) {
   const body = inner.trim()
-  if (COMMENT_ONLY.test(inner)) return { type: "comment" }
+  if (commentOnly(inner)) return { type: "comment" }
   const s = STR_LIT.exec(body)
   if (s) return { type: "string", value: s[1] ?? s[2], offset: inner.indexOf(body) + 1, length: body.length - 2 }
   const c = CALL_ONE_STRING.exec(body)
@@ -514,13 +533,13 @@ const entry = (catalog, locale, key) => {
 function resolveCatalogCall(catalog, key, rendered, locale) {
   if (!catalog || typeof catalog !== "object" || Array.isArray(catalog)) return { kind: "data", reason: "a catalog call, but this workspace has no string catalog to check it against" }
   const locales = Object.keys(catalog).filter((l) => catalog[l] && typeof catalog[l] === "object" && !Array.isArray(catalog[l]) && !BLOCKED_KEYS.has(l))
-  if (!locales.some((l) => entry(catalog, l, key) != null)) return { kind: "data", reason: `“${key.slice(0, 80)}” is not in the catalog` }
+  if (!locales.some((l) => entry(catalog, l, key) != null)) return { kind: "data", reason: "that key is not in the catalog" }
   const shown = norm(rendered)
   let use = locale && locales.includes(locale) ? [locale] : locales.filter((l) => entry(catalog, l, key) != null && norm(entry(catalog, l, key)) === shown)
   if (use.length > 1) return { kind: "data", reason: "more than one locale has this text, so the locale on screen can’t be told" }
   if (use.length === 0) return { kind: "data", reason: "what the page shows differs from the catalog entry (a filled-in value, a fallback or a transform)" }
   const value = entry(catalog, use[0], key)
-  if (value == null) return { kind: "data", reason: `“${key.slice(0, 80)}” is missing in ${use[0]}; the page falls back to another locale` }
+  if (value == null) return { kind: "data", reason: "that key is missing in the locale on screen; the page falls back to another locale" }
   if (norm(value) !== shown) return { kind: "data", reason: "what the page shows differs from the catalog entry (a filled-in value, a fallback or a transform)" }
   return { kind: "catalog", key, locale: use[0], text: value }
 }
@@ -592,7 +611,7 @@ export function planCopy(text, at, edit) {
   }
   if (r.kind === "call") return refuse("catalog", `this text comes from the string catalog (${r.key}): change it there`)
   if (r.kind === "data") return refuse("computed", r.reason)
-  if (norm(r.text) !== norm(edit.from)) return refuse("mismatch", `the code says “${r.text.slice(0, 80)}”, the page shows “${edit.from.slice(0, 80)}”`)
+  if (norm(r.text) !== norm(edit.from)) return refuse("mismatch", "the text in the code is not what the page shows — reload and select again")
   if (r.text === to) return refuse("nothing", "already as asked")
   const written = escapeFor(r.form, to)
   if (written === null) return refuse("unsupported", "this text is written as a code string here, and the new text has a quote, a backslash or a line break")
@@ -626,7 +645,7 @@ export function planCopy(text, at, edit) {
 export function planCatalog(text, edit) {
   if (!edit || edit.type !== "catalog") return refuse("unsupported", "unknown edit")
   const { key, locale, from, to } = edit
-  const name = (s) => typeof s === "string" && s.length > 0 && s.length <= 200 && !BLOCKED_KEYS.has(s) && !CONTROL.test(s)
+  const name = (s) => typeof s === "string" && s.length > 0 && s.length <= 200 && !BLOCKED_KEYS.has(s) && !CONTROL.test(s) && !hasInvisible(s)
   if (!name(key) || !name(locale)) return refuse("key", "that catalog key or locale can not be edited from here")
   if (typeof from !== "string") return refuse("unsupported", "from must be a string")
   const bad = copyTextProblem(to, { allowNewline: from.includes("\n") })
@@ -639,7 +658,7 @@ export function planCatalog(text, edit) {
   }
   if (!catalog || typeof catalog !== "object" || Array.isArray(catalog)) return refuse("unsupported", "the catalog is not { locale: { key: text } }")
   const current = entry(catalog, locale, key)
-  if (current == null) return refuse("key", `“${key.slice(0, 80)}” is not a text entry in ${locale.slice(0, 40)} of the catalog`)
+  if (current == null) return refuse("key", "that key is not a text entry in this locale of the catalog")
   if (current !== from) return refuse("mismatch", "the catalog entry is not what the page showed — reload and select again")
   if (current === to) return refuse("nothing", "already as asked")
   let next
@@ -661,10 +680,16 @@ export function planCatalog(text, edit) {
   expected[locale][key] = to
   if (JSON.stringify(after) !== JSON.stringify(expected)) return fail("something else changed")
   if (next.split("\n").length !== text.split("\n").length) return fail("the line count changed")
-  const at = next.indexOf(JSON.stringify(to))
+  // The preview comes from where the value really is, not the first place the same text occurs.
+  let at
+  try {
+    at = spanAt(next, [locale, key]).start
+  } catch {
+    return fail("the value can not be found again")
+  }
   const lineOf = (t, o) => t.slice(t.lastIndexOf("\n", o - 1) + 1, (t.indexOf("\n", o) + 1 || t.length + 1) - 1)
   const clip = (l) => (l.length > 200 ? l.slice(0, 200) + "…" : l)
-  return { ok: true, text: next, before: clip(lineOf(text, at < 0 ? 0 : at).trim()), after: clip(lineOf(next, at < 0 ? 0 : at).trim()), line: next.slice(0, Math.max(at, 0)).split("\n").length }
+  return { ok: true, text: next, before: clip(lineOf(text, at).trim()), after: clip(lineOf(next, at).trim()), line: next.slice(0, at).split("\n").length }
 }
 
 /**
@@ -677,7 +702,7 @@ export function checkCopySuggestion(e) {
   if (typeof e.from !== "string" || e.from.length > 2000) return refuse("unsupported", "from must be a string")
   const bad = copyTextProblem(e.to)
   if (bad) return refuse("unsupported", bad)
-  const name = (v) => v === undefined || (typeof v === "string" && v.length > 0 && v.length <= 200 && !CONTROL.test(v) && !BLOCKED_KEYS.has(v))
+  const name = (v) => v === undefined || (typeof v === "string" && v.length > 0 && v.length <= 200 && !CONTROL.test(v) && !hasInvisible(v) && !BLOCKED_KEYS.has(v))
   if (!name(e.key) || !name(e.locale)) return refuse("unsupported", "bad key or locale")
   return null
 }

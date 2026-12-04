@@ -165,7 +165,16 @@ export default function stavy(opts = {}) {
       return null
     }
   }
-  const tweaker = createTweaker(cwd, { places, inGraph, status: sourceStatus, catalogFile })
+  // The locale ids of the manifest's locale dimension, read on every request; null when it has none.
+  const catalogLocales = () => {
+    try {
+      const d = JSON.parse(readFileSync(manifestPath, "utf8")).dimensions?.find?.((x) => x?.kind === "locale")
+      return d && Array.isArray(d.values) ? d.values.map((v) => v?.id).filter((v) => typeof v === "string") : null
+    } catch {
+      return null
+    }
+  }
+  const tweaker = createTweaker(cwd, { places, inGraph, status: sourceStatus, catalogFile, catalogLocales })
   // The write token for this start of the dev server (see guard.mjs): given by
   // GET /__stavy/health to the viewer's own page, required on every write.
   const token = opts.writes === false ? null : newToken()
