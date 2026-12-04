@@ -39,7 +39,10 @@ export function isTyping(e: KeyboardEvent): boolean {
 /**
  * Single-key hotkeys (no modifier) for viewer modes. Keys are matched on
  * `e.key` lower-cased, so they are layout-independent for letters; special
- * keys use their name ("Escape", "ArrowRight", "?").
+ * keys use their name ("Escape", "ArrowRight", "?"). A "shift+c" binding
+ * takes Shift+C ahead of "c". Never with Cmd, Ctrl or Alt held, never while
+ * a field has focus (the frame's key bridge applies the same rule inside
+ * the prototype).
  */
 export function useHotkeys(bindings: Record<string, (e: KeyboardEvent) => void>, enabled = true) {
   const ref = useRef(bindings)
@@ -49,7 +52,7 @@ export function useHotkeys(bindings: Record<string, (e: KeyboardEvent) => void>,
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
-      const fn = ref.current[key] ?? ref.current[e.key]
+      const fn = (e.shiftKey && e.key.length === 1 ? ref.current[`shift+${key}`] : undefined) ?? ref.current[key] ?? ref.current[e.key]
       if (fn) {
         e.preventDefault()
         fn(e)

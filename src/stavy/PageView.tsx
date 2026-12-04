@@ -152,7 +152,7 @@ export function PageView() {
   // Inspect (developers) and Tweak (designers) share the picking surface: one at a time, Tweak wins a tie.
   const tweakOn = sp.get("tw") === "1"
   const inspectOn = sp.get("i") === "1" && !tweakOn
-  // K hides the comment layer (pins, an open thread, the panel) without losing what was open: `cm=0`.
+  // Shift+C hides the comment layer (pins, an open thread, the panel) without losing what was open: `cm=0`.
   const commentsHidden = sp.get("cm") === "0"
   const commentsOpen = sp.get("comments") === "1"
   const openCommentId = sp.get("c")
@@ -529,7 +529,7 @@ export function PageView() {
     next.delete("cm")
     setSp(next, { replace: true })
   }
-  const commentsTip = commentsHidden ? "All comments (hidden on the page). Show them:" : "All comments. Hide them on the page:"
+  const commentsTip = commentsHidden ? "All comments (hidden on the page: Shift+C shows them)" : "All comments (Shift+C hides them on the page)"
 
   useHotkeys({
     n: cycleAnnot,
@@ -540,9 +540,10 @@ export function PageView() {
       if (commentsHidden) setParam("cm", null)
       setPlacing((p) => !p)
     },
-    k: toggleCommentsShown,
+    c: toggleCommentsPanel,
+    "shift+c": toggleCommentsShown,
     d: () => setDimPanel((o) => !o),
-    c: () => navigate(playerOrigin(canvasUrl({ ...wCarry, ...(wireOn ? { w: "1" } : {}) })).href),
+    b: () => navigate(playerOrigin(canvasUrl({ ...wCarry, ...(wireOn ? { w: "1" } : {}) })).href),
     t: () => setTheme(cycleTheme(theme)),
     Escape: () => {
       if (placing) setPlacing(false)
@@ -836,14 +837,14 @@ export function PageView() {
                   <MessageCirclePlus />
                 </PsButton>,
                 tight
-                  ? moreItem({ key: "comments", label: commentCount ? `All comments (${commentCount} here)` : "All comments", icon: <MessageCircle />, active: commentsOpen && !commentsHidden, toggle: true, onSelect: toggleCommentsPanel })
+                  ? moreItem({ key: "comments", label: commentCount ? `All comments (${commentCount} here)` : "All comments", icon: <MessageCircle />, keys: ["C"], active: commentsOpen && !commentsHidden, toggle: true, onSelect: toggleCommentsPanel })
                   : (
-                    <PsButton key="comments" icon active={commentsOpen && !commentsHidden} tip={commentsTip} keys={["K"]} onClick={toggleCommentsPanel} className="relative" data-hidden={commentsHidden ? "true" : undefined}>
+                    <PsButton key="comments" icon active={commentsOpen && !commentsHidden} tip={commentsTip} keys={["C"]} onClick={toggleCommentsPanel} className="relative" data-hidden={commentsHidden ? "true" : undefined}>
                       {commentsHidden ? <MessageCircleOff /> : <MessageCircle />}
                       {commentCount > 0 && <span className="ps-ccount">{commentCount}</span>}
                     </PsButton>
                   ),
-                tight && moreItem({ key: "comments-shown", label: "Comments on the page", icon: commentsHidden ? <MessageCircleOff /> : <MessageCircle />, keys: ["K"], toggle: true, active: !commentsHidden, onSelect: toggleCommentsShown }),
+                tight && moreItem({ key: "comments-shown", label: "Comments on the page", icon: commentsHidden ? <MessageCircleOff /> : <MessageCircle />, keys: ["⇧", "C"], toggle: true, active: !commentsHidden, onSelect: toggleCommentsShown }),
                 <PsDivider key="d3" />,
                 tight
                   ? moreItem({ key: "open", group: "out", label: "Open this state in the prototype (new tab)", icon: <ExternalLink />, onSelect: () => desired && window.open(desired, "_blank", "noopener") })
@@ -870,7 +871,7 @@ export function PageView() {
       <ShortcutsSheet
         items={[
           ...NAV_SHORTCUTS,
-          ["Annotations: hidden → on hover → all", "N"], ["Inspect", "I"], ["Tweak", "R"], ["Wireframe", "W"], ["Leave a comment", "M"], ["Show / hide comments", "K"], ["Dimensions panel", "D"], ["Back to where you came from", "C"],
+          ["Annotations: hidden → on hover → all", "N"], ["Inspect", "I"], ["Tweak", "R"], ["Wireframe", "W"], ["New comment", "M"], ["Comments panel", "C"], ["Show / hide comments on the page", "⇧ C"], ["Dimensions panel", "D"], ["Back to where you came from", "B"],
           ["Guide: next / previous", "→ ←"], ["Exit guide / close", "Esc"], ["Theme", "T"], ["Hide / show UI", "⌘ \\ ⇧ H"], ["This sheet", "?"],
         ]}
       />

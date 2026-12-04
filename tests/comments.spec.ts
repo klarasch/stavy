@@ -533,14 +533,14 @@ test("an unreadable round file is reported in the viewer", async ({ page, reques
   await expect(page.locator("[data-ps-comments-warning]")).toContainText("2026-11-14-lee.json")
 })
 
-test("K hides the comment layer and shows it again; the choice is URL state and survives a reload", async ({ page, request }) => {
+test("Shift+C hides the comment layer and shows it again, C opens the panel; the choice is URL state and survives a reload", async ({ page, request }) => {
   await seedRound(request, "Dana", [{ id: "k1", page: "expenses", dims: { role: "manager", state: "loaded" }, x: 20, y: 20, body: "The label is wrong", createdAt: new Date().toISOString() }])
   await page.goto("/stavy/?p=expenses&d_role=manager&d_state=loaded&comments=1")
   const pin = page.locator('.ps-cbubble[data-comment-id="k1"]')
   await expect(pin).toBeVisible()
   await expect(page.locator("[data-comment-row]")).toHaveCount(1)
 
-  await page.locator("body").press("k")
+  await page.locator("body").press("Shift+C")
   await expect(page).toHaveURL(/[?&]cm=0(&|$)/)
   await expect(pin).toHaveCount(0)
   await expect(page.locator("[data-comment-row]")).toHaveCount(0)
@@ -556,15 +556,34 @@ test("K hides the comment layer and shows it again; the choice is URL state and 
   await page.waitForTimeout(400)
   await expect(pin).toHaveCount(0)
 
-  await page.locator("body").press("k")
+  await page.locator("body").press("Shift+C")
   await expect(page).not.toHaveURL(/cm=0/)
   await expect(pin).toBeVisible()
   // What was open before hiding is open again.
   await expect(page.locator("[data-comment-row]")).toHaveCount(1)
 
   // The key is in the ? sheet.
+  // C closes and opens the panel; it never leaves the player any more (that is B).
+  await page.locator("body").press("c")
+  await expect(page.locator("[data-comment-row]")).toHaveCount(0)
+  await expect(page).toHaveURL(/[?&]p=expenses/)
+  await page.locator("body").press("c")
+  await expect(page.locator("[data-comment-row]")).toHaveCount(1)
+  // Not while typing: C in the reply field is a letter.
+  await pin.click()
+  const reply = page.getByPlaceholder("Reply…")
+  await reply.click()
+  await reply.press("c")
+  await reply.press("Shift+C")
+  await expect(reply).toHaveValue("cC")
+  await expect(page.locator("[data-comment-row]")).toHaveCount(1)
+  await expect(page).not.toHaveURL(/cm=0/)
+  await reply.blur()
+
+  // The keys are in the ? sheet.
   await page.locator("body").press("?")
-  await expect(page.getByText("Show / hide comments")).toBeVisible()
+  await expect(page.getByText("Show / hide comments on the page")).toBeVisible()
+  await expect(page.getByText("Comments panel")).toBeVisible()
 })
 
 test("each person's pin and avatar take their own colour, Claude is neutral, and the panel lists who is who", async ({ page, request }) => {
@@ -625,4 +644,26 @@ test("the State selector shows each state's comments, in words too, and follows 
   await expect(selector).toHaveAccessibleName(/1 open comment/)
   await selector.click()
   await expect(page.getByRole("option", { name: "Loaded, 1 open, 1 closed comments" })).toBeVisible()
+})
+
+test("comment keys work with focus inside the prototype, never while typing in it or with a modifier", async ({ page }) => {
+  await page.goto("/stavy/?p=expenses&d_role=manager&d_state=loaded")
+  const frame = page.frameLocator("iframe.ps-frame")
+  const search = frame.getByPlaceholder("Search merchant…")
+  await search.click()
+  await search.press("c")
+  await search.press("Shift+C")
+  await search.press("b")
+  await expect(search).toHaveValue("cCb")
+  await expect(page).not.toHaveURL(/comments=1|cm=0/)
+  await expect(page).toHaveURL(/[?&]p=expenses/)
+  // Focus on the app but not in a field: the keys reach the viewer through the frame's key bridge.
+  await frame.getByRole("heading", { name: "Expenses" }).click()
+  await page.keyboard.press("Control+c")
+  await page.keyboard.press("Alt+c")
+  await expect(page).not.toHaveURL(/comments=1/)
+  await page.keyboard.press("c")
+  await expect(page).toHaveURL(/[?&]comments=1/)
+  await page.keyboard.press("Shift+C")
+  await expect(page).toHaveURL(/[?&]cm=0/)
 })

@@ -30,7 +30,7 @@ test("Back returns to the board the screen was opened from", async ({ page }) =>
   await page.goto("/stavy/?p=expenses&d_role=employee&d_state=loaded")
   await expect(page.frameLocator("iframe.ps-frame").locator("body")).toBeVisible()
   await expect.poll(async () => {
-    await page.locator("body").press("c")
+    await page.locator("body").press("b")
     return page.url()
   }).toMatch(/[?&]b=status-filter/)
 })
@@ -41,7 +41,7 @@ test("Back goes to the map when the player was opened directly", async ({ browse
   await page.goto("/stavy/?p=expenses&d_role=employee&d_state=loaded")
   await expect(page.frameLocator("iframe.ps-frame").locator("body")).toBeVisible()
   await expect.poll(async () => {
-    await page.locator("body").press("c")
+    await page.locator("body").press("b")
     return page.url()
   }).toMatch(/[?&]view=map/)
   await ctx.close()

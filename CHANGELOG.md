@@ -19,12 +19,16 @@ anything, they have to do.
   card closes and the dock says "Guide paused" with "Resume at step N" and
   Exit, instead of carrying on over the wrong screen. The card's Next and Prev
   keep their names, so tests that click them keep working. Nothing to do.
-- **K shows or hides the comments on the page.** In the player, K hides the
-  comment layer (pins, an open thread and the comments panel) and K again
-  brings back what was open. The choice is URL state (`cm=0`), so it carries
-  across states and travels in a link like wireframe or inspect. M and the
-  comments button show the layer again. It is in the `?` sheet and in the
-  comments button's tooltip (in More, when the dock is narrow). Nothing to do.
+- **New comment keys in the player: C, Shift+C, M; Back is now B.** C opens
+  and closes the comments panel. Shift+C hides the comment layer (pins, an
+  open thread and the panel) and Shift+C again brings back what was open;
+  the choice is URL state (`cm=0`), so it carries across states and travels
+  in a link like wireframe or inspect. M still starts a new comment (and
+  shows the layer again if it was hidden). Back to where you came from,
+  which used to be C, is now B. The keys are in the `?` sheet and the
+  tooltips, and like every viewer key they do nothing while you type in a
+  field (in the viewer or in the prototype) or hold Cmd, Ctrl or Alt. If
+  you told reviewers "C goes back", tell them B. Nothing else to do.
 - **Each person has their own colour.** A comment's pin, its avatar in the
   thread and in the comments panel, and each reply's avatar take a colour
   picked from the author's name (the same on every machine): eight hues
