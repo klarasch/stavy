@@ -38,6 +38,12 @@
   --ps-note-fg: #4a3f0c;
   --ps-note-line: #c9a227;
   --ps-veil: rgba(20, 20, 26, 0.03);
+  /* Motion: one easing and two durations for every viewer transition; zero under reduced motion (below). */
+  --ps-ease: cubic-bezier(0.2, 0, 0, 1);
+  --ps-dur-fade: 160ms;
+  --ps-dur-move: 200ms;
+  /* The shown frame while the next state loads behind it: barely dimmed, so a switch never looks stuck. */
+  --ps-switch-dim: 0.94;
   --ps-kbd-bg: #ffffff;
   --ps-kbd-border: rgba(0, 0, 0, 0.14);
   --ps-pin: #f5b921;
@@ -295,6 +301,25 @@
   content: ""; position: absolute; inset: -2px; border-radius: 12px;
   box-shadow: 0 0 0 2px var(--ps-focus);
   animation: ps-breathe 1.8s ease-out infinite;
+}
+/* Step to step (TourOverlay): the ring fades in where it lands and out where it was; on the same document it glides. */
+.ps-halo { animation: ps-fade-in var(--ps-dur-fade) var(--ps-ease) both; }
+.ps-halo[data-glide] { transition: top var(--ps-dur-move) var(--ps-ease), left var(--ps-dur-move) var(--ps-ease), width var(--ps-dur-move) var(--ps-ease), height var(--ps-dur-move) var(--ps-ease); }
+.ps-halo-out {
+  position: absolute; border-radius: 10px; pointer-events: none;
+  box-shadow: 0 0 0 99999px var(--ps-veil), 0 0 0 2.5px var(--ps-focus), 0 0 0 6px var(--ps-focus-soft), 0 8px 30px -4px var(--ps-focus-soft);
+  animation: ps-fade-out var(--ps-dur-fade) var(--ps-ease) both;
+}
+/* The step card: new text eases in; a move to the next step's place glides. */
+.ps-tour-text { animation: ps-text-in var(--ps-dur-fade) var(--ps-ease) both; }
+.ps-tour-card[data-glide] { transition: top var(--ps-dur-move) var(--ps-ease), left var(--ps-dur-move) var(--ps-ease); }
+@keyframes ps-fade-in { from { opacity: 0; } }
+@keyframes ps-fade-out { to { opacity: 0; } }
+@keyframes ps-text-in { from { opacity: 0.2; } }
+@media (prefers-reduced-motion: reduce) {
+  .ps-halo, .ps-halo::after, .ps-tour-text { animation: none; }
+  .ps-halo-out { display: none; }
+  .ps-halo[data-glide], .ps-tour-card[data-glide] { transition: none; }
 }
 @keyframes ps-breathe {
   0%   { box-shadow: 0 0 0 2px var(--ps-focus); opacity: .9; }
@@ -724,6 +749,18 @@ a.ps-board-chip { text-decoration: none; color: inherit; }
 /* The frame a state loads into while the shown one stays: laid out the same, never seen or hit. */
 .ps-player > .ps-frame-back { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; display: block; background: #fff; visibility: hidden; pointer-events: none; }
 .ps-player[data-inspect-scaled] > .ps-frame-back { transform-origin: 0 0; }
+/* A state switch (PageView loadState): the shown frame dims a little while the next one loads behind it;
+   at the swap the new frame is in place underneath and the old one (positioned, so on top) fades out. */
+.ps-player > .ps-frame { transition: opacity var(--ps-dur-fade) var(--ps-ease); }
+.ps-player > .ps-frame[data-dim] { opacity: var(--ps-switch-dim); }
+.ps-player > .ps-frame-back[data-leaving] { visibility: visible; animation: ps-frame-leave var(--ps-dur-fade) var(--ps-ease) forwards; }
+@keyframes ps-frame-leave { from { opacity: var(--ps-switch-dim); } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :root { --ps-dur-fade: 0ms; --ps-dur-move: 0ms; }
+  .ps-player > .ps-frame { transition: none; }
+  .ps-player > .ps-frame[data-dim] { opacity: 1; }
+  .ps-player > .ps-frame-back[data-leaving] { visibility: hidden; animation: none; }
+}
 /* A requested state settling behind its own snapshot (PageView loadState). */
 .ps-frame-veil { position: absolute; inset: 0; background: var(--ps-canvas-bg); pointer-events: none; overflow: hidden; }
 .ps-frame-veil > img { display: block; width: 100%; height: auto; }

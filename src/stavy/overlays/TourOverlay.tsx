@@ -24,6 +24,14 @@ const ADVANCE_POLL_MS = 50
 /** When Next itself clicked the target there is no reviewer to wait for: the app either answered at once or the next
  *  step is loaded as its registered scene (the same end state as after the long wait). One short check, no more. */
 const NEXT_CHECK_MS = 150
+/** The card says it is working only when a step takes longer than this to show: a quick step never flashes the note. */
+const WORKING_AFTER_MS = 250
+/** The card shows the next step at once on Next; if the tour has not got there by then, it goes back to the step it is on. */
+const ADVANCE_GIVE_UP_MS = 4000
+/** The halo's fade (CSS --ps-dur-fade) plus a frame: how long the outgoing ring stays mounted. */
+const HALO_OUT_MS = 200
+/** After Next, how long the halo waits on the same document for the next target before fading out (else it glides there). */
+const HALO_BRIDGE_MS = 300
 
 /** Diagnostics ("target not found") are for authors: `?debug=1` shows them, viewers get the step as a plain card. */
 const debugOn = () => {
@@ -112,6 +120,45 @@ export function TourOverlay({
   const isLast = stepIdx === scenario.steps.length - 1
   /** The target was on screen and then went away by itself (a spinner finished, a toast timed out). */
   const [passed, setPassed] = useState(false)
+  // Next answers at once: the card shows the step it is going to while the app (or the next screen) catches up.
+  const [advancingTo, setAdvancingTo] = useState<number | null>(null)
+  const advancingRef = useRef(false)
+  advancingRef.current = advancingTo != null
+  useEffect(() => {
+    setAdvancingTo(null)
+  }, [stepIdx, scenario.id])
+  useEffect(() => {
+    if (advancingTo == null) return
+    const t = setTimeout(() => setAdvancingTo(null), ADVANCE_GIVE_UP_MS)
+    return () => clearTimeout(t)
+  }, [advancingTo])
+  // For a moment after Next the halo may stay where it is: if the next target turns up on the same document it glides there.
+  const [bridge, setBridge] = useState(false)
+  const bridgeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(bridgeTimer.current), [])
+  const startAdvance = () => {
+    if (isLast) return
+    setAdvancingTo(stepIdx + 1)
+    setBridge(true)
+    clearTimeout(bridgeTimer.current)
+    bridgeTimer.current = setTimeout(() => setBridge(false), HALO_BRIDGE_MS)
+  }
+  // A working note only once a step is genuinely slow to show.
+  const busy = !!pending || advancingTo != null
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    setSlow(false)
+    if (!busy) return
+    const t = setTimeout(() => setSlow(true), WORKING_AFTER_MS)
+    return () => clearTimeout(t)
+  }, [busy, stepIdx])
+  // Card positions are worked out in pixels (so a move can glide): follow the window.
+  const [, setWinSize] = useState(0)
+  useEffect(() => {
+    const onResize = () => setWinSize(window.innerWidth * 10000 + window.innerHeight)
+    window.addEventListener("resize", onResize)
+    return () => window.removeEventListener("resize", onResize)
+  }, [])
 
   // Holding: a `hold` step keeps the app where it is (timers wait) until Next.
   // `holdNext` covers the moment between the click that starts a transient
@@ -184,7 +231,8 @@ export function TourOverlay({
       const el = findTarget(d, step.target!)
       if (!el) {
         setRect(null)
-        if (seen && !step.hold) {
+        // After Next (or the reviewer) clicked it, the target going away is the app moving on, not a passing moment.
+        if (seen && !step.hold && !advancingRef.current) {
           // Gone by itself: the card says so instead of pointing at nothing.
           setPassed(true)
           console.info(`[stavy] tour "${scenario.id}" step ${stepIdx + 1}: target "${step.target}" went away while the step was showing; add "hold": true to keep this state on screen until Next.`)
@@ -260,6 +308,7 @@ export function TourOverlay({
     const byNext = viewerClick.current
     viewerClick.current = false
     if (pendingRef.current != null || !iframe) return
+    startAdvance()
     if (isLast) {
       // Nothing more to wait for: leave the tour with the app as the click left it.
       pendingRef.current = setInterval(() => {
@@ -328,6 +377,7 @@ export function TourOverlay({
   /** Next / →: do what a reviewer would do — click the target — or just move on when there is nothing to click. */
   const advance = () => {
     if (pendingRef.current != null) return
+    startAdvance()
     // A held step: Next lets the app finish what it was doing, then follows it.
     if (step?.hold && iframe) {
       holdFrame(iframe, false)
@@ -363,7 +413,7 @@ export function TourOverlay({
 
   useHotkeys({
     ArrowRight: advance,
-    ArrowLeft: () => stepIdx > 0 && navigate(stepUrl(scenario, stepIdx - 1, carry)),
+    ArrowLeft: () => stepIdx > 0 && advancingTo == null && navigate(stepUrl(scenario, stepIdx - 1, carry)),
   })
 
   // Real card height for flip/clamp — a hardcoded estimate mispositions long step notes.
@@ -374,42 +424,84 @@ export function TourOverlay({
     if (h) setCardH(h)
   })
 
+  // The halo: drawn on the step's own document only; it fades in where it lands, fades out where it was, and glides
+  // when the next step's target is on the same document (an in-place advance). Right after Next it may hold its
+  // place briefly while the app swaps the old target for the new one, so that move is a glide too, not a blink.
+  const lastHalo = useRef<{ rect: HostRect; step: number; doc: Document | null } | null>(null)
+  const wasOn = useRef(false)
+  const glideUntil = useRef(0)
+  const curDoc = iframe ? frameDoc(iframe) : null
+  const held = !rect && bridge && wasOn.current && !!lastHalo.current && !!curDoc && lastHalo.current.doc === curDoc
+  const haloRect = rect ?? (held ? lastHalo.current!.rect : null)
+  const haloOn = !!haloRect && !pending
+  if (haloOn && rect) {
+    const prev = lastHalo.current
+    if (prev && prev.doc && prev.doc === curDoc && (prev.step !== stepIdx || bridge) && !sameRect(prev.rect, rect)) glideUntil.current = Date.now() + 300
+    lastHalo.current = { rect, step: stepIdx, doc: curDoc }
+  }
+  const glide = haloOn && Date.now() < glideUntil.current
+  const [haloOut, setHaloOut] = useState<HostRect | null>(null)
+  useLayoutEffect(() => {
+    if (wasOn.current && !haloOn && lastHalo.current) {
+      setHaloOut(lastHalo.current.rect)
+      const t = setTimeout(() => setHaloOut(null), HALO_OUT_MS)
+      wasOn.current = haloOn
+      return () => clearTimeout(t)
+    }
+    if (haloOn) setHaloOut(null)
+    wasOn.current = haloOn
+  }, [haloOn])
+
+  // Until the next step's target is found (Next pressed, the screen loading or mounting) the card stays where it was; when it moves to the
+  // next step's place it glides there (only then: within a step it tracks its target exactly).
+  const lastCard = useRef<{ top: number; left: number } | null>(null)
+  const cardFrom = useRef<{ idx: number; hasRect: boolean } | null>(null)
+  const cardGlideUntil = useRef(0)
+
   if (!step) return null
 
+  const shownIdx = advancingTo ?? stepIdx
+  const shown = scenario.steps[shownIdx] ?? step
   const pad = 6
   const GAP = 16
   const MARGIN = 16
-  const CARD_W = 320 // w-80
-  let cardStyle: CSSProperties
+  const CARD_W = Math.min(320, window.innerWidth - 2 * MARGIN) // w-80
+  const centred = () => ({ top: Math.max(MARGIN, (window.innerHeight - cardH) / 2), left: Math.max(MARGIN, (window.innerWidth - CARD_W) / 2) })
+  let pos: { top: number; left: number }
   if (rect) {
     const below = rect.top + rect.height + GAP
     const fitsBelow = below + cardH + MARGIN <= window.innerHeight
-    cardStyle = {
+    pos = {
       top: fitsBelow ? below : Math.max(MARGIN, rect.top - GAP - cardH),
       left: Math.max(MARGIN, Math.min(rect.left, window.innerWidth - CARD_W - MARGIN)),
     }
+  } else if (lastCard.current && step.target && !missing && !passed) {
+    // Still looking for this step's target (on its way, or the new screen is mounting it): no detour through a fallback.
+    pos = lastCard.current
   } else if (!step.target || missing || passed) {
     // No target, or none to be found: the step is a plain centred card.
-    cardStyle = { top: "50%", left: "50%", transform: "translate(-50%, -50%)" }
+    pos = centred()
   } else {
-    cardStyle = { bottom: 96, left: "50%", transform: "translateX(-50%)" }
+    pos = { top: Math.max(MARGIN, window.innerHeight - 96 - cardH), left: centred().left }
   }
+  lastCard.current = pos
+  const from = cardFrom.current
+  if (from && (from.idx !== shownIdx || (!from.hasRect && !!rect))) cardGlideUntil.current = Date.now() + 350
+  cardFrom.current = { idx: shownIdx, hasRect: !!rect }
+  const cardStyle: CSSProperties = { top: pos.top, left: pos.left }
+  const haloBox = (r: HostRect): CSSProperties => ({ position: "absolute", top: r.top - pad, left: r.left - pad, width: r.width + pad * 2, height: r.height + pad * 2 })
 
   return (
     <>
       {createPortal(
         <div className="ps-fixed-layer" data-ps-ui>
-          {rect && !pending && (
-            <div
-              className="ps-halo transition-all duration-300"
-              style={{ position: "absolute", top: rect.top - pad, left: rect.left - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 }}
-            />
-          )}
+          {haloOut && !haloOn && <div key="out" className="ps-halo-out" style={haloBox(haloOut)} aria-hidden />}
+          {haloOn && haloRect && <div key="in" className="ps-halo" data-glide={glide ? "" : undefined} style={haloBox(haloRect)} />}
         </div>,
         document.body
       )}
       <StavyLayer>
-        <div ref={cardRef} className="ps ps-glass-strong fixed w-80 rounded-2xl p-4" style={cardStyle} data-ps-ui>
+        <div ref={cardRef} className="ps ps-glass-strong ps-tour-card fixed w-80 rounded-2xl p-4" style={cardStyle} data-ps-ui data-step={shownIdx} data-glide={Date.now() < cardGlideUntil.current ? "" : undefined}>
           <button className="absolute top-3 right-3 cursor-pointer transition-colors" style={{ color: "var(--ps-faint)" }} onClick={() => navigate(exitUrl)} title="Exit tour">
             <X className="size-4" />
           </button>
@@ -418,33 +510,36 @@ export function TourOverlay({
               <span className="truncate min-w-0">{scenario.label}</span>
             </Chip>
             <span className="shrink-0 whitespace-nowrap text-[11px] tabular-nums" style={{ color: "var(--ps-muted)" }}>
-              {stepIdx + 1} / {scenario.steps.length}
+              {shownIdx + 1} / {scenario.steps.length}
             </span>
           </div>
-          <div className="font-semibold text-[13.5px] mb-1">{step.title}</div>
-          {step.note && (
-            <p className="text-[12.5px] leading-relaxed mb-3" style={{ color: "var(--ps-muted)" }}>
-              {step.note}
-            </p>
-          )}
-          {pending && step.target && (
+          {/* Keyed by step: the new text eases in instead of snapping. */}
+          <div key={shownIdx} className="ps-tour-text">
+            <div className="ps-tour-title font-semibold text-[13.5px] mb-1">{shown.title}</div>
+            {shown.note && (
+              <p className="text-[12.5px] leading-relaxed mb-3" style={{ color: "var(--ps-muted)" }}>
+                {shown.note}
+              </p>
+            )}
+          </div>
+          {busy && slow && shown.target && (
             <p className="flex items-center gap-1.5 text-[11px] mb-3" style={{ color: "var(--ps-faint)" }} role="status" data-ps-working>
               <span className="inline-block size-1.5 rounded-full animate-pulse" style={{ background: "var(--ps-faint)" }} aria-hidden />
               Loading this screen
             </p>
           )}
-          {passed && (
+          {passed && advancingTo == null && (
             <p className="text-[11px] mb-3" style={{ color: "var(--ps-faint)" }}>
               This was a passing moment; the app has moved on.
             </p>
           )}
-          {step.target && missing && debugOn() && (
+          {step.target && missing && advancingTo == null && debugOn() && (
             <p className="text-[11px] mb-3" style={{ color: "var(--ps-pin)" }}>
               Target <code className="ps-mono">{step.target}</code> not found on this screen.
             </p>
           )}
           <div className="flex items-center justify-between">
-            <PsButton disabled={stepIdx === 0} onClick={() => navigate(stepUrl(scenario, stepIdx - 1, carry))}>
+            <PsButton disabled={stepIdx === 0 || advancingTo != null} onClick={() => navigate(stepUrl(scenario, stepIdx - 1, carry))}>
               <ArrowLeft /> Prev
             </PsButton>
             {isLast ? (
