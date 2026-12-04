@@ -114,6 +114,7 @@ describe("N5: every write needs the per-start token, which only the viewer's own
   const writes: [string, string, unknown][] = [
     ["POST", "/__stavy/rounds", { ops: [] }],
     ["POST", "/__stavy/tweak", { op: "undo" }],
+    ["POST", "/__stavy/tweak", { op: "copy", file: "x", line: 1, col: 1, field: "children", rendered: "x" }],
     ["PATCH", "/__stavy/manifest", { path: ["title"], value: "x" }],
     ["PUT", "/__stavy/content/boards/a.json", {}],
     ["DELETE", "/__stavy/content/boards/a.json", undefined],

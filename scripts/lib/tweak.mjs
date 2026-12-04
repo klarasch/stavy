@@ -17,6 +17,8 @@
 //        | { type: "prop", name: string, from: string | null, to: string }
 //            `from` is the value the app renders now (null: the prop is unset)
 
+import { setAt } from "./jsonEdit.mjs"
+
 const WS = /\s/
 
 /** Index just past the string, template or comment starting at i, or -1 if i starts none. */
@@ -612,4 +614,55 @@ export function planCopy(text, at, edit) {
   const lineOf = (t, o) => t.slice(t.lastIndexOf("\n", o - 1) + 1, (t.indexOf("\n", o) + 1 || t.length + 1) - 1)
   const clip = (l) => (l.length > 200 ? l.slice(0, 200) + "…" : l)
   return { ok: true, text: next, before: clip(lineOf(text, r.from).trim()), after: clip(lineOf(next, r.from).trim()), line: posOf(text, r.from).line }
+}
+
+/**
+ * Change one entry of the string catalog text ({ "<locale>": { "<key>": "text" } }).
+ * Only a key that exists in that locale as a plain string, only to plain text
+ * (copyTextProblem), and the file is read again afterwards: nothing else may differ.
+ * @param {string} text   the catalog file
+ * @param {{ type: "catalog", key: string, locale: string, from: string, to: string }} edit   `from`: the entry as it is now
+ */
+export function planCatalog(text, edit) {
+  if (!edit || edit.type !== "catalog") return refuse("unsupported", "unknown edit")
+  const { key, locale, from, to } = edit
+  const name = (s) => typeof s === "string" && s.length > 0 && s.length <= 200 && !BLOCKED_KEYS.has(s) && !CONTROL.test(s)
+  if (!name(key) || !name(locale)) return refuse("key", "that catalog key or locale can not be edited from here")
+  if (typeof from !== "string") return refuse("unsupported", "from must be a string")
+  const bad = copyTextProblem(to, { allowNewline: from.includes("\n") })
+  if (bad) return refuse("unsupported", bad)
+  let catalog
+  try {
+    catalog = JSON.parse(text)
+  } catch {
+    return refuse("unsupported", "the catalog is not valid JSON")
+  }
+  if (!catalog || typeof catalog !== "object" || Array.isArray(catalog)) return refuse("unsupported", "the catalog is not { locale: { key: text } }")
+  const current = entry(catalog, locale, key)
+  if (current == null) return refuse("key", `“${key.slice(0, 80)}” is not a text entry in ${locale.slice(0, 40)} of the catalog`)
+  if (current !== from) return refuse("mismatch", "the catalog entry is not what the page showed — reload and select again")
+  if (current === to) return refuse("nothing", "already as asked")
+  let next
+  try {
+    next = setAt(text, [locale, key], to)
+  } catch (e) {
+    return refuse("unsafe", `the catalog could not be rewritten (${e.message}); nothing written`)
+  }
+  // Only that one value may differ.
+  const fail = (why) => refuse("unsafe", `the rewrite did not pass its own check (${why}); nothing written`)
+  let after
+  try {
+    after = JSON.parse(next)
+  } catch {
+    return fail("the result is not JSON")
+  }
+  if (entry(after, locale, key) !== to) return fail("the value is not what was asked")
+  const expected = JSON.parse(text)
+  expected[locale][key] = to
+  if (JSON.stringify(after) !== JSON.stringify(expected)) return fail("something else changed")
+  if (next.split("\n").length !== text.split("\n").length) return fail("the line count changed")
+  const at = next.indexOf(JSON.stringify(to))
+  const lineOf = (t, o) => t.slice(t.lastIndexOf("\n", o - 1) + 1, (t.indexOf("\n", o) + 1 || t.length + 1) - 1)
+  const clip = (l) => (l.length > 200 ? l.slice(0, 200) + "…" : l)
+  return { ok: true, text: next, before: clip(lineOf(text, at < 0 ? 0 : at).trim()), after: clip(lineOf(next, at < 0 ? 0 : at).trim()), line: next.slice(0, Math.max(at, 0)).split("\n").length }
 }
